@@ -548,6 +548,8 @@ async function check(){
  if(scroll.scrollTop!==520||calls[1].redact_event!=='e1')throw Error('Withdrawal moved viewport');
  renderTurns();
  if(scroll.scrollTop!==1800)throw Error('Normal render no longer scrolls to bottom');
+ renderTurns({atTop:true});
+ if(scroll.scrollTop!==0)throw Error('Opening a meeting must show its agenda');
  scroll.scrollTop=300;
  switchRoom=true;
  await setVoice('e2',true);
@@ -597,6 +599,16 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         self.assertIn("Wishlist only", self.page)
         self.assertIn("setScreen('town-square')", self.page)
         self.assertNotIn("fetch(", tree)
+
+    def test_meeting_opening_and_jump_controls(self):
+        self.assertIn('id="jump-latest"', self.page)
+        self.assertIn('id="peer-jump-latest"', self.page)
+        self.assertIn("installJump('chat-scroll','jump-latest')", self.page)
+        self.assertIn("installJump('peer-scroll','peer-jump-latest')", self.page)
+        self.assertIn("await reload({atTop:true})", self.page)
+        self.assertIn("await refreshExternal({atTop:true})", self.page)
+        self.assertIn("renderTurns({preserveScroll:!follow})", self.page)
+        self.assertIn("scroll.scrollTop=atTop||first?0:latest||follow?scroll.scrollHeight:previousTop", self.page)
 
     def test_dom_ids_unique_and_javascript_parses(self):
         ids = re.findall(r' id="([^"]+)"', self.page)
