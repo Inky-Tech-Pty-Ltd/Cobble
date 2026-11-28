@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cobble · Meetings</title>
 <style>
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1d2833;background:#fff;--ink:#1d2833;--muted:#657386;--slate:#3b5166;--blue:#89a3bb;--pale:#ebeef1;--line:#e4e8eb;--soft:#f8fafb;--sidebar-width:272px;--membrane-teal:#168a96;--membrane-ink:#126f77;--membrane-pale:#edf7f6;--membrane-border:#c7e3e2;--weight-claude:#c77194;--weight-edge-border:5px solid var(--membrane-teal);--weight-preview:5px solid #168a9650}
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1d2833;background:#fff;--ink:#1d2833;--muted:#657386;--slate:#3b5166;--blue:#89a3bb;--pale:#ebeef1;--line:#e4e8eb;--soft:#f8fafb;--sidebar-width:272px;--membrane-teal:#2d526c;--membrane-ink:#2d526c;--membrane-pale:#e9eff4;--membrane-border:#c7d5e0;--weight-claude:#c77194;--weight-edge-border:5px solid var(--membrane-teal);--weight-preview:5px solid #2d526c50}
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden}
 button,input,textarea,select{font:inherit}
@@ -57,7 +57,7 @@ button{color:inherit}
 .instance-membrane-panel{border:1px solid var(--membrane-border);background:var(--membrane-pale);border-radius:9px;padding:16px 18px;line-height:1.5;border-left:var(--weight-edge-border)}
 .instance-membrane-panel strong{color:var(--membrane-ink)}
 .instance-membrane-panel p{margin:7px 0 0}
-.furniture-doors{border:1px solid var(--membrane-border);background:#f9fcfc;border-radius:12px;margin:8px 0;padding:12px 15px}
+.furniture-doors{border:1px solid var(--membrane-border);background:#f9fbfc;border-radius:12px;margin:8px 0;padding:12px 15px}
 .furniture-doors summary{cursor:pointer;color:var(--membrane-ink);font-weight:700}
 .furniture-doors .door-detail{margin-top:12px;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;font-size:.88rem}
 .furniture-doors button{color:var(--membrane-ink);border:1px solid var(--membrane-teal);border-radius:9px;background:#f7fbff;padding:8px 12px;font-weight:600}
@@ -235,7 +235,7 @@ button{color:inherit}
 .joe-card strong{font-size:.79rem}
 .joe-card small{font-size:.66rem;color:var(--muted);margin-top:3px}
 .joe-card .weight-edge{border-radius:10px 0 0 10px}
-.joe-card.default-heavy{background:#e8f4f3;border-left:var(--weight-edge-border)}
+.joe-card.default-heavy{background:#e5edf3;border-left:var(--weight-edge-border)}
 .standing-orders-button{position:relative;border-left:var(--weight-edge-border)}
 #invite-human.membrane-cue{position:relative;background:white!important;color:var(--slate)!important;border:1px solid #dce4eb!important;font-weight:650}
 #invite-human.membrane-cue.door-open{border-left:var(--weight-edge-border)!important}
@@ -249,10 +249,10 @@ button{color:inherit}
 @media(max-width:650px){.joe-card{min-width:87px;padding-right:5px}.joe-card strong{font-size:.72rem}.joe-card small{font-size:.59rem}.header{gap:3px}.header-actions{gap:2px}}
 
 /* The instance's own Membrane is inherently heavy: use the bubble's own rounded border. */
-.membrane-boundary{position:relative;margin:3px 0;padding:12px 13px 12px 22px;border:1px solid var(--membrane-border);border-radius:12px;background:#edf7f6;color:#24565a;font-weight:650;letter-spacing:normal;border-left:var(--weight-edge-border)}
+.membrane-boundary{position:relative;margin:3px 0;padding:12px 13px 12px 22px;border:1px solid var(--membrane-border);border-radius:12px;background:#e9eff4;color:#2d526c;font-weight:650;letter-spacing:normal;border-left:var(--weight-edge-border)}
 .membrane-boundary.nav-item{width:100%}
-.membrane-boundary.nav-item.active{background:#dceeed;color:#174d53;border-left:var(--weight-edge-border)}
-.membrane-boundary.nav-item:hover{background:#e0f0ee;color:#174d53;border-left:var(--weight-edge-border)}
+.membrane-boundary.nav-item.active{background:#dce5ed;color:#28485f;border-left:var(--weight-edge-border)}
+.membrane-boundary.nav-item:hover{background:#e1e9f0;color:#28485f;border-left:var(--weight-edge-border)}
 .membrane-boundary .membrane-symbol{border:0;width:19px;height:19px;color:var(--membrane-ink)}
 .membrane-rule{display:none}
 @media(max-width:650px){.membrane-boundary{padding:9px 9px 9px 18px;margin:3px 0}}
@@ -262,11 +262,11 @@ button{color:inherit}
 .membrane-nav-heading{display:flex;position:relative;align-items:stretch;min-width:0}
 .membrane-nav-heading .membrane-boundary{min-width:0;flex:1;padding-right:36px}
 .membrane-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:29px;height:29px;border:0;border-radius:7px;background:transparent;color:var(--membrane-ink);font-size:1.15rem;line-height:1}
-.membrane-toggle:hover,.membrane-toggle:focus-visible{background:#d7eae8}
+.membrane-toggle:hover,.membrane-toggle:focus-visible{background:#d7e2eb}
 .membrane-toggle[aria-expanded="false"] span{display:inline-block;transform:rotate(-90deg)}
 .membrane-submenu{display:grid;gap:2px;margin:0 0 0 17px;padding:2px 0 2px 14px;border-left:1px solid var(--membrane-border)}
-.membrane-child{font-size:.81rem;padding:7px 9px;color:#45636a}
-.membrane-child.active{background:#e7f3f1;color:#195e67}
+.membrane-child{font-size:.81rem;padding:7px 9px;color:#456276}
+.membrane-child.active{background:#e5edf3;color:#2d526c}
 .membrane-child span:first-child{width:12px;color:var(--membrane-ink)}
 .sidebar.collapsed .membrane-submenu,.sidebar.collapsed .membrane-toggle{display:none}
 .sidebar.collapsed .membrane-nav-heading .membrane-boundary{padding-right:7px}
@@ -330,7 +330,7 @@ button{color:inherit}
 .meeting-nav-row{display:flex;min-width:0;align-items:stretch;background:#eaf1f6;border-radius:9px}
 .meeting-nav-row .meeting-item{flex:1;min-width:0;padding-left:4px;padding-right:5px}
 .meeting-door-edge{flex:0 0 23px;background:transparent;border:0;border-left:var(--weight-edge-border);border-radius:9px 0 0 9px;color:var(--slate);cursor:pointer;font-size:.8rem;padding:0}
-.meeting-door-edge:hover,.meeting-door-edge:focus-visible{background:#d7eaec}
+.meeting-door-edge:hover,.meeting-door-edge:focus-visible{background:#d7e2eb}
 </style>
 </head>
 <body>
