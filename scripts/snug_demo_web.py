@@ -127,8 +127,15 @@ def create_server(store, index, port=8766, *, live_gpt=False,
         if agenda_turn is None:
             agenda_turn = next((e for e in events
                                 if e.get("speaker", "Joe") == operator_name), None)
-        return {"agenda": agenda_turn["question"] if agenda_turn else "",
-                "contributions": [c for key, c in available.items() if key in selected]}
+        # Agenda visibility is independent of ordinary room-voice selection,
+        # including older records where the agenda was selected as a contribution.
+        agenda_key = (agenda_turn["turn_id"] if agenda_turn["provider"] == "operator"
+                      else agenda_turn["turn_id"] + ":question") if agenda_turn else None
+        output = {"agenda": agenda_turn["question"] if agenda_turn and item.get("agenda_visible", True) else "",
+                  "contributions": [c for key, c in available.items() if key in selected and key != agenda_key]}
+        if item.get("orders_visible", False):
+            output["standing_orders"] = item.get("standing_orders", DEFAULT_ORDERS)
+        return output
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
@@ -338,10 +345,12 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                             title=data["title"])
                 elif self.path == "/api/live/rooms/configure":
                     permitted = {"room_id", "standing_orders", "state", "precedence",
-                                 "voice_event", "redact_event"}
+                                 "voice_event", "redact_event", "agenda_visible", "orders_visible"}
                     if "room_id" not in data or set(data) - permitted:
                         raise PermissionError("Invalid meeting configuration")
                     meeting_id = data.pop("room_id")
+                    if any(key in data and type(data[key]) is not bool for key in ("agenda_visible", "orders_visible")):
+                        raise ValueError("Publication selection must be boolean")
                     if "voice_event" in data and "redact_event" in data:
                         raise ValueError("Select or redact one contribution at a time")
                     session = room_session(meeting_id)
@@ -498,6 +507,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                         t["provider"] == "operator" and
                         t.get("speaker", "Joe") == operator_name and
                         t["status"] == "posted" for t in history)
+                    opening = next((t["turn_id"] for t in history if t["provider"] == "operator" and t.get("speaker", "Joe") == operator_name and t["status"] == "posted"), None)
                     projection = [{
                         "turn_id": t["turn_id"],
                         "created_utc": t["created_utc"],
@@ -506,7 +516,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                         "provider": t["provider"],
                         "question": t["question"],
                         "answer": t["answer"] if t["status"] == "completed" else None,
-                        "authorised_question": (t["turn_id"] if t["provider"] == "operator"
+                        "authorised_question": meeting.get("agenda_visible", True) if t["turn_id"] == opening else (t["turn_id"] if t["provider"] == "operator"
                                                 else t["turn_id"] + ":question") in
                             (set(meeting.get("room_voice", [])) -
                              set(meeting.get("redacted", []))),
@@ -521,6 +531,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                             "standing_orders": meeting.get("standing_orders", DEFAULT_ORDERS),
                             "convenor_started": convenor_started,
                             "convenor": operator_name,
+                            "orders_visible": meeting.get("orders_visible", False),
                         },
                         "speaker": admit["speaker"],
                         "host_instance_id": identity["instance_id"] if identity else None,
