@@ -33,7 +33,7 @@ summary{cursor:pointer;font-weight:650}.error{color:#a32222}
 <h1 id="meeting-title">Admitting participant…</h1>
 <p id="identity" class="door-status">This Door admits a bearer of the invitation to one room only.</p>
 <p id="status" role="status"></p>
-<details class="weight-fixed"><summary>Chair's standing orders</summary><div id="orders" class="body"></div></details>
+<details id="orders-panel"><summary>Chair's standing orders</summary><div id="orders" class="body"></div></details>
 <section><h2>At the table</h2>
 <p id="awaiting-agenda" class="door-status" hidden>You're through the Door. The convenor must first place an opening agenda on the table before you can contribute.</p>
 <div id="conversation"></div></section>
@@ -57,6 +57,7 @@ summary{cursor:pointer;font-weight:650}.error{color:#a32222}
   $('identity').textContent='Admitted as '+data.speaker+' · '+data.meeting.state+' meeting';
   $('identity').classList.add('admitted');
   $('orders').textContent=data.meeting.standing_orders;
+  $('orders-panel').classList.toggle('weight-fixed',data.meeting.orders_visible===true);
   canPost=Boolean(data.meeting.convenor_started);
   $('awaiting-agenda').hidden=canPost;
   $('message').disabled=!canPost;
