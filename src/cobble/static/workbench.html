@@ -297,16 +297,21 @@ button{color:inherit}
 .meeting-door-actions button{padding:9px 14px;border-radius:9px;font-size:.9rem}
 #door-page-status{min-height:1.4em;overflow-wrap:anywhere}
 .nav-item[data-screen="meetings"]{position:relative}
-.nav-item[data-screen="meetings"].attention::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:4px solid var(--membrane-teal);border-radius:inherit;pointer-events:none;animation:knock 60s linear forwards}
+.nav-item[data-screen="meetings"].attention::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:var(--weight-edge-border);border-radius:inherit;pointer-events:none;animation:knock 60s linear forwards}
 @keyframes knock{0%,.55%,1.1%,100%{opacity:0} .27%,.82%,1.38%{opacity:1} 1.67%{opacity:1}}
-.nav-item[data-screen="meetings"].attention-steady::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:4px solid var(--membrane-teal);border-radius:inherit;pointer-events:none}
-.nav-item[data-screen="meetings"].attention-fade::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:4px solid var(--membrane-teal);border-radius:inherit;pointer-events:none;animation:knock-fade 60s linear forwards}
+.nav-item[data-screen="meetings"].attention-steady::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:var(--weight-edge-border);border-radius:inherit;pointer-events:none}
+.nav-item[data-screen="meetings"].attention-fade::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:var(--weight-edge-border);border-radius:inherit;pointer-events:none;animation:knock-fade 60s linear forwards}
 @keyframes knock-fade{from{opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.nav-item[data-screen="meetings"].attention::after,.nav-item[data-screen="meetings"].attention-fade::after{animation:none;opacity:1}}
 .peer-card{padding:12px 0;border-bottom:1px solid #dce5eb}
 .peer-card button{margin:8px 8px 0 0}
 .peer-card p{margin:4px 0}
-#screen-external .composer-region textarea{width:100%;font:inherit;border:0;resize:vertical;min-height:48px}
+#screen-external .composer-region textarea{font:inherit}
+#peer-meeting-list{display:grid;gap:3px;padding-left:22px;min-width:0}
+#peer-meeting-list:empty,.sidebar.collapsed #peer-meeting-list{display:none}
+#peer-meeting-list .meeting-item{min-width:0;background:transparent}
+#peer-meeting-list .meeting-item.active{background:#e2ebf3}
+#peer-meeting-list .meeting-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .town-tree{flex-shrink:0;min-width:0}
 .town-tree>summary{list-style:none;cursor:pointer}
 .town-tree>summary::-webkit-details-marker,.town-branch>summary::-webkit-details-marker{display:none}
@@ -339,6 +344,7 @@ button{color:inherit}
         </details>
         <button class="nav-item" data-screen="intelligences"><span aria-hidden="true">✦</span><span class="nav-label">Intelligences</span></button>
         <button class="nav-item active" data-screen="meetings" aria-current="page"><span aria-hidden="true">▦</span><span class="nav-label">Meetings</span><span id="total-cost" class="meeting-cost"></span></button>
+        <div id="peer-meeting-list" aria-label="Meetings hosted elsewhere"></div>
         <button class="nav-item" data-screen="senses"><span aria-hidden="true">▤</span><span class="nav-label">Senses</span></button>
         <div class="membrane-nav-group" id="membrane-nav-group">
           <div class="membrane-nav-heading">
@@ -405,7 +411,7 @@ button{color:inherit}
         <button type="button" id="peer-jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
         <div class="composer-region"><div class="reading">
           <p id="peer-host" class="pane-intro"></p>
-          <div class="compose-box"><textarea id="peer-text" maxlength="2000" aria-label="Contribution to external meeting" placeholder="Message the meeting…"></textarea><button class="send" id="peer-send" aria-label="Send guest contribution" disabled>➤</button></div>
+          <div class="compose-box"><textarea id="peer-text" rows="2" maxlength="2000" aria-label="Contribution to external meeting" placeholder="Message the meeting…"></textarea><button class="send" id="peer-send" aria-label="Send guest contribution" disabled>➤</button></div>
           <p id="peer-status" role="status" class="status"></p>
         </div></div>
       </section>
@@ -703,7 +709,9 @@ document.addEventListener('keydown',e=>{
 function setScreen(name){
  if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square'].includes(name))return;
  currentScreen=name;
+ renderPeerMeetingList();
  for(const el of document.querySelectorAll('.screen'))el.classList.toggle('active',el.id==='screen-'+name);
+ if(name==='external')resizePeerComposer();
  for(const el of document.querySelectorAll('.nav-item')){
   const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
@@ -1464,7 +1472,17 @@ async function refreshPeerInbox(){
   if(changed||!$('peer-pending').hasChildNodes())renderPeerInbox();
  }catch(_){/* keep the last known cue; never force a screen change */}
 }
+function renderPeerMeetingList(){
+ const root=$('peer-meeting-list');root.replaceChildren();
+ for(const entry of peerEntries.filter(x=>x.state==='accepted')){
+  const item=make('button');item.type='button';item.className='meeting-item'+(currentScreen==='external'&&activePeer===entry.id?' active':'');
+  if(currentScreen==='external'&&activePeer===entry.id)item.setAttribute('aria-current','page');
+  item.title=entry.title+' · Hosted by '+entry.host_name;
+  item.append(make('span','↳'),make('strong',entry.title));item.onclick=()=>openExternal(entry);root.append(item);
+ }
+}
 function renderPeerInbox(){
+ renderPeerMeetingList();
  for(const [state,target] of [['pending',$('peer-pending')],['accepted',$('peer-accepted')]]){
   target.replaceChildren();
   const entries=peerEntries.filter(x=>x.state===state);
@@ -1517,10 +1535,19 @@ $('peer-revoke').onclick=async()=>{
   if(key===peerInviteKey()){renderPeerInviteStatus();$('peer-invite-status').textContent='Seat revoked.'}
  }catch(e){if(key===peerInviteKey())$('peer-invite-status').textContent=e.message}
 };
+const peerDrafts=new Map();
+function resizePeerComposer(){
+ const input=$('peer-text');
+ const max=Math.min(360,Math.max(120,Math.floor(window.innerHeight*0.38)));
+ input.style.height='auto';const needed=input.scrollHeight;
+ input.style.height=Math.min(needed,max)+'px';input.style.overflowY=needed>max?'auto':'hidden';
+}
+window.addEventListener('resize',()=>{if(currentScreen==='external')resizePeerComposer()});
 async function openExternal(entry){
  if(peerBusy||busy)return;
+ if(activePeer)peerDrafts.set(activePeer,$('peer-text').value);
  activePeer=entry.id;peerTitle=entry.title;peerSignature='';peerCanPost=false;
- $('peer-thread').replaceChildren();$('peer-text').value='';$('peer-send').disabled=true;
+ $('peer-thread').replaceChildren();$('peer-text').value=peerDrafts.get(activePeer)||'';$('peer-send').disabled=true;
  $('peer-host').textContent='Hosted by '+entry.host_name+' · Guest seat: '+operatorName;
  setScreen('external');$('peer-scroll').scrollTop=0;await refreshExternal({atTop:true});
 }
@@ -1559,13 +1586,14 @@ async function refreshExternal({atTop=false,latest=false}={}){
   $('peer-status').textContent=e.message;
  }
 }
-$('peer-text').oninput=()=>{$('peer-send').disabled=peerBusy||!peerCanPost||!$('peer-text').value.trim()};
+$('peer-text').oninput=()=>{if(activePeer)peerDrafts.set(activePeer,$('peer-text').value);resizePeerComposer();$('peer-send').disabled=peerBusy||!peerCanPost||!$('peer-text').value.trim()};
+$('peer-text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('peer-send').click()}};
 $('peer-send').onclick=async()=>{
  if(peerBusy||!peerCanPost)return;const id=activePeer,text=$('peer-text').value.trim();if(!text)return;
- peerBusy=true;$('peer-send').disabled=true;
- try{await api('peer/post',{id,text});if(id===activePeer){$('peer-text').value='';await refreshExternal({latest:true})}}
+ peerBusy=true;$('peer-send').disabled=true;$('peer-text').disabled=true;
+ try{await api('peer/post',{id,text});peerDrafts.delete(id);if(id===activePeer){$('peer-text').value='';resizePeerComposer();await refreshExternal({latest:true})}}
  catch(e){$('peer-status').textContent=e.message+' — inspect the table before resending.'}
- finally{peerBusy=false;$('peer-send').disabled=!peerCanPost||!$('peer-text').value.trim()}
+ finally{peerBusy=false;$('peer-text').disabled=!peerCanPost;$('peer-send').disabled=!peerCanPost||!$('peer-text').value.trim()}
 };
 
 (async()=>{
