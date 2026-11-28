@@ -1085,5 +1085,49 @@ class IndependentInstanceTests(unittest.TestCase):
                     client.post("Revoked")
 
 
+            # Deliver a new invitation, without creating a local room or admitting
+            # the recipient until the recipient explicitly accepts it.
+            from cobble.invitation_inbox import InvitationInbox
+            before = ok(js, "/api/live/rooms")["rooms"]
+            room = ok(ps, "/api/live/rooms/create", {"title": "Puck invites Joe"})["id"]
+            ok(ps, "/api/live/post", {"room_id": room, "text": "New opening agenda"})
+            self.assertEqual(operator(ps, "/api/peer/invite",
+                {"room_id": room, "speaker": "Joe", "port": ps.guest_server.server_port})[0], 400)
+            ok(ps, "/api/peer/invite",
+               {"room_id": room, "speaker": "Joe", "port": js.guest_server.server_port})
+            listed = ok(js, "/api/peer/invitations")["invitations"]
+            self.assertEqual(len(listed), 1)
+            item = listed[0]
+            self.assertEqual(item["state"], "pending")
+            self.assertEqual(item["host_name"], "Puck")
+            self.assertNotIn("guest_url", json.dumps(listed))
+            self.assertNotIn("invitation", item)
+            self.assertEqual(InvitationInbox(joe).list(), listed)
+            self.assertEqual((joe / "peer-invitations.json").stat().st_mode & 0o777, 0o600)
+            self.assertFalse(MeetingDoor(puck, convenor="Puck").status(
+                room_id=room, speaker="Joe")["arrived"])
+            key = item["id"]
+            self.assertEqual(operator(js, "/api/peer/session", {"id": key})[0], 400)
+            self.assertEqual(operator(js, "/api/peer/post", {"id": key, "text": "Early"})[0], 400)
+            ok(js, "/api/peer/decide", {"id": key, "accept": True})
+            self.assertEqual(ok(js, "/api/peer/invitations")["invitations"][0]["state"], "accepted")
+            self.assertEqual(ok(js, "/api/peer/session", {"id": key})["meeting"]["convenor"], "Puck")
+            self.assertEqual(ok(js, "/api/peer/post", {"id": key, "text": "Joe attends"})["speaker"], "Joe")
+            self.assertEqual(ok(ps, "/api/live/session?room_id=" + room)["turns"][-1]["question"], "Joe attends")
+            self.assertEqual(ok(js, "/api/live/rooms")["rooms"], before)
+            ok(ps, "/api/live/rooms/revoke", {"room_id": room, "speaker": "Joe"})
+            self.assertEqual(operator(js, "/api/peer/session", {"id": key})[0], 400)
+            self.assertEqual(operator(js, "/api/peer/post", {"id": key, "text": "After revocation"})[0], 400)
+            room2 = ok(ps, "/api/live/rooms/create", {"title": "Declined invitation"})["id"]
+            ok(ps, "/api/peer/invite",
+               {"room_id": room2, "speaker": "Joe", "port": js.guest_server.server_port})
+            pending = next(x for x in ok(js, "/api/peer/invitations")["invitations"] if x["state"] == "pending")
+            ok(js, "/api/peer/decide", {"id": pending["id"], "accept": False})
+            self.assertFalse(MeetingDoor(puck, convenor="Puck").status(
+                room_id=room2, speaker="Joe")["arrived"])
+            self.assertNotIn(pending["id"], [x["id"] for x in InvitationInbox(joe).list()])
+            self.assertEqual(operator(js, "/api/peer/decide", {"id": pending["id"], "accept": True})[0], 400)
+
+
 if __name__ == "__main__":
     unittest.main()
