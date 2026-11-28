@@ -281,7 +281,8 @@ class LiveChatService:
         if room_output is not None:
             if (not isinstance(room_output, dict) or
                     not isinstance(room_output.get("agenda"), str) or
-                    not isinstance(room_output.get("contributions"), list)):
+                    not isinstance(room_output.get("contributions"), list) or
+                    ("standing_orders" in room_output and not isinstance(room_output["standing_orders"], str))):
                 raise ValueError("Invalid authorised room output")
             for contribution in room_output["contributions"]:
                 if (not isinstance(contribution, dict)
@@ -307,6 +308,8 @@ class LiveChatService:
                     "agenda": room_output["agenda"],
                     "contributions": list(voice),
                 }
+                if current_voice is not None and "standing_orders" in room_output:
+                    current_voice["standing_orders"] = room_output["standing_orders"]
                 request = ExchangeRequest(
                     participant="operator", question=question,
                     selected_memories=(), previous_exchanges=history,
