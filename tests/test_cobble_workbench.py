@@ -99,7 +99,7 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Furniture is the template catalogue.", furniture)
         self.assertIn("Doors · templates", furniture)
         self.assertIn("Windows · templates", furniture)
-        self.assertIn("Deployed meeting Doors are operated in Membrane → Doors.", furniture)
+        self.assertIn("Deployed meeting Doors are operated from the left edge of the meeting in My meetings.", furniture)
         self.assertIn("Invite human", furniture)
         self.assertIn("Invite ChatGPT bot", furniture)
         self.assertNotIn('id="invite-puck"', furniture)
@@ -246,6 +246,7 @@ class WorkbenchTests(unittest.TestCase):
         functions = self.page[begin:end]
         harness = r"""
 let busy=false, meetingInfo={state:'open'}, currentRoomId='default';
+let turns=[],operatorName='Joe',lastReload=null;
 let joeFloor=true, roomFloor=null, recipient='post-only', lastProvider=null;
 let messages=[], calls=[], failed=true;
 let field={value:'Synthetic agenda',focus(){}};
@@ -253,7 +254,7 @@ const $=()=>field;
 const chooseRecipient=()=>recipient;
 const updateSend=()=>{};
 const resizeComposer=()=>{};
-const reload=async()=>{};
+const reload=async options=>{lastReload=options};
 const providerName=x=>x;
 const status=(message,error=false)=>messages.push({message,error});
 async function api(route,data){
@@ -269,8 +270,10 @@ async function saveRoom(){
 }
 async function check(){
   await send();
+  if(lastReload?.atTop!==true)throw Error('First agenda must open at top');
   if(!messages.at(-1).error||!messages.at(-1).message.includes('Do not resend')||
      field.value!==''||calls.join(',')!=='live/post,configure')throw Error('Local false success');
+  turns=[{provider:'operator',speaker:'Joe',status:'posted'}];
   messages=[];calls=[];field.value='Question';recipient='openai';joeFloor=false;roomFloor='openai';
   await send();
   // Having the floor must NOT automatically publish a supplier answer.
@@ -376,7 +379,12 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_meeting_controls_relocated_without_duplicate_ids(self):
         header = self.page.split('<header class="header">', 1)[1].split('</header>', 1)[0]
         meeting = self.page.split('id="screen-meetings"', 1)[1].split('</section>', 1)[0]
-        doors = self.page.split('id="screen-membrane-doors"', 1)[1].split('</section>', 1)[0]
+        membrane = self.page.split('id="screen-membrane-doors"', 1)[1].split('</section>', 1)[0]
+        doors = self.page.split('id="screen-meeting-doors"', 1)[1].split('</section>', 1)[0]
+        for item in ('invite-human', 'invite-puck', 'peer-invite'):
+            self.assertNotIn(f'id="{item}"', membrane)
+        self.assertIn("doorButton.className='meeting-door-edge'", self.page)
+        self.assertIn("setScreen('meeting-doors')", self.page)
         for item in ('meeting-more', 'meeting-options', 'edit-orders', 'meeting-state', 'view-output'):
             self.assertIn(f'id="{item}"', header)
             self.assertNotIn(f'id="{item}"', meeting)
