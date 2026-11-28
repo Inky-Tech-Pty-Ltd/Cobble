@@ -30,7 +30,7 @@ The meeting may include humans, external AI intelligences and Chairs of other Co
 The meeting is intended to speak with a single voice. From time to time the convenor may ask the highest-precedence AI to summarise the discussion, propose a decision or record a decision. Only Cobble can grant and record the authority to speak for the room; participants cannot confer it on themselves. Cobble attributes authorised contributions as '[Participant] (speaking for the room)'. The convenor may also use this authority directly. A proposal is not necessarily an adopted decision.
 
 4. THE ROOM'S OUTPUT
-The room's outward-facing record consists of the convenor's original agenda and subsequent contributions designated by Cobble as speaking for the room, including documents tabled with those contributions. Other discussion and the standing orders remain inside the room; standing orders are never included in its outward-facing record. A minimal room may have only the convenor's agenda/problem statement as its entire output, with no further contributions. The convenor may redact outward-facing contributions without erasing historical evidence. A room's output can later be supplied as context to another room.
+The room's outward-facing record consists of the convenor's original agenda and subsequent contributions designated by Cobble as speaking for the room, including documents tabled with those contributions. Ordinary discussion remains inside the room unless selected. The agenda is included by default and standing orders are excluded by default; the convenor can change either selection. A minimal room may have only the convenor's agenda/problem statement as its entire output, with no further contributions. The convenor may redact outward-facing contributions without erasing historical evidence. A room's output can later be supplied as context to another room.
 
 5. RESOURCES AND COSTS
 Estimated costs incurred by participating AIs are recorded and shown to the convenor. Your contribution takes place under resource constraints. Rooms may cooperate in a larger network working towards outcomes with finite resources. Useful results at an acceptable price matter more than the volume of contributions.
@@ -95,6 +95,9 @@ class MeetingCatalog:
         # Explicit malformed values are not equivalent to those legacy defaults.
         if "state" in result and result["state"] not in ("open", "adjourned", "closed"):
             raise ValueError("Invalid persisted meeting state")
+        for key in ("agenda_visible", "orders_visible"):
+            if key in result and type(result[key]) is not bool:
+                raise ValueError("Invalid persisted publication selection")
         for key in ("room_voice", "redacted"):
             if key not in result:
                 continue
@@ -194,7 +197,8 @@ class MeetingCatalog:
             return updated
 
     def configure(self, *, meeting_id, standing_orders=None, state=None,
-                  precedence=None, voice_event=None, redact_event=None):
+                  precedence=None, voice_event=None, redact_event=None,
+                  agenda_visible=None, orders_visible=None):
         """Redaction withdraws publication, never deletes the conversation."""
         with self._lock:
             current = self._read(meeting_id)
@@ -204,6 +208,11 @@ class MeetingCatalog:
                 current = {"id": "default", "title": "Current meeting",
                            "created_utc": datetime.now(timezone.utc).isoformat()}
             updated = dict(current)
+            for key, value in (("agenda_visible", agenda_visible), ("orders_visible", orders_visible)):
+                if value is not None:
+                    if type(value) is not bool:
+                        raise ValueError("Publication selection must be boolean")
+                    updated[key] = value
             if standing_orders is not None:
                 if (not isinstance(standing_orders, str) or
                     not 1 <= len(standing_orders.strip()) <= 8000):
