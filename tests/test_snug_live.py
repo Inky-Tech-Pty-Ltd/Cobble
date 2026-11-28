@@ -832,6 +832,15 @@ class LiveTests(unittest.TestCase):
                                        "text": event["answer"]}]})
                 self.assertNotIn("Private supplier prompt", json.dumps(output))
                 self.assertNotIn("Private standing orders", json.dumps(output))
+                call(prefix + "rooms/configure", {"room_id": "default",
+                     "agenda_visible": False, "orders_visible": True})
+                changed = call(prefix + "output")
+                self.assertEqual(changed["agenda"], "")
+                self.assertEqual(changed["standing_orders"], "Private standing orders")
+                self.assertEqual(changed["contributions"], output["contributions"])
+                call(prefix + "rooms/configure", {"room_id": "default",
+                     "agenda_visible": True, "orders_visible": False})
+                self.assertEqual(call(prefix + "output"), output)
                 question_id = event_id + ":question"
                 question = {"turn_id": question_id, "provider": "operator",
                             "speaker": "Joe", "text": "Private supplier prompt"}
@@ -989,6 +998,177 @@ class LiveTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join(timeout=5)
+
+
+
+class IndependentInstanceTests(unittest.TestCase):
+    def test_reciprocal_peer_doors(self):
+        from contextlib import ExitStack
+        from cobble.instance_identity import provision, load
+        from cobble.peer_door import PeerDoor
+
+        entry = Path(__file__).resolve().parents[1] / "scripts" / "snug_demo_web.py"
+        spec = importlib.util.spec_from_file_location("candidate5_web", entry)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        def operator(server, path, data=None):
+            port = server.server_port
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                headers = {"Origin": f"http://127.0.0.1:{port}",
+                           "X-Snug-Client": "demo-local",
+                           "Content-Type": "application/json"}
+                conn.request("POST" if data is not None else "GET", path,
+                             json.dumps(data) if data is not None else None, headers)
+                response = conn.getresponse()
+                return response.status, json.loads(response.read())
+            finally:
+                conn.close()
+
+        def start(stack, server):
+            for listener in (server, server.guest_server):
+                stack.callback(listener.server_close)
+                thread = threading.Thread(target=listener.serve_forever, daemon=True)
+                thread.start()
+                stack.callback(thread.join, 5)
+                stack.callback(listener.shutdown)
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            joe, puck = Path(tmp) / "joe", Path(tmp) / "puck"
+            identities = [provision(joe, "Joe"), provision(puck, "Puck")]
+            self.assertNotEqual(identities[0]["instance_id"], identities[1]["instance_id"])
+            self.assertEqual(load(puck), identities[1])
+            with self.assertRaises(FileExistsError):
+                provision(joe, "Puck")
+            ji, pi = [root / "index" / "search.sqlite3" for root in (joe, puck)]
+            for root, index in ((joe, ji), (puck, pi)):
+                build(root, index)
+            with self.assertRaises(PermissionError):
+                module.create_server(puck, ji, port=0)
+
+            js = module.create_server(joe, ji, port=0, guest_port=0)
+            start(stack, js)
+            ps = module.create_server(puck, pi, port=0, guest_port=0)
+            start(stack, ps)
+
+            def ok(server, path, data=None):
+                status, payload = operator(server, path, data)
+                self.assertEqual(status, 200, payload)
+                return payload
+
+            self.assertEqual(ok(ps, "/api/health")["instance"], identities[1])
+
+            # Each instance owns its noticeboard. A local edit must survive a
+            # fresh reader, and must neither modify the other store nor be
+            # accessible on the guest listener.
+            from cobble.town_square import TownSquare, GROUPS, CONNECTORS
+            original = ok(js, "/api/town-square")
+            puck_original = ok(ps, "/api/town-square")
+            self.assertEqual(original["outlines"]["Offering"], "Cobble prototype")
+            self.assertTrue(all(not value for value in puck_original["outlines"].values()))
+            for category, items in GROUPS.items():
+                self.assertIn(category + "\n", original["outlines"]["Wishlist of rooms"])
+                for item in items:
+                    self.assertIn("  " + item, original["outlines"]["Wishlist of rooms"])
+            self.assertEqual(original["outlines"]["Wishlist intelligence connectors"].splitlines(),
+                             CONNECTORS)
+            changed = dict(original["outlines"], Offering="Cobble prototype\n  Pilot demonstration")
+            saved = ok(js, "/api/town-square", {"revision": original["revision"], "outlines": changed})
+            self.assertEqual(saved, TownSquare(joe, "Joe").read())
+            self.assertEqual((joe / "town-square.json").stat().st_mode & 0o777, 0o600)
+            self.assertEqual(ok(ps, "/api/town-square"), puck_original)
+            self.assertEqual(operator(js, "/api/town-square", {
+                "revision": original["revision"], "outlines": changed})[0], 400)
+            invalid = dict(changed, Offering="    Invalid first line")
+            self.assertEqual(operator(js, "/api/town-square", {
+                "revision": saved["revision"], "outlines": invalid})[0], 400)
+            self.assertEqual(ok(js, "/api/town-square"), saved)
+            guest_conn = http.client.HTTPConnection("127.0.0.1", js.guest_server.server_port, timeout=5)
+            try:
+                guest_conn.request("GET", "/api/town-square")
+                self.assertEqual(guest_conn.getresponse().status, 404)
+            finally:
+                guest_conn.close()
+
+            for host, visitor_store, name, private in (
+                    (js, puck, "Puck", "Joe's other room"),
+                    (ps, joe, "Joe", "Puck's other room")):
+                hidden = ok(host, "/api/live/rooms/create", {"title": private})["id"]
+                ok(host, "/api/live/post", {"room_id": hidden, "text": private})
+                room = ok(host, "/api/live/rooms/create", {"title": "Shared table"})["id"]
+                grant = ok(host, "/api/live/rooms/invite",
+                           {"room_id": room, "speaker": name, "mode": "peer"})
+                client = PeerDoor(visitor_store, grant)
+                self.assertFalse(client.read()["meeting"]["convenor_started"])
+                with self.assertRaises(PermissionError):
+                    client.post("Too early")
+                ok(host, "/api/live/post", {"room_id": room, "text": "Opening agenda"})
+                self.assertEqual(client.read()["room_output"]["agenda"], "Opening agenda")
+                self.assertEqual(client.post("Guest contribution")["speaker"], name)
+                seen = client.read()
+                self.assertEqual([t["speaker"] for t in seen["turns"]],
+                                 ["Joe" if host is js else "Puck", name])
+                self.assertNotIn(private, json.dumps(seen))
+                self.assertNotIn("payload", seen["turns"][0])
+                self.assertNotIn("context", seen["turns"][0])
+                with self.assertRaises(PermissionError):
+                    PeerDoor(joe if visitor_store == puck else puck, grant)
+                wrong = {**grant, "room_id": hidden}
+                with self.assertRaises(PermissionError):
+                    PeerDoor(visitor_store, wrong).read()
+                with self.assertRaises(PermissionError):
+                    PeerDoor(visitor_store, {**grant, "guest_url":
+                        grant["guest_url"].replace("127.0.0.1", "example.org")})
+                ok(host, "/api/live/rooms/revoke", {"room_id": room, "speaker": name})
+                with self.assertRaises(PermissionError):
+                    client.read()
+                with self.assertRaises(PermissionError):
+                    client.post("Revoked")
+
+
+            # Deliver a new invitation, without creating a local room or admitting
+            # the recipient until the recipient explicitly accepts it.
+            from cobble.invitation_inbox import InvitationInbox
+            before = ok(js, "/api/live/rooms")["rooms"]
+            room = ok(ps, "/api/live/rooms/create", {"title": "Puck invites Joe"})["id"]
+            ok(ps, "/api/live/post", {"room_id": room, "text": "New opening agenda"})
+            self.assertEqual(operator(ps, "/api/peer/invite",
+                {"room_id": room, "speaker": "Joe", "port": ps.guest_server.server_port})[0], 400)
+            ok(ps, "/api/peer/invite",
+               {"room_id": room, "speaker": "Joe", "port": js.guest_server.server_port})
+            listed = ok(js, "/api/peer/invitations")["invitations"]
+            self.assertEqual(len(listed), 1)
+            item = listed[0]
+            self.assertEqual(item["state"], "pending")
+            self.assertEqual(item["host_name"], "Puck")
+            self.assertNotIn("guest_url", json.dumps(listed))
+            self.assertNotIn("invitation", item)
+            self.assertEqual(InvitationInbox(joe).list(), listed)
+            self.assertEqual((joe / "peer-invitations.json").stat().st_mode & 0o777, 0o600)
+            self.assertFalse(MeetingDoor(puck, convenor="Puck").status(
+                room_id=room, speaker="Joe")["arrived"])
+            key = item["id"]
+            self.assertEqual(operator(js, "/api/peer/session", {"id": key})[0], 400)
+            self.assertEqual(operator(js, "/api/peer/post", {"id": key, "text": "Early"})[0], 400)
+            ok(js, "/api/peer/decide", {"id": key, "accept": True})
+            self.assertEqual(ok(js, "/api/peer/invitations")["invitations"][0]["state"], "accepted")
+            self.assertEqual(ok(js, "/api/peer/session", {"id": key})["meeting"]["convenor"], "Puck")
+            self.assertEqual(ok(js, "/api/peer/post", {"id": key, "text": "Joe attends"})["speaker"], "Joe")
+            self.assertEqual(ok(ps, "/api/live/session?room_id=" + room)["turns"][-1]["question"], "Joe attends")
+            self.assertEqual(ok(js, "/api/live/rooms")["rooms"], before)
+            ok(ps, "/api/live/rooms/revoke", {"room_id": room, "speaker": "Joe"})
+            self.assertEqual(operator(js, "/api/peer/session", {"id": key})[0], 400)
+            self.assertEqual(operator(js, "/api/peer/post", {"id": key, "text": "After revocation"})[0], 400)
+            room2 = ok(ps, "/api/live/rooms/create", {"title": "Declined invitation"})["id"]
+            ok(ps, "/api/peer/invite",
+               {"room_id": room2, "speaker": "Joe", "port": js.guest_server.server_port})
+            pending = next(x for x in ok(js, "/api/peer/invitations")["invitations"] if x["state"] == "pending")
+            ok(js, "/api/peer/decide", {"id": pending["id"], "accept": False})
+            self.assertFalse(MeetingDoor(puck, convenor="Puck").status(
+                room_id=room2, speaker="Joe")["arrived"])
+            self.assertNotIn(pending["id"], [x["id"] for x in InvitationInbox(joe).list()])
+            self.assertEqual(operator(js, "/api/peer/decide", {"id": pending["id"], "accept": True})[0], 400)
 
 
 if __name__ == "__main__":

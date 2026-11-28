@@ -17,9 +17,11 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_distance_navigation_membrane_and_room_list_remain_functional(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        expected = ("Intelligences", "Meetings", "Senses", "Membrane",
-                    "Furniture", "My meetings", "Memories")
-        positions = [spine.index('>' + name + '<') for name in expected]
+        expected = ('data-screen="town-square"', 'data-screen="intelligences"',
+                    'data-screen="meetings"', 'data-screen="senses"',
+                    'data-screen="membrane"', 'data-screen="furniture"',
+                    'id="my-meetings-toggle"', 'data-screen="memories"')
+        positions = [spine.index(marker) for marker in expected]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("Recent meetings", spine)
         self.assertIn('data-screen="membrane"', spine)
@@ -44,9 +46,9 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn('id="furniture-windows"', self.page)
         self.assertNotIn('id="furniture-open-meeting-door"', self.page)
         self.assertNotIn('role="separator"', spine)
-        self.assertIn("--membrane-teal:#168a96", self.page)
+        self.assertIn("--membrane-teal:#2d526c", self.page)
         self.assertNotIn("--membrane-orange:", self.page)
-        self.assertIn("--membrane-pale:#edf7f6", self.page)
+        self.assertIn("--membrane-pale:#e9eff4", self.page)
         self.assertIn('class="membrane-cue"', self.page)
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
@@ -97,7 +99,7 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Furniture is the template catalogue.", furniture)
         self.assertIn("Doors · templates", furniture)
         self.assertIn("Windows · templates", furniture)
-        self.assertIn("Deployed meeting Doors are operated in Membrane → Doors.", furniture)
+        self.assertIn("Deployed meeting Doors are operated from the left edge of the meeting in My meetings.", furniture)
         self.assertIn("Invite human", furniture)
         self.assertIn("Invite ChatGPT bot", furniture)
         self.assertNotIn('id="invite-puck"', furniture)
@@ -108,7 +110,11 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Deployed instance Windows · none registered", windows)
         self.assertIn("not a live registry query", doors)
         self.assertIn("not a live registry query", windows)
-        self.assertIn("not installed at this Cobble instance's outer membrane", doors)
+        entity_doors = doors.split('</section>', 1)[0]
+        meeting_doors = self.page.split('id="screen-meeting-doors"', 1)[1].split('</section>', 1)[0]
+        self.assertNotIn('id="peer-invite"', entity_doors)
+        self.assertIn("not to the host entity's outer membrane", meeting_doors)
+        self.assertIn('id="peer-invite"', meeting_doors)
         self.assertIn("No Star Credentials or other information are published", windows)
 
     def test_all_room_costs_come_from_server_not_visited_browser_rooms(self):
@@ -206,7 +212,8 @@ class WorkbenchTests(unittest.TestCase):
                 continue
             self.assertIn(required, self.page)
         self.assertIn("Room presence in the UI is not a security boundary", self.page)
-        self.assertIn("one supplier call per Send", self.page)
+        self.assertNotIn("one supplier call per Send", self.page)
+        self.assertNotIn("Send addresses the meeting", self.page)
         self.assertNotIn("To the room · one supplier responds per Send</span>", self.page)
         self.assertNotIn("No live intelligences connected.", self.page)
         # No remote assets or calls to vendor APIs in browser.
@@ -243,6 +250,7 @@ class WorkbenchTests(unittest.TestCase):
         functions = self.page[begin:end]
         harness = r"""
 let busy=false, meetingInfo={state:'open'}, currentRoomId='default';
+let turns=[],operatorName='Joe',lastReload=null;
 let joeFloor=true, roomFloor=null, recipient='post-only', lastProvider=null;
 let messages=[], calls=[], failed=true;
 let field={value:'Synthetic agenda',focus(){}};
@@ -250,7 +258,7 @@ const $=()=>field;
 const chooseRecipient=()=>recipient;
 const updateSend=()=>{};
 const resizeComposer=()=>{};
-const reload=async()=>{};
+const reload=async options=>{lastReload=options};
 const providerName=x=>x;
 const status=(message,error=false)=>messages.push({message,error});
 async function api(route,data){
@@ -266,8 +274,10 @@ async function saveRoom(){
 }
 async function check(){
   await send();
+  if(lastReload?.atTop!==true)throw Error('First agenda must open at top');
   if(!messages.at(-1).error||!messages.at(-1).message.includes('Do not resend')||
      field.value!==''||calls.join(',')!=='live/post,configure')throw Error('Local false success');
+  turns=[{provider:'operator',speaker:'Joe',status:'posted'}];
   messages=[];calls=[];field.value='Question';recipient='openai';joeFloor=false;roomFloor='openai';
   await send();
   // Having the floor must NOT automatically publish a supplier answer.
@@ -340,7 +350,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "const firstJoe=turns.find(",
             "t.turn_id===openingTurnId",
             "Waiting for the convenor",
-            "participants.push('Sankarshan')",
+            "const participants=[operatorName+' (convenor)'",
             "The convenor's opening agenda is a local post",
             "Open the meeting with your agenda…",
         ):
@@ -350,13 +360,13 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_shared_left_edge_weight_language_is_actionable_and_accessible(self):
         for required in (
             'id="joe-card"', 'id="joe-voice-edge"', 'id="joe-mode"',
-            "edge.className='weight-edge'", "cb.className='message weight-fixed'",
+            "edge.className='weight-edge'", "cb.className='message weighted'",
             "function createWeightEdge(", "function renderJoeControl()",
             "function selectSupplierFloor(id)", "onClick:()=>selectSupplierFloor(p.id)",
             "aria-pressed", "aria-label", "edge.title=label",
             "Authorise '+(t.speaker||'Joe')+' contribution for room voice",
             "Withdraw '+(t.speaker||'Joe')+' contribution from room voice",
-            "onClick:()=>setVoice(humanId,!hvoice)",
+            "onClick:()=>isAgenda?setPublication('agenda_visible',!hvoice):setVoice(humanId,!hvoice)",
             "onClick:()=>setVoice(t.turn_id,!voiced)",
             "joeFloor=!joeFloor", "if(roomFloor)joeFloor=false",
             "const publish=recipient==='post-only'&&joeFloor",
@@ -373,7 +383,12 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_meeting_controls_relocated_without_duplicate_ids(self):
         header = self.page.split('<header class="header">', 1)[1].split('</header>', 1)[0]
         meeting = self.page.split('id="screen-meetings"', 1)[1].split('</section>', 1)[0]
-        doors = self.page.split('id="screen-membrane-doors"', 1)[1].split('</section>', 1)[0]
+        membrane = self.page.split('id="screen-membrane-doors"', 1)[1].split('</section>', 1)[0]
+        doors = self.page.split('id="screen-meeting-doors"', 1)[1].split('</section>', 1)[0]
+        for item in ('invite-human', 'invite-puck', 'peer-invite'):
+            self.assertNotIn(f'id="{item}"', membrane)
+        self.assertIn("doorButton.className='meeting-door-edge'", self.page)
+        self.assertIn("setScreen('meeting-doors')", self.page)
         for item in ('meeting-more', 'meeting-options', 'edit-orders', 'meeting-state', 'view-output'):
             self.assertIn(f'id="{item}"', header)
             self.assertNotIn(f'id="{item}"', meeting)
@@ -404,7 +419,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "Local test only:",
             "#invite-human.membrane-cue.door-open{border-left:var(--weight-edge-border)!important}",
             "$('invite-human').classList.toggle('door-open',Boolean(data.open));",
-            "--membrane-teal:#168a96",
+            "--membrane-teal:#2d526c",
         ):
             self.assertIn(required, self.page)
         self.assertNotIn("#c95e21", self.page)
@@ -413,7 +428,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_transparent_click_targets_and_object_weight_border(self):
         # The clickable edge is invisible. The *object* owns the border.
         for required in (
-            "--membrane-teal:#168a96",
+            "--membrane-teal:#2d526c",
             "--weight-edge-border:5px solid var(--membrane-teal)",
             ".weight-edge{position:absolute;top:0;bottom:0;left:-10px;width:28px;",
             "background:transparent;padding:0;cursor:pointer",
@@ -421,11 +436,11 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             ".weight-edge:focus-visible{outline:2px solid var(--membrane-teal)",
             ".message.room-voice,.exchange.latest .message.room-voice{border-left:var(--weight-edge-border)}",
             ".supplier-card.floor{border-color:var(--membrane-border);background:#eef5fa;border-left:var(--weight-edge-border)}",
-            ".joe-card.default-heavy{background:#e8f4f3;border-left:var(--weight-edge-border)}",
+            ".joe-card.default-heavy{background:#e5edf3;border-left:var(--weight-edge-border)}",
             ".weight-fixed,.message.weight-fixed{position:relative;border-left:var(--weight-edge-border)}",
             ".standing-orders-button{position:relative;border-left:var(--weight-edge-border)}",
-            ".membrane-boundary.nav-item.active{background:#dceeed;color:#174d53;border-left:var(--weight-edge-border)}",
-            ".membrane-boundary.nav-item:hover{background:#e0f0ee;color:#174d53;border-left:var(--weight-edge-border)}",
+            ".membrane-boundary.nav-item.active{background:#dce5ed;color:#28485f;border-left:var(--weight-edge-border)}",
+            ".membrane-boundary.nav-item:hover{background:#e1e9f0;color:#28485f;border-left:var(--weight-edge-border)}",
             ".instance-membrane-panel{border:1px solid var(--membrane-border);",
             ".furniture-doors{border:1px solid var(--membrane-border);",
             "border-left:var(--weight-preview)",
@@ -443,7 +458,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_guest_weight_is_read_only_object_weight_border(self):
         guest = (HTML.parent / "guest_room.html").read_text(encoding="utf-8")
         for required in (
-            "--membrane-teal:#168a96",
+            "--membrane-teal:#2d526c",
             "--weight-edge-border:5px solid var(--membrane-teal)",
             ".message.authorised{background:#f2f8fc;border-color:#d5e4f0;border-left:var(--weight-edge-border)}",
             ".weight-fixed{position:relative;padding-left:16px;border-left:var(--weight-edge-border)}",
@@ -451,7 +466,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "$('identity').classList.add('admitted')",
             "$('identity').classList.remove('admitted')",
             'class="door-status"',
-            'class="weight-fixed"',
+            "$('orders-panel').classList.toggle('weight-fixed'",
             "const humanVoice=t.authorised_question",
         ):
             self.assertIn(required, guest)
@@ -482,7 +497,7 @@ const states={claude:{live:true,active:true},mistral:{live:false,active:false}};
 const providerName=id=>({claude:'Claude',mistral:'Mistral'})[id]||id;
 function renderSuppliers(){calls.push('render')}
 function status(message){calls.push(message)}
-let roomFloor=null,joeFloor=false,invoked=0;
+let roomFloor=null,joeFloor=false,invoked=0,operatorName='Joe';
 async function check(){
  const edge=createWeightEdge({heavy:false,label:'Authorise',onClick:()=>{invoked++}});
  if(edge.attributes['aria-pressed']!=='false'||edge.attributes['aria-label']!=='Authorise')
@@ -526,7 +541,7 @@ const scroll={scrollTop:240,scrollHeight:1800};
 const nodes={'chat-scroll':scroll,'thread':{replaceChildren(){scroll.scrollTop=0},append(){}},'question':{}};
 const $=id=>nodes[id];
 const make=()=>({});
-let turns=[],meetingInfo=null,currentRoomId='r1';
+let turns=[],meetingInfo=null,currentRoomId='r1',operatorName='Joe';
 const meetings=[{id:'r1'},{id:'r2'}],PROVIDERS=[],states={};
 function renderSuppliers(){}
 function renderIntelligences(){}
@@ -545,6 +560,8 @@ async function check(){
  if(scroll.scrollTop!==520||calls[1].redact_event!=='e1')throw Error('Withdrawal moved viewport');
  renderTurns();
  if(scroll.scrollTop!==1800)throw Error('Normal render no longer scrolls to bottom');
+ renderTurns({atTop:true});
+ if(scroll.scrollTop!==0)throw Error('Opening a meeting must show its agenda');
  scroll.scrollTop=300;
  switchRoom=true;
  await setVoice('e2',true);
@@ -553,6 +570,91 @@ async function check(){
 check().catch(e=>{console.error(e);process.exitCode=1});
 """
         result = subprocess.run(["node", "-"], input=render + update + harness,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_external_meetings_have_separate_navigation_and_no_convenor_controls(self):
+        self.assertIn('id="screen-meeting-index"', self.page)
+        self.assertIn('id="screen-external"', self.page)
+        self.assertIn('nav-item[data-screen="meetings"].attention', self.page)
+        self.assertIn("updateKnock(peerEntries)", self.page)
+        self.assertIn("prefers-reduced-motion", self.page)
+        self.assertIn("setTimeout(clearKnock,60000)", self.page)
+        self.assertIn('id="knock-style"', self.page)
+        self.assertIn("operatorName=health.operator_name", self.page)
+        external = self.page.split('id="screen-external"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('id="peer-send"', external)
+        self.assertNotIn('id="meeting-actions"', external)
+        self.assertNotIn('id="add-table-file"', external)
+        self.assertIn("api('peer/post',{id,text})", self.page)
+        self.assertIn("api('peer/decide',{id:entry.id,accept})", self.page)
+
+    def test_town_square_is_owner_editable_and_not_installed_capabilities(self):
+        self.assertIn('id="town-square-menu"', self.page)
+        self.assertIn('id="town-branches"', self.page)
+        self.assertIn('id="screen-town-square"', self.page)
+        self.assertIn('id="town-outline"', self.page)
+        self.assertIn('id="town-save"', self.page)
+        self.assertIn("const townBranchNames=['Wishlist of rooms','Wishlist intelligence connectors','Offering']", self.page)
+        self.assertIn("api('town-square',{revision:townSnapshot.revision", self.page)
+        self.assertIn("setScreen('town-square')", self.page)
+        self.assertIn("Saved locally. Nothing published.", self.page)
+
+    def test_meeting_opening_and_jump_controls(self):
+        self.assertIn('id="jump-latest"', self.page)
+        self.assertIn('id="peer-jump-latest"', self.page)
+        self.assertIn("installJump('chat-scroll','jump-latest')", self.page)
+        self.assertIn("installJump('peer-scroll','peer-jump-latest')", self.page)
+        self.assertIn("await reload({atTop:true})", self.page)
+        self.assertIn("await refreshExternal({atTop:true})", self.page)
+        self.assertIn("renderTurns({preserveScroll:!follow})", self.page)
+        self.assertIn("scroll.scrollTop=atTop||first?0:latest||follow?scroll.scrollHeight:previousTop", self.page)
+
+    def test_external_meeting_drafts_and_navigation(self):
+        self.assertIn('id="peer-meeting-list"', self.page)
+        self.assertIn("item.onclick=()=>openExternal(entry)", self.page)
+        self.assertIn("function resizePeerComposer()", self.page)
+        if not shutil.which("node"):
+            self.skipTest("Node.js required for guest draft interaction test")
+        opening = self.page[self.page.index("const peerDrafts=new Map();"):
+                            self.page.index("function peerMessage(")]
+        handlers = self.page[self.page.index("$('peer-text').oninput="):
+                             self.page.index("\n(async()=>{", self.page.index("$('peer-text').oninput="))]
+        harness = r"""
+const nodes={
+ 'peer-text':{value:'',style:{},scrollHeight:160},
+ 'peer-send':{},'peer-thread':{replaceChildren(){}},
+ 'peer-host':{},'peer-scroll':{},'peer-status':{}
+};
+const $=id=>nodes[id];
+const window={innerHeight:800,addEventListener(){}};
+let activePeer=null,peerTitle='',peerSignature='',peerCanPost=false,peerBusy=false,busy=false,currentScreen='meetings',operatorName='Joe';
+function setScreen(name){currentScreen=name;resizePeerComposer()}
+async function refreshExternal(){peerCanPost=true}
+let reject=false;
+async function api(){if(reject)throw Error('Unconfirmed');return {}}
+async function check(){
+ const a={id:'a',title:'A',host_name:'Puck'},b={id:'b',title:'B',host_name:'Puck'};
+ await openExternal(a);
+ nodes['peer-text'].value='Draft A';nodes['peer-text'].oninput();
+ if(nodes['peer-text'].style.height!=='160px')throw Error('Composer did not expand');
+ setScreen('setup');await openExternal(a);
+ if(nodes['peer-text'].value!=='Draft A')throw Error('Draft lost on navigation');
+ await openExternal(b);nodes['peer-text'].value='Draft B';nodes['peer-text'].oninput();
+ await openExternal(a);
+ if(nodes['peer-text'].value!=='Draft A')throw Error('Drafts mixed');
+ reject=true;await nodes['peer-send'].onclick();
+ if(nodes['peer-text'].value!=='Draft A')throw Error('Failed post erased draft');
+ reject=false;await nodes['peer-send'].onclick();await openExternal(b);
+ if(nodes['peer-text'].value!=='Draft B')throw Error('Posting A erased B');
+ await openExternal(a);
+ if(nodes['peer-text'].value!=='')throw Error('Confirmed post left stale draft');
+}
+check().catch(e=>{console.error(e);process.exitCode=1});
+"""
+        setup, check = harness.split("async function check(){", 1)
+        result = subprocess.run(["node", "-"], input=setup + opening + handlers
+                                + "\nasync function check(){" + check,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 

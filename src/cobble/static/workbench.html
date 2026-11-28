@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cobble · Meetings</title>
 <style>
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1d2833;background:#fff;--ink:#1d2833;--muted:#657386;--slate:#3b5166;--blue:#89a3bb;--pale:#ebeef1;--line:#e4e8eb;--soft:#f8fafb;--sidebar-width:272px;--membrane-teal:#168a96;--membrane-ink:#126f77;--membrane-pale:#edf7f6;--membrane-border:#c7e3e2;--weight-claude:#c77194;--weight-edge-border:5px solid var(--membrane-teal);--weight-preview:5px solid #168a9650}
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1d2833;background:#fff;--ink:#1d2833;--muted:#657386;--slate:#3b5166;--blue:#89a3bb;--pale:#ebeef1;--line:#e4e8eb;--soft:#f8fafb;--sidebar-width:272px;--membrane-teal:#2d526c;--membrane-ink:#2d526c;--membrane-pale:#e9eff4;--membrane-border:#c7d5e0;--weight-claude:#c77194;--weight-edge-border:5px solid var(--membrane-teal);--weight-preview:5px solid #2d526c50}
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden}
 button,input,textarea,select{font:inherit}
@@ -35,7 +35,7 @@ button{color:inherit}
 .room-output-agenda{background:#f7f9fb;border:1px solid #e1e7ec;border-radius:10px;padding:12px 14px;max-height:25dvh;overflow:auto}
 .room-output-item strong{font-size:.83rem;color:var(--slate)}
 .app{height:100dvh;display:flex;overflow:hidden}
-.sidebar{position:relative;flex:0 0 var(--sidebar-width);width:var(--sidebar-width);min-width:0;border-right:1px solid #dce4eb;background:#fbfcfd;display:flex;flex-direction:column;overflow:hidden}
+.sidebar{position:relative;flex:0 0 var(--sidebar-width);width:var(--sidebar-width);min-width:0;border-right:1px solid #dce4eb;background:#f7f9fb;display:flex;flex-direction:column;overflow:hidden}
 .sidebar.collapsed{flex-basis:64px;width:64px}
 .sidebar-body{display:flex;flex-direction:column;min-height:0;flex:1;padding:16px 12px 12px}
 .identity{height:71px;display:flex;align-items:center;gap:6px;justify-content:space-between;padding:0 2px 6px}
@@ -57,7 +57,7 @@ button{color:inherit}
 .instance-membrane-panel{border:1px solid var(--membrane-border);background:var(--membrane-pale);border-radius:9px;padding:16px 18px;line-height:1.5;border-left:var(--weight-edge-border)}
 .instance-membrane-panel strong{color:var(--membrane-ink)}
 .instance-membrane-panel p{margin:7px 0 0}
-.furniture-doors{border:1px solid var(--membrane-border);background:#f9fcfc;border-radius:12px;margin:8px 0;padding:12px 15px}
+.furniture-doors{border:1px solid var(--membrane-border);background:#f9fbfc;border-radius:12px;margin:8px 0;padding:12px 15px}
 .furniture-doors summary{cursor:pointer;color:var(--membrane-ink);font-weight:700}
 .furniture-doors .door-detail{margin-top:12px;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;font-size:.88rem}
 .furniture-doors button{color:var(--membrane-ink);border:1px solid var(--membrane-teal);border-radius:9px;background:#f7fbff;padding:8px 12px;font-weight:600}
@@ -177,9 +177,6 @@ button{color:inherit}
 .compose-box textarea::placeholder{color:#778694}
 .send{width:43px;height:43px;border:0;border-radius:50%;background:#365f7a;color:white;font-size:1.45rem;flex-shrink:0}
 .send:hover{background:#234b64}
-.compose-options{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin:7px 4px 0;font-size:.73rem;color:var(--muted)}
-.compose-options select{border:0;color:#3b5166;background:transparent;max-width:215px;cursor:pointer}
-.compose-options label{white-space:nowrap}
 .status{min-height:18px;text-align:left;color:#6a7787;margin:7px 6px 0;font-size:.73rem}
 .status.error{color:#a13b30}
 .zero{margin:auto;padding:24px;text-align:center;color:var(--muted);font-size:.91rem;line-height:1.6}
@@ -213,7 +210,7 @@ button{color:inherit}
 .link{color:#2b5e79;text-decoration:none}
 .link:hover{text-decoration:underline}
 @media(max-width:900px){.inspector.open{position:absolute;right:0;top:0;bottom:0;width:min(395px,90vw);box-shadow:-6px 0 26px #283b4e2b;z-index:15}.reading{padding:0 15px}.exchange{max-width:100%!important}}
-@media(max-width:650px){.sidebar:not(.collapsed){--sidebar-width:207px}.identity{height:55px}.brand{width:112px;height:55px}.nav-item{padding:9px}.membrane-boundary{padding:8px 9px;margin-block:8px}.header{padding:15px}.header p{font-size:.72rem}.compose-options{align-items:start;flex-direction:column;gap:4px}.exchange .message{padding:11px}.exchange.human .message{width:90%}}
+@media(max-width:650px){.sidebar:not(.collapsed){--sidebar-width:207px}.identity{height:55px}.brand{width:112px;height:55px}.nav-item{padding:9px}.membrane-boundary{padding:8px 9px;margin-block:8px}.header{padding:15px}.header p{font-size:.72rem}.exchange .message{padding:11px}.exchange.human .message{width:90%}}
 @media(prefers-reduced-motion:no-preference){.supplier-card,.nav-item,.secondary{transition:background-color .12s ease}}
 /* Interaction and appearance are deliberately separate.
    Invisible left-edge button = operator control.
@@ -238,7 +235,7 @@ button{color:inherit}
 .joe-card strong{font-size:.79rem}
 .joe-card small{font-size:.66rem;color:var(--muted);margin-top:3px}
 .joe-card .weight-edge{border-radius:10px 0 0 10px}
-.joe-card.default-heavy{background:#e8f4f3;border-left:var(--weight-edge-border)}
+.joe-card.default-heavy{background:#e5edf3;border-left:var(--weight-edge-border)}
 .standing-orders-button{position:relative;border-left:var(--weight-edge-border)}
 #invite-human.membrane-cue{position:relative;background:white!important;color:var(--slate)!important;border:1px solid #dce4eb!important;font-weight:650}
 #invite-human.membrane-cue.door-open{border-left:var(--weight-edge-border)!important}
@@ -252,10 +249,10 @@ button{color:inherit}
 @media(max-width:650px){.joe-card{min-width:87px;padding-right:5px}.joe-card strong{font-size:.72rem}.joe-card small{font-size:.59rem}.header{gap:3px}.header-actions{gap:2px}}
 
 /* The instance's own Membrane is inherently heavy: use the bubble's own rounded border. */
-.membrane-boundary{position:relative;margin:3px 0;padding:12px 13px 12px 22px;border:1px solid var(--membrane-border);border-radius:12px;background:#edf7f6;color:#24565a;font-weight:650;letter-spacing:normal;border-left:var(--weight-edge-border)}
+.membrane-boundary{position:relative;margin:3px 0;padding:12px 13px 12px 22px;border:1px solid var(--membrane-border);border-radius:12px;background:#e9eff4;color:#2d526c;font-weight:650;letter-spacing:normal;border-left:var(--weight-edge-border)}
 .membrane-boundary.nav-item{width:100%}
-.membrane-boundary.nav-item.active{background:#dceeed;color:#174d53;border-left:var(--weight-edge-border)}
-.membrane-boundary.nav-item:hover{background:#e0f0ee;color:#174d53;border-left:var(--weight-edge-border)}
+.membrane-boundary.nav-item.active{background:#dce5ed;color:#28485f;border-left:var(--weight-edge-border)}
+.membrane-boundary.nav-item:hover{background:#e1e9f0;color:#28485f;border-left:var(--weight-edge-border)}
 .membrane-boundary .membrane-symbol{border:0;width:19px;height:19px;color:var(--membrane-ink)}
 .membrane-rule{display:none}
 @media(max-width:650px){.membrane-boundary{padding:9px 9px 9px 18px;margin:3px 0}}
@@ -265,11 +262,11 @@ button{color:inherit}
 .membrane-nav-heading{display:flex;position:relative;align-items:stretch;min-width:0}
 .membrane-nav-heading .membrane-boundary{min-width:0;flex:1;padding-right:36px}
 .membrane-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:29px;height:29px;border:0;border-radius:7px;background:transparent;color:var(--membrane-ink);font-size:1.15rem;line-height:1}
-.membrane-toggle:hover,.membrane-toggle:focus-visible{background:#d7eae8}
+.membrane-toggle:hover,.membrane-toggle:focus-visible{background:#d7e2eb}
 .membrane-toggle[aria-expanded="false"] span{display:inline-block;transform:rotate(-90deg)}
 .membrane-submenu{display:grid;gap:2px;margin:0 0 0 17px;padding:2px 0 2px 14px;border-left:1px solid var(--membrane-border)}
-.membrane-child{font-size:.81rem;padding:7px 9px;color:#45636a}
-.membrane-child.active{background:#e7f3f1;color:#195e67}
+.membrane-child{font-size:.81rem;padding:7px 9px;color:#456276}
+.membrane-child.active{background:#e5edf3;color:#2d526c}
 .membrane-child span:first-child{width:12px;color:var(--membrane-ink)}
 .sidebar.collapsed .membrane-submenu,.sidebar.collapsed .membrane-toggle{display:none}
 .sidebar.collapsed .membrane-nav-heading .membrane-boundary{padding-right:7px}
@@ -299,6 +296,41 @@ button{color:inherit}
 .meeting-door-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .meeting-door-actions button{padding:9px 14px;border-radius:9px;font-size:.9rem}
 #door-page-status{min-height:1.4em;overflow-wrap:anywhere}
+.nav-item[data-screen="meetings"]{position:relative}
+.nav-item[data-screen="meetings"].attention::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:var(--weight-edge-border);border-radius:inherit;pointer-events:none;animation:knock 60s linear forwards}
+@keyframes knock{0%,.55%,1.1%,100%{opacity:0} .27%,.82%,1.38%{opacity:1} 1.67%{opacity:1}}
+.nav-item[data-screen="meetings"].attention-steady::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:var(--weight-edge-border);border-radius:inherit;pointer-events:none}
+.nav-item[data-screen="meetings"].attention-fade::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:var(--weight-edge-border);border-radius:inherit;pointer-events:none;animation:knock-fade 60s linear forwards}
+@keyframes knock-fade{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.nav-item[data-screen="meetings"].attention::after,.nav-item[data-screen="meetings"].attention-fade::after{animation:none;opacity:1}}
+.peer-card{padding:12px 0;border-bottom:1px solid #dce5eb}
+.peer-card button{margin:8px 8px 0 0}
+.peer-card p{margin:4px 0}
+#screen-external .composer-region textarea{font:inherit}
+#peer-meeting-list{display:grid;gap:3px;padding-left:22px;min-width:0}
+#peer-meeting-list:empty,.sidebar.collapsed #peer-meeting-list{display:none}
+#peer-meeting-list .meeting-item{min-width:0;background:transparent}
+#peer-meeting-list .meeting-item.active{background:#e2ebf3}
+#peer-meeting-list .meeting-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.town-tree{flex-shrink:0;min-width:0}
+.town-tree>summary{list-style:none;cursor:pointer}
+.town-tree>summary::-webkit-details-marker,.town-branch>summary::-webkit-details-marker{display:none}
+.town-tree>summary::after,.town-branch>summary::after{content:'›';margin-left:auto;color:var(--muted);flex-shrink:0}
+.town-tree[open]>summary::after,.town-branch[open]>summary::after{transform:rotate(90deg)}
+.town-children{display:grid;gap:2px;margin-left:10px;padding-left:7px;border-left:1px solid #dce5eb;min-width:0}
+.town-branch>summary,.town-leaf{display:flex;align-items:center;gap:5px;list-style:none;width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;background:transparent;border:0;border-radius:6px;padding:5px 6px;color:#344354;font:inherit;font-size:.82rem;cursor:pointer}
+.town-branch>summary:hover,.town-leaf:hover,.town-leaf[aria-current="true"]{background:#eaf1f6}
+.sidebar.collapsed .town-tree>.town-children,.sidebar.collapsed .town-tree>summary::after{display:none}
+.screen{position:relative}
+.jump-latest{position:absolute;bottom:calc(var(--jump-composer-height,100px) + 12px);left:50%;transform:translateX(-50%);z-index:5;display:grid;place-items:center;width:35px;height:35px;border:1px solid #d4dfe7;border-radius:50%;background:#fff;color:#344354;box-shadow:0 2px 9px #172b3c18;cursor:pointer;font-size:1.25rem;line-height:1}
+.jump-latest:hover{background:#edf2f6}
+.jump-latest[hidden]{display:none}
+#town-outline{display:block;width:100%;box-sizing:border-box;resize:vertical;font:inherit;white-space:pre;padding:10px;border:1px solid #c5d6de;border-radius:8px}
+#town-edit-branch{max-width:100%;margin:8px 0;padding:7px}
+.meeting-nav-row{display:flex;min-width:0;align-items:stretch;background:#eaf1f6;border-radius:9px}
+.meeting-nav-row .meeting-item{flex:1;min-width:0;padding-left:4px;padding-right:5px}
+.meeting-door-edge{flex:0 0 23px;background:transparent;border:0;border-left:var(--weight-edge-border);border-radius:9px 0 0 9px;color:var(--slate);cursor:pointer;font-size:.8rem;padding:0}
+.meeting-door-edge:hover,.meeting-door-edge:focus-visible{background:#d7e2eb}
 </style>
 </head>
 <body>
@@ -310,8 +342,13 @@ button{color:inherit}
         <button class="icon-button" id="collapse" title="Collapse or expand sidebar" aria-label="Collapse sidebar">☰</button>
       </div>
       <nav class="primary-nav" aria-label="Cobble navigation, from outside to inside">
+        <details id="town-square-menu" class="town-tree">
+          <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Town square"><span aria-hidden="true">◇</span><span class="nav-label">Town square</span></summary>
+          <div class="town-children" id="town-branches"></div>
+        </details>
         <button class="nav-item" data-screen="intelligences"><span aria-hidden="true">✦</span><span class="nav-label">Intelligences</span></button>
         <button class="nav-item active" data-screen="meetings" aria-current="page"><span aria-hidden="true">▦</span><span class="nav-label">Meetings</span><span id="total-cost" class="meeting-cost"></span></button>
+        <div id="peer-meeting-list" aria-label="Meetings hosted elsewhere"></div>
         <button class="nav-item" data-screen="senses"><span aria-hidden="true">▤</span><span class="nav-label">Senses</span></button>
         <div class="membrane-nav-group" id="membrane-nav-group">
           <div class="membrane-nav-heading">
@@ -349,19 +386,54 @@ button{color:inherit}
     <div class="workspace">
       <header class="header">
         <div class="header-title"><input id="meeting-title" class="meeting-title-input" type="text" maxlength="100" value="Current meeting" aria-label="Edit meeting title" title="Click to rename meeting"><h1 id="page-title" hidden></h1></div>
-        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><button id="edit-orders" class="standing-orders-button">Standing orders</button><label for="meeting-state">State <select id="meeting-state" aria-label="Meeting state"><option value="open">Open</option><option value="adjourned">Adjourned</option><option value="closed">Closed</option></select></label><button id="view-output">Room output</button></div></div><div id="joe-card" class="joe-card weighted" title="Joe's default speaking weight; you can still change each contribution individually"><button id="joe-voice-edge" type="button" class="weight-edge" aria-label="Make Joe speak for the room by default" aria-pressed="false" title="Switch Joe's default voice"></button><strong>Joe</strong><small id="joe-mode">Table talk</small></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button></div>
+        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><button id="edit-orders" class="standing-orders-button">Standing orders</button><label for="meeting-state">State <select id="meeting-state" aria-label="Meeting state"><option value="open">Open</option><option value="adjourned">Adjourned</option><option value="closed">Closed</option></select></label><button id="view-output">Room output</button></div></div><div id="joe-card" class="joe-card weighted" title="Joe's default speaking weight; you can still change each contribution individually"><button id="joe-voice-edge" type="button" class="weight-edge" aria-label="Make Joe speak for the room by default" aria-pressed="false" title="Switch Joe's default voice"></button><strong id="operator-name">Joe</strong><small id="joe-mode">Table talk</small></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button></div>
       </header>
       <section class="screen active" id="screen-meetings" aria-label="Meeting">
         <div id="drop-cue" class="drop-cue" hidden>Drop files onto the table</div>
         <div class="chat-scroll" id="chat-scroll" role="log" aria-label="Meeting conversation" aria-live="polite">
           <div class="reading thread" id="thread"></div>
         </div>
+        <button type="button" id="jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
         <div class="composer-region"><div class="reading">
           <div id="tabled-files" class="tabled-files" hidden aria-live="polite"></div>
           <div class="compose-box"><button id="add-table-file" class="attach" title="Stage filename (contents not shared yet)" aria-label="Place documents on the table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose local files to stage"><textarea id="question" rows="2" maxlength="2000" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
             <button class="send" id="send" title="Send one supplier request" aria-label="Send message" disabled>➤</button></div>
-          <div class="compose-options">Send addresses the meeting · one supplier call per Send</div>
           <p class="status" id="status" role="status" aria-live="polite"></p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-meeting-index" aria-label="Meetings">
+        <div class="content-pane"><div class="reading">
+          <h2 class="section-title">Invitations</h2>
+          <div id="peer-pending"></div>
+          <h2 class="section-title">Meetings hosted elsewhere</h2>
+          <div id="peer-accepted"></div>
+          <button class="secondary" id="peer-return">Return to my meeting</button>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-external" aria-label="Meeting hosted elsewhere">
+        <div class="chat-scroll" id="peer-scroll" role="log"><div class="reading thread" id="peer-thread"></div></div>
+        <button type="button" id="peer-jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
+        <div class="composer-region"><div class="reading">
+          <p id="peer-host" class="pane-intro"></p>
+          <div class="compose-box"><textarea id="peer-text" rows="2" maxlength="2000" aria-label="Contribution to external meeting" placeholder="Message the meeting…"></textarea><button class="send" id="peer-send" aria-label="Send guest contribution" disabled>➤</button></div>
+          <p id="peer-status" role="status" class="status"></p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-town-square" aria-label="Town square">
+        <div class="content-pane"><div class="reading">
+          <p class="pane-intro">A challenge to the coming wave of Cobble developers. What rooms, furniture, senses, actions and intelligence connectors might an ecology of independent Cobbles need?</p>
+          <h2 class="section-title" id="town-selection">Wishlist and Offering</h2>
+          <p id="town-context" class="pane-intro">Explore the wishlist in the Town square menu.</p>
+          <p class="pane-intro">Your wishlist records what you want from the marketplace; Offering records what you are offering. This is a private local noticeboard, not a published marketplace or installed capability registry.</p>
+          <label for="town-edit-branch">Edit a branch</label>
+          <select id="town-edit-branch"><option>Wishlist of rooms</option><option>Wishlist intelligence connectors</option><option>Offering</option></select>
+          <button type="button" id="town-edit" class="secondary" disabled>Edit</button>
+          <div id="town-editor" hidden>
+            <p class="pane-intro">One item per line. Indent subitems with two spaces. Add, rename, move or remove entries, then save.</p>
+            <textarea id="town-outline" rows="16" maxlength="4000" aria-label="Edit Town square outline" spellcheck="false"></textarea>
+            <div class="meeting-door-actions"><button id="town-save" class="secondary" type="button">Save</button><button id="town-cancel" class="secondary" type="button">Cancel</button></div>
+          </div>
+          <p id="town-status" role="status"></p>
         </div></div>
       </section>
       <section class="screen" id="screen-senses" aria-label="Senses">
@@ -397,14 +469,26 @@ button{color:inherit}
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">The <strong>installed Doors of this Cobble instance</strong> belong here: individual admissions mechanisms placed at McKay's own membrane, as distinct from Door templates available in Furniture.</p>
           <div class="instance-membrane-panel"><strong>Deployed instance Doors · none registered</strong>
-            <p>This Candidate 3 build has no inventory or installation mechanism for instance-level Door objects. This is an honest empty state, not a live registry query. Nothing on this page grants access to McKay's memories, tools or credentials.</p>
+            <p>This pilot has no inventory or installation mechanism for instance-level Door objects. This is an honest empty state, not a live registry query. Nothing on this page grants access to McKay's memories, tools or credentials.</p>
           </div>
           <div class="info-row"><span>Existing operator interface</span><small>Loopback-only service; not a configured Door object</small></div>
           <div class="info-row"><span>Door installations</span><small>Registry and deployment controls are future work</small></div>
-          <h2 class="section-title">Selected meeting's Doors</h2>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-meeting-doors" aria-label="Doors of selected meeting">
+        <div class="content-pane"><div class="reading">
+          <h2 class="section-title">Meeting Doors</h2>
           <div class="info-row"><span id="door-room-title">Current meeting</span><button type="button" class="link" id="door-return">Return to meeting</button></div>
-          <p class="pane-intro">These deployed Doors admit a participant to the selected meeting Room only; each is not installed at this Cobble instance's outer membrane. Select another meeting in My meetings to change the scope.</p>
+          <p class="pane-intro">These Doors admit participants to this meeting Room only, not to the host entity's outer membrane. The pilot uses its existing invitation mechanism.</p>
           <div class="meeting-door-actions"><button type="button" id="invite-human" class="membrane-cue" disabled>Invite Sankarshan</button><button type="button" id="invite-puck" class="membrane-cue" disabled>Invite Puck</button></div>
+          <div id="peer-invite-controls" hidden>
+            <h2 class="section-title">Invite a neighbouring Cobble</h2>
+            <label for="peer-seat">Participant</label> <select id="peer-seat"></select>
+            <label for="peer-port">Local guest port</label> <input id="peer-port" type="number" min="1024" max="65535" placeholder="Port" required>
+            <button class="secondary" id="peer-invite">Send invitation</button>
+            <button class="secondary" id="peer-revoke">Revoke seat</button>
+            <p id="peer-invite-status" role="status"></p>
+          </div>
           <p id="door-page-status" class="pane-intro" role="status"></p>
           <div id="puck-room-instructions" hidden><p class="pane-intro">In a dedicated ChatGPT conversation, ask Puck to enter meeting <code id="puck-room-id"></code>. The room ID is not an invitation credential.</p><button type="button" id="puck-copy-request" class="copy-action">Copy request for Puck</button></div>
         </div></div>
@@ -428,7 +512,7 @@ button{color:inherit}
             <div class="door-detail"><span><strong>Meeting invitation Door template</strong> · reusable design for admitting an intelligence to one meeting Room, not to McKay's own membrane.</span></div>
             <div class="door-detail"><span><strong>Invite human</strong> · bearer invitation template.</span></div>
             <div class="door-detail"><span><strong>Invite ChatGPT bot</strong> · locally bridged intelligence invitation template.</span></div>
-            <p class="pane-intro">Deployed meeting Doors are operated in Membrane → Doors.</p>
+            <p class="pane-intro">Deployed meeting Doors are operated from the left edge of the meeting in My meetings.</p>
             <p class="pane-intro">Future templates may require credentials, reputational evidence, payment or other trust checks. Generic template installation is not yet implemented.</p>
           </details>
           <details class="furniture-doors" id="furniture-windows">
@@ -454,6 +538,8 @@ button{color:inherit}
           <div class="info-row"><span>Server</span><small id="setup-health">Connecting…</small></div>
           <div class="info-row"><span>Corpus access</span><small>Never automatically sent with a meeting question</small></div>
           <div class="info-row"><span>Meeting access</span><small>Sidebar participation is browser-only</small></div>
+          <div class="info-row"><label for="knock-style">Meeting knock</label><select id="knock-style"><option value="pulse">Three pulses, then fade</option><option value="fade">Fade only</option><option value="steady">Steady until handled</option><option value="off">No visual knock</option></select></div>
+          <p class="pane-intro">Invitations remain in Meetings even after their cue disappears. Reduced-motion preferences suppress animation.</p>
           <p><a class="link" href="/boardroom">Open the previous perspective boardroom</a> for comparison and legacy features.</p>
         </div></div>
       </section>
@@ -481,7 +567,7 @@ button{color:inherit}
 <dialog id="orders-dialog" class="room-dialog" aria-labelledby="orders-heading" aria-describedby="orders-note">
   <div class="room-dialog-body">
     <h2 id="orders-heading">Standing orders</h2>
-    <p class="room-dialog-note" id="orders-note">Instructions governing this meeting. They remain inside the room and are not part of its outward-facing record.</p>
+    <p class="room-dialog-note" id="orders-note">Instructions governing this meeting. They are excluded from the outward-facing record by default. The convenor may explicitly include them.</p>
     <textarea id="orders-text" maxlength="8000" aria-label="Edit standing orders" spellcheck="true"></textarea>
     <p id="orders-error" class="room-dialog-error" role="alert"></p>
     <div class="room-dialog-actions">
@@ -499,6 +585,7 @@ button{color:inherit}
       <section>
         <h3>Opening agenda</h3>
         <div id="output-agenda" class="room-output-agenda"></div>
+      </section><section id="output-orders-section" hidden><h3>Standing orders</h3><div id="output-orders" class="room-output-agenda"></div>
       </section>
       <section>
         <h3 id="output-contribution-count">Selected contributions</h3>
@@ -535,6 +622,7 @@ const PROVIDERS=[
 const states=Object.fromEntries(PROVIDERS.map(p=>[p.id,{active:false,live:false,cost:0}]));
 let turns=[],busy=false,lastProvider='openai',selectedProvider='openai',inspectorMode='model',inspectorTab='corpus',inspectionIndex=0;
 let serverReady=false,currentScreen='meetings',dragging=false;
+let operatorName='Joe',namedInstance=null,peerEntries=[],activePeer=null,peerBusy=false,peerCanPost=false,peerTitle='',peerSignature='';
 let meetingCosts={},meetingInfo=null,roomFloor=null,joeFloor=false,providerOrder=['openai','claude','mistral'],defaultOrders='';
 const make=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
 async function copyText(text,label,button){
@@ -587,10 +675,13 @@ function renderMeetingList(){
  for(const room of meetings){
   const item=make('button');item.className='meeting-item'+(room.id===currentRoomId?' active':'');
   if(room.id===currentRoomId)item.setAttribute('aria-current','page');
-  const icon=make('span','▢');icon.setAttribute('aria-hidden','true');
-  item.append(icon,make('strong',room.title));const cost=make('small',money(meetingCosts[room.id]||0));cost.className='meeting-cost';cost.title='Recorded supplier cost estimate for this meeting';item.append(cost);item.title=room.title;
+  item.append(make('strong',room.title));const cost=make('small',money(meetingCosts[room.id]||0));cost.className='meeting-cost';cost.title='Recorded supplier cost estimate for this meeting';item.append(cost);item.title=room.title;
   item.onclick=()=>switchMeeting(room.id);
-  target.append(item);
+  const row=make('div');row.className='meeting-nav-row';
+  const doorButton=make('button','▢');doorButton.type='button';doorButton.className='meeting-door-edge';
+  doorButton.title='Doors · '+room.title;doorButton.setAttribute('aria-label','Open Doors for '+room.title);
+  doorButton.onclick=async()=>{if(busy)return;await switchMeeting(room.id);if(currentRoomId===room.id)setScreen('meeting-doors')};
+  row.append(doorButton,item);target.append(row);
  }
 }
 function setCurrentMeetingName(title){
@@ -627,17 +718,19 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help'].includes(name))return;
+ if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','meeting-doors'].includes(name))return;
  currentScreen=name;
+ renderPeerMeetingList();
  for(const el of document.querySelectorAll('.screen'))el.classList.toggle('active',el.id==='screen-'+name);
+ if(name==='external')resizePeerComposer();
  for(const el of document.querySelectorAll('.nav-item')){
-  const on=el.dataset.screen===name;el.classList.toggle('active',on);
+  const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
- const titles={senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,membrane:'Membrane','membrane-doors':'Membrane · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
- $('meeting-actions').hidden=name!=='meetings';showMeetingOptions(false);
- if(name==='membrane-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus(); }
+ $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
+ if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
  $('page-title').hidden=name==='meetings';
  $('page-title').textContent=titles[name];
  $('context-help').href=(name==='membrane'||name.startsWith('membrane-'))?
@@ -649,7 +742,77 @@ function setScreen(name){
 }
 for(const el of document.querySelectorAll('.nav-item[data-screen]'))el.onclick=()=>{
  if(sidebar.classList.contains('collapsed')&&el.dataset.screen.startsWith('membrane-'))collapse(false);
+ if(el.dataset.screen==='meetings'&&namedInstance){setScreen('meeting-index');refreshPeerInbox();return}
+ if(el.dataset.screen==='town-square'&&sidebar.classList.contains('collapsed'))collapse(false);
  setScreen(el.dataset.screen);
+};
+let townSnapshot=null,townEditing=null,townSaving=false;
+const townBranchNames=['Wishlist of rooms','Wishlist intelligence connectors','Offering'];
+function townSelect(label,branch,leaf){
+ setScreen('town-square');
+ $('town-selection').textContent=label;
+ $('town-context').textContent=branch==='Offering'?'My Offering':'My Wishlist · '+branch;
+ if(townEditing===null)$('town-edit-branch').value=branch;
+ for(const item of document.querySelectorAll('.town-leaf'))item.removeAttribute('aria-current');
+ if(leaf)leaf.setAttribute('aria-current','true');
+}
+function townNodes(outline){
+ const roots=[],stack=[roots];
+ for(const line of outline.split('\n').filter(Boolean)){
+  const level=(line.length-line.trimStart().length)/2;
+  const node={label:line.trim(),children:[]};
+  stack[level].push(node);stack[level+1]=node.children;
+ }
+ return roots;
+}
+function drawTownTree(expandBranch=null){
+ const root=$('town-branches');root.replaceChildren();
+ function append(parent,node,branch,top=false){
+  if(top||node.children.length){
+   const group=make('details');group.className='town-branch';
+   const label=make('summary',node.label);
+   label.onclick=()=>townSelect(node.label,branch);
+   group.append(label);
+   const children=make('div');children.className='town-children';
+   for(const child of node.children)append(children,child,branch);
+   group.append(children);parent.append(group);
+   if(top&&branch===expandBranch)group.open=true;
+  }else{
+   const button=make('button',node.label);button.type='button';button.className='town-leaf';
+   if(node.label==='Dog')button.title='Rover and Spot';
+   button.onclick=()=>townSelect(node.label,branch,button);
+   parent.append(button);
+  }
+ }
+ for(const branch of townBranchNames)append(root,{label:branch,children:townNodes(townSnapshot.outlines[branch])},branch,true);
+}
+async function loadTown(){
+ try{
+  const r=await fetch('/api/town-square',{cache:'no-store'});
+  if(!r.ok)throw Error('Town square unavailable');
+  townSnapshot=await r.json();drawTownTree();$('town-edit').disabled=false;
+ }catch(e){$('town-status').textContent=e.message}
+}
+$('town-edit').onclick=()=>{
+ if(!townSnapshot||townSaving)return;
+ townEditing=$('town-edit-branch').value;
+ $('town-outline').value=townSnapshot.outlines[townEditing];
+ $('town-editor').hidden=false;$('town-edit-branch').disabled=true;$('town-edit').disabled=true;
+ $('town-status').textContent='Editing '+townEditing;$('town-outline').focus();
+};
+function closeTownEditor(){
+ townEditing=null;$('town-editor').hidden=true;$('town-edit-branch').disabled=false;$('town-edit').disabled=false;
+}
+$('town-cancel').onclick=()=>{if(!townSaving){closeTownEditor();$('town-status').textContent='Changes discarded.'}};
+$('town-save').onclick=async()=>{
+ if(townSaving||!townEditing)return;
+ townSaving=true;$('town-save').disabled=true;$('town-cancel').disabled=true;
+ try{
+  const branch=townEditing;
+  townSnapshot=await api('town-square',{revision:townSnapshot.revision,outlines:{...townSnapshot.outlines,[branch]:$('town-outline').value}});
+  closeTownEditor();drawTownTree(branch);$('town-status').textContent='Saved locally. Nothing published.';
+ }catch(e){$('town-status').textContent=e.message}
+ finally{townSaving=false;$('town-save').disabled=false;$('town-cancel').disabled=false}
 };
 function showMembraneSubmenu(expanded){
  $('membrane-toggle').setAttribute('aria-expanded',String(expanded));
@@ -697,7 +860,7 @@ async function switchMeeting(roomId){
  // Filename staging belongs to the active meeting only.
  tabledFiles.length=0;drawTableFiles();
  closeInspector();setScreen('meetings');updateSend();
- try{await reload();status('')}catch(error){status('Meeting could not load: '+error.message,true)}
+ try{await reload({atTop:true});status('')}catch(error){status('Meeting could not load: '+error.message,true)}
 }
 $('new-meeting').onclick=async()=>{
  if(busy)return;
@@ -761,8 +924,8 @@ function renderJoeControl(){
  $('joe-card').classList.toggle('default-heavy',active);
  $('joe-voice-edge').setAttribute('aria-pressed',String(active));
  $('joe-voice-edge').setAttribute('aria-label',active?
-  'Switch Joe to ordinary table talk by default':'Switch Joe to speaking for the room by default');
- $('joe-voice-edge').title=active?'Joe: switch to table talk':'Joe: speak for the room by default';
+  'Switch '+operatorName+' to ordinary table talk by default':'Switch '+operatorName+' to speaking for the room by default');
+ $('joe-voice-edge').title=active?operatorName+': switch to table talk':operatorName+': speak for the room by default';
  $('joe-mode').textContent=active?'Room voice by default':'Table talk by default';
  $('floor-status').textContent=roomFloor?providerName(roomFloor)+' has the floor':'';
 }
@@ -776,7 +939,7 @@ function selectSupplierFloor(id){
 $('joe-voice-edge').onclick=()=>{
  joeFloor=!joeFloor;if(joeFloor)roomFloor=null;
  renderJoeControl();renderSuppliers();
- status(joeFloor?'Joe speaks for the room by default.':'Joe speaks as a participant by default.');
+ status(operatorName+(joeFloor?' speaks for the room by default.':' speaks as a participant by default.'));
 };
 function renderSuppliers(){
  const list=$('supplier-list');list.replaceChildren();
@@ -820,41 +983,41 @@ function renderIntelligences(){
   row.append(label,summary,button);target.append(row);
  }
 }
-function renderTurns({preserveScroll=false}={}){
+function renderTurns({preserveScroll=false,atTop=false}={}){
  const scroll=$('chat-scroll');const previousTop=scroll.scrollTop;
  const thread=$('thread');thread.replaceChildren();
- const firstJoe=turns.find(t=>t.provider==='operator'&&(t.speaker||'Joe')==='Joe'&&t.status==='posted');
+ const firstJoe=turns.find(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
  $('question').placeholder=firstJoe?'Message the meeting…':'Open the meeting with your agenda…';
  const openingTurnId=(firstJoe||turns[0])?.turn_id;
  if(!firstJoe){
-  const note=make('p','Waiting for the convenor\'s opening agenda. Joe\'s first post opens the table; an invited guest can enter but cannot speak yet.');
+  const note=make('p','Waiting for the convenor\'s opening agenda. The convenor\'s first post opens the table; an invited guest can enter but cannot speak yet.');
   note.className='pane-intro';thread.append(note);
  }
  for(let i=0;i<turns.length;i++){
-  const t=turns[i],human=make('article');human.className='exchange human';
+  const t=turns[i],human=make('article');human.className='exchange '+((t.speaker||'Joe')===operatorName?'human':'supplier');
   human.dataset.speaker=t.speaker||'Joe';
   const hb=make('div');hb.className='message';
   const humanId=t.provider==='operator'?t.turn_id:t.turn_id+':question';
-  const hvoice=meetingInfo?.room_voice?.includes(humanId)&&!meetingInfo?.redacted?.includes(humanId);
+  const isAgenda=t.turn_id===firstJoe?.turn_id;
+  const hvoice=isAgenda?meetingInfo?.agenda_visible!==false:meetingInfo?.room_voice?.includes(humanId)&&!meetingInfo?.redacted?.includes(humanId);
   if(t.provider==='operator'||t.question?.trim()){
    hb.classList.add('weighted');
    hb.append(createWeightEdge({
     heavy:hvoice,
-    label:hvoice?'Withdraw '+(t.speaker||'Joe')+' contribution from room voice':'Authorise '+(t.speaker||'Joe')+' contribution for room voice',
-    onClick:()=>setVoice(humanId,!hvoice)
+    label:isAgenda?(hvoice?'Withdraw agenda from room output':'Include agenda in room output'):hvoice?'Withdraw '+(t.speaker||'Joe')+' contribution from room voice':'Authorise '+(t.speaker||'Joe')+' contribution for room voice',
+    onClick:()=>isAgenda?setPublication('agenda_visible',!hvoice):setVoice(humanId,!hvoice)
    }));
   }
   if(hvoice)hb.classList.add('room-voice');
-  hb.append(titled((t.speaker||'Joe')+(hvoice?' (speaking for the room)':''),null));
+  hb.append(titled((t.speaker||'Joe')+(isAgenda?' (agenda)':hvoice?' (speaking for the room)':''),null));
   const humanSpeech=make('p',t.question||'');humanSpeech.className='message-body';hb.append(humanSpeech);
   hb.append(copyButton(t.question||'','Copy '+(t.speaker||'Joe')+' contribution'));
   human.append(hb);thread.append(human);
   if(t.turn_id===openingTurnId&&meetingInfo?.standing_orders){
    const chair=make('article');chair.className='exchange supplier chair';
-   const cb=make('div');cb.className='message weight-fixed';cb.append(titled('Chair',null));
-   const participants=['Joe (convenor)'];
-   if(turns.some(x=>x.speaker==='Sankarshan'))participants.push('Sankarshan');
-   if(turns.some(x=>x.speaker==='Puck'))participants.push('Puck');
+   const cb=make('div');const visible=meetingInfo.orders_visible===true;cb.className='message weighted'+(visible?' room-voice':'');
+   cb.append(createWeightEdge({heavy:visible,label:visible?'Withdraw standing orders from room output':'Include standing orders in room output',onClick:()=>setPublication('orders_visible',!visible)}),titled('Chair',null));
+   const participants=[operatorName+' (convenor)',...new Set(turns.map(x=>x.speaker||'Joe').filter(x=>x!==operatorName))];
    participants.push(...providerOrder.filter(id=>states[id]?.active).map(providerName));
    const speech=make('p',meetingInfo.standing_orders+'\n\nParticipants: '+participants.join(', '));
    speech.className='message-body';cb.append(speech,copyButton(speech.textContent,'Copy Chair standing orders'));chair.append(cb);thread.append(chair);
@@ -879,7 +1042,7 @@ function renderTurns({preserveScroll=false}={}){
   meta.textContent=[t.model||'',t.status==='completed'?money(t.usage?.estimated_provider_cost_usd)+' estimated':'',t.status!=='completed'?t.status:''].filter(Boolean).join(' · ');
   box.append(meta,copyButton(body.textContent,'Copy '+p.name+' contribution'));exchange.append(box);thread.append(exchange);
  }
- scroll.scrollTop=preserveScroll?previousTop:scroll.scrollHeight;
+ scroll.scrollTop=atTop?0:preserveScroll?previousTop:scroll.scrollHeight;
  for(const p of PROVIDERS)states[p.id].cost=0;
  for(const t of turns){
   const amount=Number(t.usage?.estimated_provider_cost_usd||0);
@@ -894,7 +1057,7 @@ function updateSend(){
 }
 function chooseRecipient(question){
  // The convenor's opening agenda is a local post, never a paid AI request.
- if(!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')==='Joe'&&t.status==='posted'))return 'post-only';
+ if(!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted'))return 'post-only';
  if(joeFloor)return 'post-only';
  if(roomFloor&&states[roomFloor]?.active)return roomFloor;
  const named=question.match(/^(?:(?:hey|hello|hi|dear|mr\.?)\s+)?(GPT|Claude|Mistral)\b[\s,.:!?-]*/i);
@@ -912,7 +1075,7 @@ async function api(route,data){
  if(!response.ok)throw Error(result.error||'Local request failed');
  return result;
 }
-async function reload(){
+async function reload({atTop=false,preserveScroll=false}={}){
  const roomId=currentRoomId;
  const response=await fetch('/api/live/session?room_id='+encodeURIComponent(roomId),{cache:'no-store'});
  if(!response.ok)throw Error('The local meeting is not available');
@@ -921,7 +1084,7 @@ async function reload(){
  meetingInfo=meetings.find(x=>x.id===roomId)||null;providerOrder=[...(meetingInfo?.precedence||['openai','claude','mistral'])];$('meeting-state').value=meetingInfo?.state||'open';
  const latest=turns.filter(t=>t.status==='completed').at(-1);
  if(latest)lastProvider=latest.provider;
- renderTurns();populateResponder();
+ renderTurns({atTop,preserveScroll});populateResponder();
  await refreshMeetingCosts();
  await refreshDoorStatus();
 }
@@ -935,7 +1098,7 @@ async function pollMeetingUpdates(){
   if(roomId!==currentRoomId)return;
   const incoming=data.turns||[];
   const signature=list=>list.map(t=>t.turn_id+':'+t.status).join('|');
-  if(signature(incoming)!==signature(turns)){turns=incoming;renderTurns();}
+  if(signature(incoming)!==signature(turns)){const scroll=$('chat-scroll');const follow=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=40;turns=incoming;renderTurns({preserveScroll:!follow});}
  }catch(_){} // A transient polling error must not interrupt the convenor.
 }
 async function send(){
@@ -943,6 +1106,7 @@ async function send(){
  const question=$('question').value.trim();if(!question)return;
  if(meetingInfo?.state==='closed'){status('Reopen the meeting before contributing.',true);return}
  const roomId=currentRoomId;
+ const openingAgenda=!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
  let recipient;
  try{recipient=chooseRecipient(question)}catch(error){status(error.message,true);return}
  // The supplier floor routes an exchange; it never silently publishes
@@ -957,7 +1121,7 @@ async function send(){
    if(result.turn.status!=='posted')throw Error('No verified local post retained');
    $('question').value='';resizeComposer();
    const published=!publish||await setVoice(result.turn.turn_id,true);
-   await reload();status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);$('question').focus();
+   await reload({atTop:openingAgenda});status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);$('question').focus({preventScroll:true});
    return;
   }
   // Preserve the exact one-use preflight and private server ledger. No
@@ -975,6 +1139,7 @@ async function send(){
  }finally{busy=false;updateSend()}
 }
 
+async function setPublication(key,value){try{await saveRoom({[key]:value},{preserveScroll:true})}catch(e){status(e.message,true)}}
 async function setVoice(eventId,add){try{await saveRoom(add?{voice_event:eventId}:{redact_event:eventId},{preserveScroll:true});return true}catch(e){status(e.message,true);return false}}
 async function saveRoom(changes,{preserveScroll=false}={}){const roomId=currentRoomId;const updated=await api('live/rooms/configure',{room_id:roomId,...changes});const room=meetings.find(x=>x.id===roomId);if(room)Object.assign(room,updated);if(roomId===currentRoomId){meetingInfo=updated;renderTurns({preserveScroll})}return updated}
 
@@ -1000,7 +1165,7 @@ $('orders-save').onclick=async()=>{
 };
 let lastRoomOutput=null;
 function formatRoomOutput(x){
- return 'Opening agenda:\n'+(x.agenda||'')+'\n\nSelected contributions:\n'+
+ return 'Opening agenda:\n'+(x.agenda||'')+(x.standing_orders?'\n\nStanding orders:\n'+x.standing_orders:'')+'\n\nSelected contributions:\n'+
   x.contributions.map(c=>(c.speaker||((c.provider==='operator')?'Joe':providerName(c.provider)))+': '+c.text).join('\n\n');
 }
 $('output-copy').onclick=()=>{
@@ -1017,7 +1182,7 @@ async function refreshDoorStatus(){
   if(roomId!==currentRoomId)return;
   doorSnapshot=data;
   $('door-room-title').textContent=currentMeetingTitle;
-  $('invite-human').disabled=false;$('invite-puck').disabled=false;
+  $('invite-human').disabled=operatorName==='Sankarshan';$('invite-puck').disabled=operatorName!=='Joe';
   $('puck-room-id').textContent=roomId;
   $('puck-room-instructions').hidden=!data.puck?.open;
   const puck=data.puck||{};
@@ -1095,7 +1260,8 @@ $('view-output').onclick=async()=>{
   if(!r.ok)throw Error(x.error||'Room output unavailable');
   if(!Array.isArray(x.contributions))throw Error('Invalid room-output response');
   lastRoomOutput=x;$('output-copy').textContent='Copy output';
-  $('output-agenda').textContent=x.agenda||'No opening agenda recorded.';
+  $('output-agenda').textContent=x.agenda||'No agenda included in this output.';
+  $('output-orders-section').hidden=!x.standing_orders;$('output-orders').textContent=x.standing_orders||'';
   const list=$('output-contributions');list.replaceChildren();
   $('output-contribution-count').textContent='Selected contributions ('+x.contributions.length+')';
   if(!x.contributions.length){
@@ -1264,22 +1430,223 @@ $('memory-form').onsubmit=async e=>{
   }
  }catch(error){target.replaceChildren(make('p','Search failed: '+error.message))}
 };
+
+function peerButton(label,fn){
+ const b=make('button',label);b.className='secondary';b.onclick=fn;return b;
+}
+const knockStyles=['pulse','fade','steady','off'];
+const knockSeen=new Set();
+let knockTimer=null;
+let knockStyle=safeStorageGet('cobble.knock.style')||'pulse';
+if(!knockStyles.includes(knockStyle))knockStyle='pulse';
+$('knock-style').value=knockStyle;
+function clearKnock(){
+ const nav=document.querySelector('[data-screen="meetings"]');
+ nav.classList.remove('attention','attention-fade','attention-steady');
+ if(knockTimer!==null){clearTimeout(knockTimer);knockTimer=null}
+}
+function signalKnock(){
+ clearKnock();
+ const nav=document.querySelector('[data-screen="meetings"]');
+ if(knockStyle==='off')return;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const cls=knockStyle==='steady'||reduced?'attention-steady':knockStyle==='fade'?'attention-fade':'attention';
+ void nav.offsetWidth;nav.classList.add(cls);
+ if(knockStyle!=='steady')knockTimer=setTimeout(clearKnock,60000);
+}
+$('knock-style').onchange=()=>{
+ knockStyle=$('knock-style').value;safeStorageSet('cobble.knock.style',knockStyle);
+ clearKnock();if(peerEntries.some(x=>x.state==='pending'))signalKnock();
+};
+function updateKnock(entries){
+ const pending=entries.filter(x=>x.state==='pending');
+ const fresh=pending.some(x=>!knockSeen.has(x.id));
+ for(const x of pending)knockSeen.add(x.id);
+ // Persist the IDs of currently pending offers, not their bearer credentials.
+ safeStorageSet('cobble.knock.seen',JSON.stringify(pending.map(x=>x.id)));
+ if(!pending.length)clearKnock();
+ else if(fresh)signalKnock();
+ else if(knockStyle==='steady')document.querySelector('[data-screen="meetings"]').classList.add('attention-steady');
+}
+try{for(const id of JSON.parse(safeStorageGet('cobble.knock.seen')||'[]'))knockSeen.add(id)}catch(_){}
+async function refreshPeerInbox(){
+ if(!namedInstance)return;
+ try{
+  const r=await fetch('/api/peer/invitations',{cache:'no-store'});
+  if(!r.ok)throw Error('Invitation inbox unavailable');
+  const next=(await r.json()).invitations||[];
+  const changed=JSON.stringify(next)!==JSON.stringify(peerEntries);
+  peerEntries=next;
+  const nav=document.querySelector('[data-screen="meetings"]');
+  const pending=peerEntries.some(x=>x.state==='pending');
+  updateKnock(peerEntries);
+  nav.title=pending?'A meeting invitation awaits your attention':'Meetings';
+  if(changed||!$('peer-pending').hasChildNodes())renderPeerInbox();
+ }catch(_){/* keep the last known cue; never force a screen change */}
+}
+function renderPeerMeetingList(){
+ const root=$('peer-meeting-list');root.replaceChildren();
+ for(const entry of peerEntries.filter(x=>x.state==='accepted')){
+  const item=make('button');item.type='button';item.className='meeting-item'+(currentScreen==='external'&&activePeer===entry.id?' active':'');
+  if(currentScreen==='external'&&activePeer===entry.id)item.setAttribute('aria-current','page');
+  item.title=entry.title+' · Hosted by '+entry.host_name;
+  item.append(make('span','↳'),make('strong',entry.title));item.onclick=()=>openExternal(entry);root.append(item);
+ }
+}
+function renderPeerInbox(){
+ renderPeerMeetingList();
+ for(const [state,target] of [['pending',$('peer-pending')],['accepted',$('peer-accepted')]]){
+  target.replaceChildren();
+  const entries=peerEntries.filter(x=>x.state===state);
+  if(!entries.length)target.append(make('p',state==='pending'?'No invitations awaiting attention.':'No external meetings accepted.'));
+  for(const entry of entries){
+   const card=make('div');card.className='peer-card';
+   card.append(make('strong',entry.title),make('p','Hosted by '+entry.host_name+(state==='pending'?' · invitation not yet accepted':'')));
+   if(state==='pending'){
+    for(const accept of [true,false])card.append(peerButton(accept?'Accept':'Decline',async()=>{
+     try{await api('peer/decide',{id:entry.id,accept});await refreshPeerInbox();if(accept)await openExternal(entry)}
+     catch(e){note.textContent=e.message}
+    }));
+   }else card.append(peerButton('Attend',()=>openExternal(entry)));
+   const note=make('p');note.setAttribute('role','status');card.append(note);target.append(card);
+  }
+ }
+}
+$('peer-return').onclick=()=>setScreen('meetings');
+const sentPeerInvitations=new Map();
+function peerInviteKey(){return currentRoomId+':'+$('peer-seat').value}
+function renderPeerInviteStatus(){
+ const sent=sentPeerInvitations.get(peerInviteKey());
+ $('peer-invite').textContent=sent?'Resend invitation':'Send invitation';
+ $('peer-invite-status').textContent=sent?'Sent to '+$('peer-seat').value+' · awaiting recipient’s decision.':'';
+}
+$('peer-seat').onchange=renderPeerInviteStatus;
+$('peer-invite').onclick=async()=>{
+ const button=$('peer-invite');if(button.disabled)return;
+ const port=Number($('peer-port').value);
+ if(!Number.isInteger(port)||port<1024||port>65535){
+  $('peer-invite-status').textContent='Enter the recipient’s actual guest port before sending.';
+  $('peer-port').focus();return;
+ }
+ const key=peerInviteKey(),room_id=currentRoomId,speaker=$('peer-seat').value;
+ if(!confirm('Invite '+speaker+' at http://127.0.0.1:'+port+'/ to read and contribute to “'+currentMeetingTitle+'”? This replaces any existing invitation to that seat.'))return;
+ button.disabled=true;
+ $('peer-invite-status').textContent='Sending invitation…';
+ try{
+  await api('peer/invite',{room_id,speaker,port});
+  sentPeerInvitations.set(key,true);
+  if(key===peerInviteKey())renderPeerInviteStatus();
+ }catch(e){if(key===peerInviteKey())$('peer-invite-status').textContent=e.message}
+ finally{button.disabled=false}
+};
+$('peer-revoke').onclick=async()=>{
+ const key=peerInviteKey(),room_id=currentRoomId,speaker=$('peer-seat').value;
+ if(!confirm('Revoke this participant’s admission to the selected meeting?'))return;
+ try{
+  await api('live/rooms/revoke',{room_id,speaker});sentPeerInvitations.delete(key);
+  if(key===peerInviteKey()){renderPeerInviteStatus();$('peer-invite-status').textContent='Seat revoked.'}
+ }catch(e){if(key===peerInviteKey())$('peer-invite-status').textContent=e.message}
+};
+const peerDrafts=new Map();
+function resizePeerComposer(){
+ const input=$('peer-text');
+ const max=Math.min(360,Math.max(120,Math.floor(window.innerHeight*0.38)));
+ input.style.height='auto';const needed=input.scrollHeight;
+ input.style.height=Math.min(needed,max)+'px';input.style.overflowY=needed>max?'auto':'hidden';
+}
+window.addEventListener('resize',()=>{if(currentScreen==='external')resizePeerComposer()});
+async function openExternal(entry){
+ if(peerBusy||busy)return;
+ if(activePeer)peerDrafts.set(activePeer,$('peer-text').value);
+ activePeer=entry.id;peerTitle=entry.title;peerSignature='';peerCanPost=false;
+ $('peer-thread').replaceChildren();$('peer-text').value=peerDrafts.get(activePeer)||'';$('peer-send').disabled=true;
+ $('peer-host').textContent='Hosted by '+entry.host_name+' · Guest seat: '+operatorName;
+ setScreen('external');$('peer-scroll').scrollTop=0;await refreshExternal({atTop:true});
+}
+function peerMessage(name,body,voiced){
+ const article=make('article');article.className='exchange '+(name===operatorName?'human':'supplier');
+ const box=make('div');box.className='message'+(voiced?' weight-fixed room-voice':'');
+ box.append(titled(name+(voiced?' (speaking for the room)':''),null));
+ const text=make('p',body);text.className='message-body';box.append(text,copyButton(body,'Copy contribution'));article.append(box);return article;
+}
+async function refreshExternal({atTop=false,latest=false}={}){
+ const id=activePeer;if(!id||currentScreen!=='external')return;
+ try{
+  const data=await api('peer/session',{id});
+  if(id!==activePeer||currentScreen!=='external')return;
+  peerCanPost=data.meeting.convenor_started;
+  $('peer-text').disabled=!peerCanPost;
+  $('peer-send').disabled=peerBusy||!peerCanPost||!$('peer-text').value.trim();
+  const signature=JSON.stringify(data);
+  if(signature!==peerSignature){
+   const scroll=$('peer-scroll'),previousTop=scroll.scrollTop,follow=scroll.scrollHeight-scroll.clientHeight-previousTop<=40;
+   const first=!peerSignature;
+   peerSignature=signature;const thread=$('peer-thread');thread.replaceChildren();
+   const opening=data.turns.find(t=>t.provider==='operator'&&t.speaker===data.meeting.convenor&&t.status==='posted');
+   if(!opening)thread.append(make('p','Waiting for the convenor’s agenda.'));
+   for(const t of data.turns){
+    thread.append(peerMessage(t.speaker,t.question||'',t.authorised_question));
+    if(t.turn_id===opening?.turn_id)thread.append(peerMessage('Chair',data.meeting.standing_orders,data.meeting.orders_visible===true));
+    if(t.provider!=='operator')thread.append(peerMessage(providerName(t.provider),t.answer||'No verified response retained.',t.authorised_voice));
+   }
+   scroll.scrollTop=atTop||first?0:latest||follow?scroll.scrollHeight:previousTop;
+  }
+  $('peer-status').textContent='';
+ }catch(e){
+  if(id!==activePeer)return;
+  peerCanPost=false;$('peer-send').disabled=true;$('peer-text').disabled=true;
+  $('peer-status').textContent=e.message;
+ }
+}
+$('peer-text').oninput=()=>{if(activePeer)peerDrafts.set(activePeer,$('peer-text').value);resizePeerComposer();$('peer-send').disabled=peerBusy||!peerCanPost||!$('peer-text').value.trim()};
+$('peer-text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('peer-send').click()}};
+$('peer-send').onclick=async()=>{
+ if(peerBusy||!peerCanPost)return;const id=activePeer,text=$('peer-text').value.trim();if(!text)return;
+ peerBusy=true;$('peer-send').disabled=true;$('peer-text').disabled=true;
+ try{await api('peer/post',{id,text});peerDrafts.delete(id);if(id===activePeer){$('peer-text').value='';resizePeerComposer();await refreshExternal({latest:true})}}
+ catch(e){$('peer-status').textContent=e.message+' — inspect the table before resending.'}
+ finally{peerBusy=false;$('peer-text').disabled=!peerCanPost;$('peer-send').disabled=!peerCanPost||!$('peer-text').value.trim()}
+};
+
 (async()=>{
  try{
   const healthResponse=await fetch('/api/health',{cache:'no-store'});
   if(!healthResponse.ok)throw Error('Local server unavailable');
   const health=await healthResponse.json();
+  operatorName=health.operator_name||'Joe';namedInstance=health.instance||null;
+  $('operator-name').textContent=operatorName;$('joe-card').title=operatorName+' — local speaking weight';
+  $('peer-invite-controls').hidden=!namedInstance;
+  for(const name of ['Joe','Puck','Sankarshan'].filter(n=>n!==operatorName)){const opt=make('option',name);opt.value=name;$('peer-seat').append(opt)}
+  if(namedInstance)await refreshPeerInbox();
   const available=new Set(health.live_providers||[]);
   for(const p of PROVIDERS){states[p.id].live=available.has(p.id);states[p.id].active=states[p.id].live}
   serverReady=true;
   $('setup-health').textContent=available.size?'Connected · '+Array.from(available).map(providerName).join(', '):'Offline · no live supplier enabled';
   renderSuppliers();renderJoeControl();populateResponder();
+  await loadTown();
   await loadMeetings();
-  await reload();
+  await reload({atTop:true});
   status('');
  }catch(error){serverReady=false;renderSuppliers();populateResponder();status(error.message,true);$('setup-health').textContent='Unavailable'}
 })();
-setInterval(()=>{if(serverReady&&!busy){refreshDoorStatus();pollMeetingUpdates()}},4000);
+function installJump(scrollId,buttonId){
+ const scroll=$(scrollId),button=$(buttonId),screen=scroll.closest('.screen'),composer=screen.querySelector('.composer-region');
+ const update=()=>{
+  const remaining=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop;
+  button.hidden=remaining<=40||!screen.classList.contains('active');
+  screen.style.setProperty('--jump-composer-height',composer.offsetHeight+'px');
+ };
+ button.onclick=()=>{scroll.scrollTop=scroll.scrollHeight;update()};
+ scroll.addEventListener('scroll',update,{passive:true});
+ new ResizeObserver(update).observe(scroll);
+ new ResizeObserver(update).observe(composer);
+ new MutationObserver(update).observe(scroll,{childList:true,subtree:true});
+ new MutationObserver(update).observe(screen,{attributes:true,attributeFilter:['class']});
+ update();
+}
+installJump('chat-scroll','jump-latest');
+installJump('peer-scroll','peer-jump-latest');
+setInterval(()=>{if(serverReady&&!busy){refreshDoorStatus();pollMeetingUpdates();if(namedInstance){refreshPeerInbox();if(currentScreen==='external'&&!peerBusy)refreshExternal()}}},4000);
 })();
 </script>
 </body>

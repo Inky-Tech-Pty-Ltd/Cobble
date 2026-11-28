@@ -21,6 +21,9 @@ from cobble.snug_demo import DemoService
 from cobble.snug_live import LiveChatService, OutcomeUnknown
 from cobble.meeting_rooms import MeetingCatalog, DEFAULT_ORDERS
 from cobble.meeting_door import MeetingDoor
+from cobble.instance_identity import load as load_instance, require_index
+from cobble.invitation_inbox import InvitationInbox, local_request, recipient
+from cobble.town_square import TownSquare
 from cobble.puck_meeting_bridge import bind_invitation, unbind_invitation
 
 STATIC = Path(__file__).resolve().parent.parent / "src" / "cobble" / "static"
@@ -34,6 +37,12 @@ MAX_BYTES = 8192
 def create_server(store, index, port=8766, *, live_gpt=False,
                   live_claude=False, live_mistral=False,
                   live_adapter=None, live_adapters=None, guest_port=None):
+    identity = load_instance(Path(store).expanduser().resolve())
+    operator_name = identity["name"] if identity else "Joe"
+    if identity:
+        require_index(store, index)
+    inbox = InvitationInbox(store) if identity else None
+    town_square = TownSquare(store, operator_name)
     service = DemoService(store, index)
     requested = {
         name for name, enabled in (("openai", live_gpt),
@@ -57,8 +66,9 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             adapters["mistral"] = MistralAdapter(allow_network=True, output_tokens=2048)
     # The legacy boardroom retains the default room's original ledger.
     catalog = MeetingCatalog(store)
-    door = MeetingDoor(store)
-    live_sessions = {"default": LiveChatService(store, adapters=adapters)}
+    door = MeetingDoor(store, convenor=operator_name)
+    live_sessions = {"default": LiveChatService(store, adapters=adapters,
+                                                   operator_name=operator_name)}
     live_lock = threading.Lock()
 
     def room_session(room_id="default"):
@@ -66,7 +76,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
         with live_lock:
             if room_id not in live_sessions:
                 live_sessions[room_id] = LiveChatService(
-                    store, adapters=adapters, meeting_id=room_id)
+                    store, adapters=adapters, meeting_id=room_id,
+                    operator_name=operator_name)
             return live_sessions[room_id]
 
     def rooms_with_accounting():
@@ -112,12 +123,19 @@ def create_server(store, index, port=8766, *, live_gpt=False,
         # where a guest happened to post before Joe. Never elevate guest
         # speech to the room's opening agenda by accident.
         agenda_turn = next((e for e in events if e["provider"] == "operator"
-                            and e.get("speaker", "Joe") == "Joe"), None)
+                            and e.get("speaker", "Joe") == operator_name), None)
         if agenda_turn is None:
             agenda_turn = next((e for e in events
-                                if e.get("speaker", "Joe") == "Joe"), None)
-        return {"agenda": agenda_turn["question"] if agenda_turn else "",
-                "contributions": [c for key, c in available.items() if key in selected]}
+                                if e.get("speaker", "Joe") == operator_name), None)
+        # Agenda visibility is independent of ordinary room-voice selection,
+        # including older records where the agenda was selected as a contribution.
+        agenda_key = (agenda_turn["turn_id"] if agenda_turn["provider"] == "operator"
+                      else agenda_turn["turn_id"] + ":question") if agenda_turn else None
+        output = {"agenda": agenda_turn["question"] if agenda_turn and item.get("agenda_visible", True) else "",
+                  "contributions": [c for key, c in available.items() if key in selected and key != agenda_key]}
+        if item.get("orders_visible", False):
+            output["standing_orders"] = item.get("standing_orders", DEFAULT_ORDERS)
+        return output
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
@@ -166,7 +184,18 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                  "live_gpt": "openai" in requested,
                                  "live_providers": [p for p in ("openai", "claude", "mistral")
                                                     if p in requested],
-                                 "source": "github"})
+                                 "source": "github", "instance": identity,
+                                 "operator_name": operator_name})
+            elif self.path == "/api/town-square":
+                try:
+                    self.reply(200, town_square.read())
+                except (ValueError, PermissionError, OSError):
+                    self.reply(400, {"error": "Local Town square unavailable"})
+            elif self.path == "/api/peer/invitations":
+                try:
+                    self.reply(200, {"invitations": inbox.list() if inbox else []})
+                except (ValueError, PermissionError, OSError):
+                    self.reply(400, {"error": "Private invitation inbox unavailable"})
             elif self.path == "/api/live/rooms":
                 try:
                     with governance_lock:
@@ -181,8 +210,11 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                         raise ValueError("One room ID required")
                     with governance_lock:
                         room_id = catalog.require(query["room_id"][0])
-                        result = door.status(room_id=room_id)
-                        result["puck"] = door.status(room_id=room_id, speaker="Puck")
+                        result = (door.status(room_id=room_id) if operator_name != "Sankarshan"
+                                  else {"room_id": room_id, "open": False, "arrived": False, "expires_utc": None})
+                        result["puck"] = (door.status(room_id=room_id, speaker="Puck")
+                                          if operator_name != "Puck" else
+                                          {"room_id": room_id, "open": False, "arrived": False, "expires_utc": None})
                     self.reply(200, result)
                 except (ValueError, PermissionError, OSError, TypeError) as error:
                     self.reply(400, {"error": str(error)})
@@ -222,7 +254,9 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                  "/api/live/preview", "/api/live/send", "/api/live/post",
                                   "/api/live/rooms/create", "/api/live/rooms/rename",
                                   "/api/live/rooms/configure", "/api/live/rooms/invite",
-                                  "/api/live/rooms/revoke"):
+                                  "/api/live/rooms/revoke", "/api/peer/invite",
+                                  "/api/peer/decide", "/api/peer/session", "/api/peer/post",
+                                  "/api/town-square"):
                 self.reply(404, {"error": "Not found"})
                 return
             if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -239,7 +273,53 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("Expected an object")
-                if self.path == "/api/search":
+                if self.path == "/api/town-square":
+                    if set(data) != {"outlines", "revision"}:
+                        raise ValueError("Town square outlines and revision required")
+                    result = town_square.save(data["outlines"], data["revision"])
+                elif self.path.startswith("/api/peer/"):
+                    if inbox is None:
+                        raise PermissionError("Named pilot instance required")
+                    if self.path == "/api/peer/invite":
+                        if set(data) != {"room_id", "speaker", "port"} or guest_server is None:
+                            raise ValueError("Room, invited seat and recipient guest port required")
+                        with governance_lock:
+                            speaker = data["speaker"]
+                            door._speaker(speaker)
+                            room_id = catalog.require(data["room_id"])
+                            room = next(r for r in catalog.list() if r["id"] == room_id)
+                            if room.get("state") == "closed":
+                                raise PermissionError("Reopen meeting before inviting")
+                            target = recipient(data["port"], speaker)
+                            if target["instance_id"] == identity["instance_id"]:
+                                raise PermissionError("Cannot invite this instance as its own guest")
+                            issued = door.issue(room_id=room_id, speaker=speaker)
+                            invite = {"room_id": room_id, "speaker": speaker,
+                                      "host_instance_id": identity["instance_id"],
+                                      "guest_url": f"http://127.0.0.1:{guest_server.server_port}/#invite={issued['token']}",
+                                      "expires_utc": issued["expires_utc"]}
+                        # Do not hold the host governance lock across peer delivery.
+                        try:
+                            local_request(data["port"], "/api/guest/invitation",
+                                          {"recipient_id": target["instance_id"],
+                                           "host_name": operator_name, "title": room["title"],
+                                           "invitation": invite})
+                        except (ValueError, OSError, PermissionError):
+                            raise RuntimeError("Delivery unconfirmed; inspect before replacing invitation") from None
+                        result = {"received": True}
+                    elif self.path == "/api/peer/decide":
+                        if set(data) != {"id", "accept"} or type(data["accept"]) is not bool:
+                            raise ValueError("Explicit accept or decline required")
+                        result = inbox.decide(data["id"], data["accept"])
+                    elif self.path == "/api/peer/session":
+                        if set(data) != {"id"}:
+                            raise ValueError("One invitation reference required")
+                        result = inbox.session(data["id"])
+                    else:
+                        if set(data) != {"id", "text"}:
+                            raise ValueError("Invitation reference and contribution required")
+                        result = inbox.post(data["id"], data["text"])
+                elif self.path == "/api/search":
                     result = {"results": service.find(data.get("query"))}
                 elif self.path == "/api/inspect":
                     result = service.inspect(data.get("id"))
@@ -265,10 +345,12 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                             title=data["title"])
                 elif self.path == "/api/live/rooms/configure":
                     permitted = {"room_id", "standing_orders", "state", "precedence",
-                                 "voice_event", "redact_event"}
+                                 "voice_event", "redact_event", "agenda_visible", "orders_visible"}
                     if "room_id" not in data or set(data) - permitted:
                         raise PermissionError("Invalid meeting configuration")
                     meeting_id = data.pop("room_id")
+                    if any(key in data and type(data[key]) is not bool for key in ("agenda_visible", "orders_visible")):
+                        raise ValueError("Publication selection must be boolean")
                     if "voice_event" in data and "redact_event" in data:
                         raise ValueError("Select or redact one contribution at a time")
                     session = room_session(meeting_id)
@@ -280,9 +362,14 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                     result = catalog.configure(meeting_id=meeting_id, **data)
                     session.invalidate_previews()
                 elif self.path == "/api/live/rooms/invite":
-                    if set(data) not in ({"room_id"}, {"room_id", "speaker"}):
-                        raise PermissionError("Only room ID and guest seat may be provided")
+                    if set(data) not in ({"room_id"}, {"room_id", "speaker"}, {"room_id", "speaker", "mode"}):
+                        raise PermissionError("Only room ID, guest seat and optional peer mode may be provided")
                     speaker = data.get("speaker", "Sankarshan")
+                    peer = data.get("mode") == "peer"
+                    if "mode" in data and (not peer or not identity):
+                        raise PermissionError("Peer mode requires a named host instance")
+                    if speaker == "Puck" and not peer and operator_name != "Joe":
+                        raise PermissionError("Legacy Puck bridge belongs to Joe-hosted rooms only")
                     if guest_server is None:
                         raise PermissionError("Room guest Door is disabled on this local server")
                     meeting_id = catalog.require(data["room_id"])
@@ -290,7 +377,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                     if room.get("state") == "closed":
                         raise PermissionError("Reopen the meeting before issuing an invitation")
                     issued = door.issue(room_id=meeting_id, speaker=speaker)
-                    if speaker == "Puck":
+                    if speaker == "Puck" and not peer:
                         try:
                             bind_invitation(store, meeting_id, guest_server.server_port, issued["token"])
                         except Exception:
@@ -303,8 +390,10 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                             "guest_url": f"http://127.0.0.1:{guest_server.server_port}/"
                                          f"#invite={issued['token']}",
                             "expires_utc": issued["expires_utc"], "room_id": meeting_id,
-                            "notice": "Anyone holding this link may speak as Sankarshan in this one room.",
+                            "notice": f"Anyone holding this link may speak as {speaker} in this one room.",
                         }
+                        if peer:
+                            result.update({"speaker": speaker, "host_instance_id": identity["instance_id"]})
                 elif self.path == "/api/live/rooms/revoke":
                     if set(data) not in ({"room_id"}, {"room_id", "speaker"}):
                         raise PermissionError("Only room ID and guest seat may be provided")
@@ -393,6 +482,12 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             if self.path == "/":
                 self.reply(200, GUEST_HTML.read_bytes(), "text/html; charset=utf-8")
                 return
+            if self.path == "/api/guest/identity" and identity:
+                if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or self.headers.get("X-Cobble-Peer") != "pilot-5b":
+                    self.reply(403, {"error": "Local peer protocol required"})
+                else:
+                    self.reply(200, identity)
+                return
             if self.path != "/api/guest/session":
                 self.reply(404, {"error": "Not found"})
                 return
@@ -410,8 +505,9 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                  mark_arrival=True)
                     convenor_started = any(
                         t["provider"] == "operator" and
-                        t.get("speaker", "Joe") == "Joe" and
+                        t.get("speaker", "Joe") == operator_name and
                         t["status"] == "posted" for t in history)
+                    opening = next((t["turn_id"] for t in history if t["provider"] == "operator" and t.get("speaker", "Joe") == operator_name and t["status"] == "posted"), None)
                     projection = [{
                         "turn_id": t["turn_id"],
                         "created_utc": t["created_utc"],
@@ -420,7 +516,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                         "provider": t["provider"],
                         "question": t["question"],
                         "answer": t["answer"] if t["status"] == "completed" else None,
-                        "authorised_question": (t["turn_id"] if t["provider"] == "operator"
+                        "authorised_question": meeting.get("agenda_visible", True) if t["turn_id"] == opening else (t["turn_id"] if t["provider"] == "operator"
                                                 else t["turn_id"] + ":question") in
                             (set(meeting.get("room_voice", [])) -
                              set(meeting.get("redacted", []))),
@@ -434,8 +530,11 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                             "state": meeting.get("state", "open"),
                             "standing_orders": meeting.get("standing_orders", DEFAULT_ORDERS),
                             "convenor_started": convenor_started,
+                            "convenor": operator_name,
+                            "orders_visible": meeting.get("orders_visible", False),
                         },
                         "speaker": admit["speaker"],
+                        "host_instance_id": identity["instance_id"] if identity else None,
                         "turns": projection, "room_output": room_output(room_id),
                     }
                 self.reply(200, result)
@@ -443,6 +542,21 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 self.reply(403, {"error": "Room invitation invalid or unavailable"})
 
         def do_POST(self):
+            if self.path == "/api/guest/invitation":
+                try:
+                    if (inbox is None or
+                            self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or
+                            self.headers.get("X-Cobble-Peer") != "pilot-5b" or
+                            self.headers.get("Origin") is not None or
+                            self.headers.get("Content-Type") != "application/json"):
+                        raise PermissionError("Local peer protocol required")
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < size <= 4096:
+                        raise ValueError("Invalid invitation size")
+                    self.reply(200, inbox.receive(json.loads(self.rfile.read(size))))
+                except (ValueError, TypeError, KeyError, OSError, PermissionError):
+                    self.reply(403, {"error": "Invitation refused"})
+                return
             if self.path != "/api/guest/post":
                 self.reply(404, {"error": "Not found"})
                 return
@@ -461,7 +575,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                         raise PermissionError("This meeting is closed")
                     history = room_session(room_id).complete_history()
                     if not any(t["provider"] == "operator" and
-                               t.get("speaker", "Joe") == "Joe" and
+                               t.get("speaker", "Joe") == operator_name and
                                t["status"] == "posted" for t in history):
                         raise PermissionError("Waiting for convenor's opening agenda")
                     outcome = room_session(room_id).post_operator(
