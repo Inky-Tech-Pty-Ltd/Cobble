@@ -177,9 +177,6 @@ button{color:inherit}
 .compose-box textarea::placeholder{color:#778694}
 .send{width:43px;height:43px;border:0;border-radius:50%;background:#365f7a;color:white;font-size:1.45rem;flex-shrink:0}
 .send:hover{background:#234b64}
-.compose-options{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin:7px 4px 0;font-size:.73rem;color:var(--muted)}
-.compose-options select{border:0;color:#3b5166;background:transparent;max-width:215px;cursor:pointer}
-.compose-options label{white-space:nowrap}
 .status{min-height:18px;text-align:left;color:#6a7787;margin:7px 6px 0;font-size:.73rem}
 .status.error{color:#a13b30}
 .zero{margin:auto;padding:24px;text-align:center;color:var(--muted);font-size:.91rem;line-height:1.6}
@@ -213,7 +210,7 @@ button{color:inherit}
 .link{color:#2b5e79;text-decoration:none}
 .link:hover{text-decoration:underline}
 @media(max-width:900px){.inspector.open{position:absolute;right:0;top:0;bottom:0;width:min(395px,90vw);box-shadow:-6px 0 26px #283b4e2b;z-index:15}.reading{padding:0 15px}.exchange{max-width:100%!important}}
-@media(max-width:650px){.sidebar:not(.collapsed){--sidebar-width:207px}.identity{height:55px}.brand{width:112px;height:55px}.nav-item{padding:9px}.membrane-boundary{padding:8px 9px;margin-block:8px}.header{padding:15px}.header p{font-size:.72rem}.compose-options{align-items:start;flex-direction:column;gap:4px}.exchange .message{padding:11px}.exchange.human .message{width:90%}}
+@media(max-width:650px){.sidebar:not(.collapsed){--sidebar-width:207px}.identity{height:55px}.brand{width:112px;height:55px}.nav-item{padding:9px}.membrane-boundary{padding:8px 9px;margin-block:8px}.header{padding:15px}.header p{font-size:.72rem}.exchange .message{padding:11px}.exchange.human .message{width:90%}}
 @media(prefers-reduced-motion:no-preference){.supplier-card,.nav-item,.secondary{transition:background-color .12s ease}}
 /* Interaction and appearance are deliberately separate.
    Invisible left-edge button = operator control.
@@ -360,7 +357,6 @@ button{color:inherit}
           <div id="tabled-files" class="tabled-files" hidden aria-live="polite"></div>
           <div class="compose-box"><button id="add-table-file" class="attach" title="Stage filename (contents not shared yet)" aria-label="Place documents on the table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose local files to stage"><textarea id="question" rows="2" maxlength="2000" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
             <button class="send" id="send" title="Send one supplier request" aria-label="Send message" disabled>➤</button></div>
-          <div class="compose-options">Send addresses the meeting · one supplier call per Send</div>
           <p class="status" id="status" role="status" aria-live="polite"></p>
         </div></div>
       </section>
