@@ -206,7 +206,8 @@ class WorkbenchTests(unittest.TestCase):
                 continue
             self.assertIn(required, self.page)
         self.assertIn("Room presence in the UI is not a security boundary", self.page)
-        self.assertIn("one supplier call per Send", self.page)
+        self.assertNotIn("one supplier call per Send", self.page)
+        self.assertNotIn("Send addresses the meeting", self.page)
         self.assertNotIn("To the room · one supplier responds per Send</span>", self.page)
         self.assertNotIn("No live intelligences connected.", self.page)
         # No remote assets or calls to vendor APIs in browser.
