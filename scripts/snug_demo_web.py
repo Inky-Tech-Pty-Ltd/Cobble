@@ -23,6 +23,7 @@ from cobble.meeting_rooms import MeetingCatalog, DEFAULT_ORDERS
 from cobble.meeting_door import MeetingDoor
 from cobble.instance_identity import load as load_instance, require_index
 from cobble.invitation_inbox import InvitationInbox, local_request, recipient
+from cobble.town_square import TownSquare
 from cobble.puck_meeting_bridge import bind_invitation, unbind_invitation
 
 STATIC = Path(__file__).resolve().parent.parent / "src" / "cobble" / "static"
@@ -41,6 +42,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
     if identity:
         require_index(store, index)
     inbox = InvitationInbox(store) if identity else None
+    town_square = TownSquare(store, operator_name)
     service = DemoService(store, index)
     requested = {
         name for name, enabled in (("openai", live_gpt),
@@ -177,6 +179,11 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                                     if p in requested],
                                  "source": "github", "instance": identity,
                                  "operator_name": operator_name})
+            elif self.path == "/api/town-square":
+                try:
+                    self.reply(200, town_square.read())
+                except (ValueError, PermissionError, OSError):
+                    self.reply(400, {"error": "Local Town square unavailable"})
             elif self.path == "/api/peer/invitations":
                 try:
                     self.reply(200, {"invitations": inbox.list() if inbox else []})
@@ -241,7 +248,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                   "/api/live/rooms/create", "/api/live/rooms/rename",
                                   "/api/live/rooms/configure", "/api/live/rooms/invite",
                                   "/api/live/rooms/revoke", "/api/peer/invite",
-                                  "/api/peer/decide", "/api/peer/session", "/api/peer/post"):
+                                  "/api/peer/decide", "/api/peer/session", "/api/peer/post",
+                                  "/api/town-square"):
                 self.reply(404, {"error": "Not found"})
                 return
             if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -258,7 +266,11 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("Expected an object")
-                if self.path.startswith("/api/peer/"):
+                if self.path == "/api/town-square":
+                    if set(data) != {"outlines", "revision"}:
+                        raise ValueError("Town square outlines and revision required")
+                    result = town_square.save(data["outlines"], data["revision"])
+                elif self.path.startswith("/api/peer/"):
                     if inbox is None:
                         raise PermissionError("Named pilot instance required")
                     if self.path == "/api/peer/invite":
