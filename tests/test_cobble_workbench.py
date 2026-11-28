@@ -586,7 +586,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "Room types": ("Classroom", "Auditorium", "Marketplace", "Parliament",
                            "Private office", "Meditation cell"),
             "Wishlist intelligence connectors": ("Human", "Claude", "ChatGPT", "Kimi K",
-                                                "Mistral", "Solar", "Elephant", "Orca", "Corvid"),
+                                                "Mistral", "Solar", "Elephant", "Orca", "Corvid", "Dog"),
         }
         self.assertIn('data-town-item="Wishlist of rooms"', tree)
         for category, items in groups.items():
