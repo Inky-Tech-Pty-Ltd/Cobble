@@ -301,6 +301,15 @@ button{color:inherit}
 .peer-card button{margin:8px 8px 0 0}
 .peer-card p{margin:4px 0}
 #screen-external .composer-region textarea{width:100%;font:inherit;border:0;resize:vertical;min-height:48px}
+.town-tree{flex-shrink:0;min-width:0}
+.town-tree>summary{list-style:none;cursor:pointer}
+.town-tree>summary::-webkit-details-marker,.town-branch>summary::-webkit-details-marker{display:none}
+.town-tree>summary::after,.town-branch>summary::after{content:'›';margin-left:auto;color:var(--muted);flex-shrink:0}
+.town-tree[open]>summary::after,.town-branch[open]>summary::after{transform:rotate(90deg)}
+.town-children{display:grid;gap:2px;margin-left:10px;padding-left:7px;border-left:1px solid #dce5eb;min-width:0}
+.town-branch>summary,.town-leaf{display:flex;align-items:center;gap:5px;list-style:none;width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;background:transparent;border:0;border-radius:6px;padding:5px 6px;color:#344354;font:inherit;font-size:.82rem;cursor:pointer}
+.town-branch>summary:hover,.town-leaf:hover,.town-leaf[aria-current="true"]{background:#eaf1f6}
+.sidebar.collapsed .town-tree>.town-children,.sidebar.collapsed .town-tree>summary::after{display:none}
 </style>
 </head>
 <body>
@@ -312,6 +321,20 @@ button{color:inherit}
         <button class="icon-button" id="collapse" title="Collapse or expand sidebar" aria-label="Collapse sidebar">☰</button>
       </div>
       <nav class="primary-nav" aria-label="Cobble navigation, from outside to inside">
+        <details id="town-square-menu" class="town-tree">
+          <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Town square"><span aria-hidden="true">◇</span><span class="nav-label">Town square</span></summary>
+          <div class="town-children">
+            <details class="town-branch"><summary data-town-item="Wishlist of rooms" data-town-category="Town square">Wishlist of rooms</summary><div class="town-children">
+            <details class="town-branch"><summary data-town-item="Furniture" data-town-category="Wishlist of rooms">Furniture</summary><div class="town-children"><button type="button" class="town-leaf" data-town-item="Calendar" data-town-category="Furniture">Calendar</button><button type="button" class="town-leaf" data-town-item="Microphone" data-town-category="Furniture">Microphone</button><button type="button" class="town-leaf" data-town-item="Speaker" data-town-category="Furniture">Speaker</button><button type="button" class="town-leaf" data-town-item="Camera" data-town-category="Furniture">Camera</button><button type="button" class="town-leaf" data-town-item="Whiteboard" data-town-category="Furniture">Whiteboard</button><button type="button" class="town-leaf" data-town-item="Spotlight" data-town-category="Furniture">Spotlight</button></div></details>
+            <details class="town-branch"><summary data-town-item="Senses" data-town-category="Wishlist of rooms">Senses</summary><div class="town-children"><button type="button" class="town-leaf" data-town-item="Browser" data-town-category="Senses">Browser</button><button type="button" class="town-leaf" data-town-item="Search engine" data-town-category="Senses">Search engine</button><button type="button" class="town-leaf" data-town-item="Vision" data-town-category="Senses">Vision</button><button type="button" class="town-leaf" data-town-item="Hearing" data-town-category="Senses">Hearing</button><button type="button" class="town-leaf" data-town-item="..." data-town-category="Senses">...</button></div></details>
+            <details class="town-branch"><summary data-town-item="Actions" data-town-category="Wishlist of rooms">Actions</summary><div class="town-children"><button type="button" class="town-leaf" data-town-item="Coding" data-town-category="Actions">Coding</button><button type="button" class="town-leaf" data-town-item="Robotics" data-town-category="Actions">Robotics</button></div></details>
+            <details class="town-branch"><summary data-town-item="Ingestion" data-town-category="Wishlist of rooms">Ingestion</summary><div class="town-children"><button type="button" class="town-leaf" data-town-item="Email" data-town-category="Ingestion">Email</button><button type="button" class="town-leaf" data-town-item="Social media" data-town-category="Ingestion">Social media</button><button type="button" class="town-leaf" data-town-item="Databases" data-town-category="Ingestion">Databases</button><button type="button" class="town-leaf" data-town-item="Chat histories" data-town-category="Ingestion">Chat histories</button><button type="button" class="town-leaf" data-town-item="Meetings" data-town-category="Ingestion">Meetings</button><button type="button" class="town-leaf" data-town-item="Natural languages" data-town-category="Ingestion">Natural languages</button><button type="button" class="town-leaf" data-town-item="Programming languages" data-town-category="Ingestion">Programming languages</button><button type="button" class="town-leaf" data-town-item="Translation" data-town-category="Ingestion">Translation</button></div></details>
+            <details class="town-branch"><summary data-town-item="Immune system" data-town-category="Wishlist of rooms">Immune system</summary><div class="town-children"><button type="button" class="town-leaf" data-town-item="Door development" data-town-category="Immune system">Door development</button><button type="button" class="town-leaf" data-town-item="Identify foreign body" data-town-category="Immune system">Identify foreign body</button><button type="button" class="town-leaf" data-town-item="Vomit, sneeze, cough" data-town-category="Immune system">Vomit, sneeze, cough</button><button type="button" class="town-leaf" data-town-item="Destroy foreign body" data-town-category="Immune system">Destroy foreign body</button></div></details>
+            <details class="town-branch"><summary data-town-item="Room types" data-town-category="Wishlist of rooms">Room types</summary><div class="town-children"><button type="button" class="town-leaf" data-town-item="Classroom" data-town-category="Room types">Classroom</button><button type="button" class="town-leaf" data-town-item="Auditorium" data-town-category="Room types">Auditorium</button><button type="button" class="town-leaf" data-town-item="Marketplace" data-town-category="Room types">Marketplace</button><button type="button" class="town-leaf" data-town-item="Parliament" data-town-category="Room types">Parliament</button><button type="button" class="town-leaf" data-town-item="Private office" data-town-category="Room types">Private office</button><button type="button" class="town-leaf" data-town-item="Meditation cell" data-town-category="Room types">Meditation cell</button></div></details>
+            </div></details>
+            <details class="town-branch"><summary data-town-item="Wishlist intelligence connectors" data-town-category="Town square">Wishlist intelligence connectors</summary><div class="town-children"><button type="button" class="town-leaf" data-town-item="Human" data-town-category="Wishlist intelligence connectors">Human</button><button type="button" class="town-leaf" data-town-item="Claude" data-town-category="Wishlist intelligence connectors">Claude</button><button type="button" class="town-leaf" data-town-item="ChatGPT" data-town-category="Wishlist intelligence connectors">ChatGPT</button><button type="button" class="town-leaf" data-town-item="Kimi K" data-town-category="Wishlist intelligence connectors">Kimi K</button><button type="button" class="town-leaf" data-town-item="Mistral" data-town-category="Wishlist intelligence connectors">Mistral</button><button type="button" class="town-leaf" data-town-item="Solar" data-town-category="Wishlist intelligence connectors">Solar</button><button type="button" class="town-leaf" data-town-item="Elephant" data-town-category="Wishlist intelligence connectors">Elephant</button><button type="button" class="town-leaf" data-town-item="Orca" data-town-category="Wishlist intelligence connectors">Orca</button><button type="button" class="town-leaf" data-town-item="Corvid" data-town-category="Wishlist intelligence connectors">Corvid</button></div></details>
+          </div>
+        </details>
         <button class="nav-item" data-screen="intelligences"><span aria-hidden="true">✦</span><span class="nav-label">Intelligences</span></button>
         <button class="nav-item active" data-screen="meetings" aria-current="page"><span aria-hidden="true">▦</span><span class="nav-label">Meetings</span><span id="total-cost" class="meeting-cost"></span></button>
         <button class="nav-item" data-screen="senses"><span aria-hidden="true">▤</span><span class="nav-label">Senses</span></button>
@@ -380,6 +403,14 @@ button{color:inherit}
           <p id="peer-host" class="pane-intro"></p>
           <div class="compose-box"><textarea id="peer-text" maxlength="2000" aria-label="Contribution to external meeting" placeholder="Message the meeting…"></textarea><button class="send" id="peer-send" aria-label="Send guest contribution" disabled>➤</button></div>
           <p id="peer-status" role="status" class="status"></p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-town-square" aria-label="Town square">
+        <div class="content-pane"><div class="reading">
+          <p class="pane-intro">A challenge to the coming wave of Cobble developers. What rooms, furniture, senses, actions and intelligence connectors might an ecology of independent Cobbles need?</p>
+          <h2 class="section-title" id="town-selection">Wishlist of rooms and intelligence connectors</h2>
+          <p id="town-context" class="pane-intro">Explore the wishlist in the Town square menu.</p>
+          <p class="pane-intro">Wishlist only — these are invitations to develop, experiment and contribute, not a catalogue of installed or available capabilities. Designs may compete and evolve independently.</p>
         </div></div>
       </section>
       <section class="screen" id="screen-senses" aria-label="Senses">
@@ -654,14 +685,14 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external'].includes(name))return;
+ if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square'].includes(name))return;
  currentScreen=name;
  for(const el of document.querySelectorAll('.screen'))el.classList.toggle('active',el.id==='screen-'+name);
  for(const el of document.querySelectorAll('.nav-item')){
   const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
- const titles={senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='membrane-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus(); }
@@ -677,7 +708,15 @@ function setScreen(name){
 for(const el of document.querySelectorAll('.nav-item[data-screen]'))el.onclick=()=>{
  if(sidebar.classList.contains('collapsed')&&el.dataset.screen.startsWith('membrane-'))collapse(false);
  if(el.dataset.screen==='meetings'&&namedInstance){setScreen('meeting-index');refreshPeerInbox();return}
+ if(el.dataset.screen==='town-square'&&sidebar.classList.contains('collapsed'))collapse(false);
  setScreen(el.dataset.screen);
+};
+for(const el of document.querySelectorAll('[data-town-item]'))el.onclick=()=>{
+ setScreen('town-square');
+ $('town-selection').textContent=el.dataset.townItem;
+ $('town-context').textContent=el.dataset.townCategory+' · Developer wishlist';
+ for(const leaf of document.querySelectorAll('.town-leaf'))leaf.removeAttribute('aria-current');
+ if(el.classList.contains('town-leaf'))el.setAttribute('aria-current','true');
 };
 function showMembraneSubmenu(expanded){
  $('membrane-toggle').setAttribute('aria-expanded',String(expanded));
