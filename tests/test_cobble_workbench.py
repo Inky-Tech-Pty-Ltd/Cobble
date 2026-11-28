@@ -46,9 +46,9 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn('id="furniture-windows"', self.page)
         self.assertNotIn('id="furniture-open-meeting-door"', self.page)
         self.assertNotIn('role="separator"', spine)
-        self.assertIn("--membrane-teal:#168a96", self.page)
+        self.assertIn("--membrane-teal:#2d526c", self.page)
         self.assertNotIn("--membrane-orange:", self.page)
-        self.assertIn("--membrane-pale:#edf7f6", self.page)
+        self.assertIn("--membrane-pale:#e9eff4", self.page)
         self.assertIn('class="membrane-cue"', self.page)
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
@@ -419,7 +419,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "Local test only:",
             "#invite-human.membrane-cue.door-open{border-left:var(--weight-edge-border)!important}",
             "$('invite-human').classList.toggle('door-open',Boolean(data.open));",
-            "--membrane-teal:#168a96",
+            "--membrane-teal:#2d526c",
         ):
             self.assertIn(required, self.page)
         self.assertNotIn("#c95e21", self.page)
@@ -428,7 +428,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_transparent_click_targets_and_object_weight_border(self):
         # The clickable edge is invisible. The *object* owns the border.
         for required in (
-            "--membrane-teal:#168a96",
+            "--membrane-teal:#2d526c",
             "--weight-edge-border:5px solid var(--membrane-teal)",
             ".weight-edge{position:absolute;top:0;bottom:0;left:-10px;width:28px;",
             "background:transparent;padding:0;cursor:pointer",
@@ -436,11 +436,11 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             ".weight-edge:focus-visible{outline:2px solid var(--membrane-teal)",
             ".message.room-voice,.exchange.latest .message.room-voice{border-left:var(--weight-edge-border)}",
             ".supplier-card.floor{border-color:var(--membrane-border);background:#eef5fa;border-left:var(--weight-edge-border)}",
-            ".joe-card.default-heavy{background:#e8f4f3;border-left:var(--weight-edge-border)}",
+            ".joe-card.default-heavy{background:#e5edf3;border-left:var(--weight-edge-border)}",
             ".weight-fixed,.message.weight-fixed{position:relative;border-left:var(--weight-edge-border)}",
             ".standing-orders-button{position:relative;border-left:var(--weight-edge-border)}",
-            ".membrane-boundary.nav-item.active{background:#dceeed;color:#174d53;border-left:var(--weight-edge-border)}",
-            ".membrane-boundary.nav-item:hover{background:#e0f0ee;color:#174d53;border-left:var(--weight-edge-border)}",
+            ".membrane-boundary.nav-item.active{background:#dce5ed;color:#28485f;border-left:var(--weight-edge-border)}",
+            ".membrane-boundary.nav-item:hover{background:#e1e9f0;color:#28485f;border-left:var(--weight-edge-border)}",
             ".instance-membrane-panel{border:1px solid var(--membrane-border);",
             ".furniture-doors{border:1px solid var(--membrane-border);",
             "border-left:var(--weight-preview)",
@@ -458,7 +458,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_guest_weight_is_read_only_object_weight_border(self):
         guest = (HTML.parent / "guest_room.html").read_text(encoding="utf-8")
         for required in (
-            "--membrane-teal:#168a96",
+            "--membrane-teal:#2d526c",
             "--weight-edge-border:5px solid var(--membrane-teal)",
             ".message.authorised{background:#f2f8fc;border-color:#d5e4f0;border-left:var(--weight-edge-border)}",
             ".weight-fixed{position:relative;padding-left:16px;border-left:var(--weight-edge-border)}",
