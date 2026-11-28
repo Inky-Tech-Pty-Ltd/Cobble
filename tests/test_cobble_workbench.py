@@ -353,13 +353,13 @@ check().catch(e=>{console.error(e);process.exitCode=1});
     def test_shared_left_edge_weight_language_is_actionable_and_accessible(self):
         for required in (
             'id="joe-card"', 'id="joe-voice-edge"', 'id="joe-mode"',
-            "edge.className='weight-edge'", "cb.className='message weight-fixed'",
+            "edge.className='weight-edge'", "cb.className='message weighted'",
             "function createWeightEdge(", "function renderJoeControl()",
             "function selectSupplierFloor(id)", "onClick:()=>selectSupplierFloor(p.id)",
             "aria-pressed", "aria-label", "edge.title=label",
             "Authorise '+(t.speaker||'Joe')+' contribution for room voice",
             "Withdraw '+(t.speaker||'Joe')+' contribution from room voice",
-            "onClick:()=>setVoice(humanId,!hvoice)",
+            "onClick:()=>isAgenda?setPublication('agenda_visible',!hvoice):setVoice(humanId,!hvoice)",
             "onClick:()=>setVoice(t.turn_id,!voiced)",
             "joeFloor=!joeFloor", "if(roomFloor)joeFloor=false",
             "const publish=recipient==='post-only'&&joeFloor",
@@ -454,7 +454,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "$('identity').classList.add('admitted')",
             "$('identity').classList.remove('admitted')",
             'class="door-status"',
-            'class="weight-fixed"',
+            "$('orders-panel').classList.toggle('weight-fixed'",
             "const humanVoice=t.authorised_question",
         ):
             self.assertIn(required, guest)
@@ -565,7 +565,10 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         self.assertIn('id="screen-meeting-index"', self.page)
         self.assertIn('id="screen-external"', self.page)
         self.assertIn('nav-item[data-screen="meetings"].attention', self.page)
-        self.assertIn("nav.classList.toggle('attention',pending)", self.page)
+        self.assertIn("updateKnock(peerEntries)", self.page)
+        self.assertIn("prefers-reduced-motion", self.page)
+        self.assertIn("setTimeout(clearKnock,60000)", self.page)
+        self.assertIn('id="knock-style"', self.page)
         self.assertIn("operatorName=health.operator_name", self.page)
         external = self.page.split('id="screen-external"', 1)[1].split('</section>', 1)[0]
         self.assertIn('id="peer-send"', external)
