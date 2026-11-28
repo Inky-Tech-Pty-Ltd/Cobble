@@ -296,6 +296,11 @@ button{color:inherit}
 .meeting-door-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .meeting-door-actions button{padding:9px 14px;border-radius:9px;font-size:.9rem}
 #door-page-status{min-height:1.4em;overflow-wrap:anywhere}
+.nav-item[data-screen="meetings"].attention{box-shadow:inset 0 4px 0 var(--membrane-teal)}
+.peer-card{padding:12px 0;border-bottom:1px solid #dce5eb}
+.peer-card button{margin:8px 8px 0 0}
+.peer-card p{margin:4px 0}
+#screen-external .composer-region textarea{width:100%;font:inherit;border:0;resize:vertical;min-height:48px}
 </style>
 </head>
 <body>
@@ -346,7 +351,7 @@ button{color:inherit}
     <div class="workspace">
       <header class="header">
         <div class="header-title"><input id="meeting-title" class="meeting-title-input" type="text" maxlength="100" value="Current meeting" aria-label="Edit meeting title" title="Click to rename meeting"><h1 id="page-title" hidden></h1></div>
-        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><button id="edit-orders" class="standing-orders-button">Standing orders</button><label for="meeting-state">State <select id="meeting-state" aria-label="Meeting state"><option value="open">Open</option><option value="adjourned">Adjourned</option><option value="closed">Closed</option></select></label><button id="view-output">Room output</button></div></div><div id="joe-card" class="joe-card weighted" title="Joe's default speaking weight; you can still change each contribution individually"><button id="joe-voice-edge" type="button" class="weight-edge" aria-label="Make Joe speak for the room by default" aria-pressed="false" title="Switch Joe's default voice"></button><strong>Joe</strong><small id="joe-mode">Table talk</small></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button></div>
+        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><button id="edit-orders" class="standing-orders-button">Standing orders</button><label for="meeting-state">State <select id="meeting-state" aria-label="Meeting state"><option value="open">Open</option><option value="adjourned">Adjourned</option><option value="closed">Closed</option></select></label><button id="view-output">Room output</button></div></div><div id="joe-card" class="joe-card weighted" title="Joe's default speaking weight; you can still change each contribution individually"><button id="joe-voice-edge" type="button" class="weight-edge" aria-label="Make Joe speak for the room by default" aria-pressed="false" title="Switch Joe's default voice"></button><strong id="operator-name">Joe</strong><small id="joe-mode">Table talk</small></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button></div>
       </header>
       <section class="screen active" id="screen-meetings" aria-label="Meeting">
         <div id="drop-cue" class="drop-cue" hidden>Drop files onto the table</div>
@@ -358,6 +363,23 @@ button{color:inherit}
           <div class="compose-box"><button id="add-table-file" class="attach" title="Stage filename (contents not shared yet)" aria-label="Place documents on the table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose local files to stage"><textarea id="question" rows="2" maxlength="2000" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
             <button class="send" id="send" title="Send one supplier request" aria-label="Send message" disabled>➤</button></div>
           <p class="status" id="status" role="status" aria-live="polite"></p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-meeting-index" aria-label="Meetings">
+        <div class="content-pane"><div class="reading">
+          <h2 class="section-title">Invitations</h2>
+          <div id="peer-pending"></div>
+          <h2 class="section-title">Meetings hosted elsewhere</h2>
+          <div id="peer-accepted"></div>
+          <button class="secondary" id="peer-return">Return to my meeting</button>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-external" aria-label="Meeting hosted elsewhere">
+        <div class="chat-scroll" id="peer-scroll" role="log"><div class="reading thread" id="peer-thread"></div></div>
+        <div class="composer-region"><div class="reading">
+          <p id="peer-host" class="pane-intro"></p>
+          <div class="compose-box"><textarea id="peer-text" maxlength="2000" aria-label="Contribution to external meeting" placeholder="Message the meeting…"></textarea><button class="send" id="peer-send" aria-label="Send guest contribution" disabled>➤</button></div>
+          <p id="peer-status" role="status" class="status"></p>
         </div></div>
       </section>
       <section class="screen" id="screen-senses" aria-label="Senses">
@@ -401,6 +423,14 @@ button{color:inherit}
           <div class="info-row"><span id="door-room-title">Current meeting</span><button type="button" class="link" id="door-return">Return to meeting</button></div>
           <p class="pane-intro">These deployed Doors admit a participant to the selected meeting Room only; each is not installed at this Cobble instance's outer membrane. Select another meeting in My meetings to change the scope.</p>
           <div class="meeting-door-actions"><button type="button" id="invite-human" class="membrane-cue" disabled>Invite Sankarshan</button><button type="button" id="invite-puck" class="membrane-cue" disabled>Invite Puck</button></div>
+          <div id="peer-invite-controls" hidden>
+            <h2 class="section-title">Invite a neighbouring Cobble</h2>
+            <label for="peer-seat">Participant</label> <select id="peer-seat"></select>
+            <label for="peer-port">Local guest port</label> <input id="peer-port" type="number" min="1024" max="65535" placeholder="8888">
+            <button class="secondary" id="peer-invite">Send invitation</button>
+            <button class="secondary" id="peer-revoke">Revoke seat</button>
+            <p id="peer-invite-status" role="status"></p>
+          </div>
           <p id="door-page-status" class="pane-intro" role="status"></p>
           <div id="puck-room-instructions" hidden><p class="pane-intro">In a dedicated ChatGPT conversation, ask Puck to enter meeting <code id="puck-room-id"></code>. The room ID is not an invitation credential.</p><button type="button" id="puck-copy-request" class="copy-action">Copy request for Puck</button></div>
         </div></div>
@@ -531,6 +561,7 @@ const PROVIDERS=[
 const states=Object.fromEntries(PROVIDERS.map(p=>[p.id,{active:false,live:false,cost:0}]));
 let turns=[],busy=false,lastProvider='openai',selectedProvider='openai',inspectorMode='model',inspectorTab='corpus',inspectionIndex=0;
 let serverReady=false,currentScreen='meetings',dragging=false;
+let operatorName='Joe',namedInstance=null,peerEntries=[],activePeer=null,peerBusy=false,peerCanPost=false,peerTitle='',peerSignature='';
 let meetingCosts={},meetingInfo=null,roomFloor=null,joeFloor=false,providerOrder=['openai','claude','mistral'],defaultOrders='';
 const make=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
 async function copyText(text,label,button){
@@ -623,16 +654,16 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help'].includes(name))return;
+ if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external'].includes(name))return;
  currentScreen=name;
  for(const el of document.querySelectorAll('.screen'))el.classList.toggle('active',el.id==='screen-'+name);
  for(const el of document.querySelectorAll('.nav-item')){
-  const on=el.dataset.screen===name;el.classList.toggle('active',on);
+  const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
- const titles={senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,membrane:'Membrane','membrane-doors':'Membrane · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
- $('meeting-actions').hidden=name!=='meetings';showMeetingOptions(false);
+ $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='membrane-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus(); }
  $('page-title').hidden=name==='meetings';
  $('page-title').textContent=titles[name];
@@ -645,6 +676,7 @@ function setScreen(name){
 }
 for(const el of document.querySelectorAll('.nav-item[data-screen]'))el.onclick=()=>{
  if(sidebar.classList.contains('collapsed')&&el.dataset.screen.startsWith('membrane-'))collapse(false);
+ if(el.dataset.screen==='meetings'&&namedInstance){setScreen('meeting-index');refreshPeerInbox();return}
  setScreen(el.dataset.screen);
 };
 function showMembraneSubmenu(expanded){
@@ -757,8 +789,8 @@ function renderJoeControl(){
  $('joe-card').classList.toggle('default-heavy',active);
  $('joe-voice-edge').setAttribute('aria-pressed',String(active));
  $('joe-voice-edge').setAttribute('aria-label',active?
-  'Switch Joe to ordinary table talk by default':'Switch Joe to speaking for the room by default');
- $('joe-voice-edge').title=active?'Joe: switch to table talk':'Joe: speak for the room by default';
+  'Switch '+operatorName+' to ordinary table talk by default':'Switch '+operatorName+' to speaking for the room by default');
+ $('joe-voice-edge').title=active?operatorName+': switch to table talk':operatorName+': speak for the room by default';
  $('joe-mode').textContent=active?'Room voice by default':'Table talk by default';
  $('floor-status').textContent=roomFloor?providerName(roomFloor)+' has the floor':'';
 }
@@ -772,7 +804,7 @@ function selectSupplierFloor(id){
 $('joe-voice-edge').onclick=()=>{
  joeFloor=!joeFloor;if(joeFloor)roomFloor=null;
  renderJoeControl();renderSuppliers();
- status(joeFloor?'Joe speaks for the room by default.':'Joe speaks as a participant by default.');
+ status(operatorName+(joeFloor?' speaks for the room by default.':' speaks as a participant by default.'));
 };
 function renderSuppliers(){
  const list=$('supplier-list');list.replaceChildren();
@@ -819,15 +851,15 @@ function renderIntelligences(){
 function renderTurns({preserveScroll=false}={}){
  const scroll=$('chat-scroll');const previousTop=scroll.scrollTop;
  const thread=$('thread');thread.replaceChildren();
- const firstJoe=turns.find(t=>t.provider==='operator'&&(t.speaker||'Joe')==='Joe'&&t.status==='posted');
+ const firstJoe=turns.find(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
  $('question').placeholder=firstJoe?'Message the meeting…':'Open the meeting with your agenda…';
  const openingTurnId=(firstJoe||turns[0])?.turn_id;
  if(!firstJoe){
-  const note=make('p','Waiting for the convenor\'s opening agenda. Joe\'s first post opens the table; an invited guest can enter but cannot speak yet.');
+  const note=make('p','Waiting for the convenor\'s opening agenda. The convenor\'s first post opens the table; an invited guest can enter but cannot speak yet.');
   note.className='pane-intro';thread.append(note);
  }
  for(let i=0;i<turns.length;i++){
-  const t=turns[i],human=make('article');human.className='exchange human';
+  const t=turns[i],human=make('article');human.className='exchange '+((t.speaker||'Joe')===operatorName?'human':'supplier');
   human.dataset.speaker=t.speaker||'Joe';
   const hb=make('div');hb.className='message';
   const humanId=t.provider==='operator'?t.turn_id:t.turn_id+':question';
@@ -848,9 +880,7 @@ function renderTurns({preserveScroll=false}={}){
   if(t.turn_id===openingTurnId&&meetingInfo?.standing_orders){
    const chair=make('article');chair.className='exchange supplier chair';
    const cb=make('div');cb.className='message weight-fixed';cb.append(titled('Chair',null));
-   const participants=['Joe (convenor)'];
-   if(turns.some(x=>x.speaker==='Sankarshan'))participants.push('Sankarshan');
-   if(turns.some(x=>x.speaker==='Puck'))participants.push('Puck');
+   const participants=[operatorName+' (convenor)',...new Set(turns.map(x=>x.speaker||'Joe').filter(x=>x!==operatorName))];
    participants.push(...providerOrder.filter(id=>states[id]?.active).map(providerName));
    const speech=make('p',meetingInfo.standing_orders+'\n\nParticipants: '+participants.join(', '));
    speech.className='message-body';cb.append(speech,copyButton(speech.textContent,'Copy Chair standing orders'));chair.append(cb);thread.append(chair);
@@ -890,7 +920,7 @@ function updateSend(){
 }
 function chooseRecipient(question){
  // The convenor's opening agenda is a local post, never a paid AI request.
- if(!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')==='Joe'&&t.status==='posted'))return 'post-only';
+ if(!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted'))return 'post-only';
  if(joeFloor)return 'post-only';
  if(roomFloor&&states[roomFloor]?.active)return roomFloor;
  const named=question.match(/^(?:(?:hey|hello|hi|dear|mr\.?)\s+)?(GPT|Claude|Mistral)\b[\s,.:!?-]*/i);
@@ -1013,7 +1043,7 @@ async function refreshDoorStatus(){
   if(roomId!==currentRoomId)return;
   doorSnapshot=data;
   $('door-room-title').textContent=currentMeetingTitle;
-  $('invite-human').disabled=false;$('invite-puck').disabled=false;
+  $('invite-human').disabled=operatorName==='Sankarshan';$('invite-puck').disabled=operatorName!=='Joe';
   $('puck-room-id').textContent=roomId;
   $('puck-room-instructions').hidden=!data.puck?.open;
   const puck=data.puck||{};
@@ -1260,11 +1290,118 @@ $('memory-form').onsubmit=async e=>{
   }
  }catch(error){target.replaceChildren(make('p','Search failed: '+error.message))}
 };
+
+function peerButton(label,fn){
+ const b=make('button',label);b.className='secondary';b.onclick=fn;return b;
+}
+async function refreshPeerInbox(){
+ if(!namedInstance)return;
+ try{
+  const r=await fetch('/api/peer/invitations',{cache:'no-store'});
+  if(!r.ok)throw Error('Invitation inbox unavailable');
+  const next=(await r.json()).invitations||[];
+  const changed=JSON.stringify(next)!==JSON.stringify(peerEntries);
+  peerEntries=next;
+  const nav=document.querySelector('[data-screen="meetings"]');
+  const pending=peerEntries.some(x=>x.state==='pending');
+  nav.classList.toggle('attention',pending);
+  nav.title=pending?'A meeting invitation awaits your attention':'Meetings';
+  if(changed||!$('peer-pending').hasChildNodes())renderPeerInbox();
+ }catch(_){/* keep the last known cue; never force a screen change */}
+}
+function renderPeerInbox(){
+ for(const [state,target] of [['pending',$('peer-pending')],['accepted',$('peer-accepted')]]){
+  target.replaceChildren();
+  const entries=peerEntries.filter(x=>x.state===state);
+  if(!entries.length)target.append(make('p',state==='pending'?'No invitations awaiting attention.':'No external meetings accepted.'));
+  for(const entry of entries){
+   const card=make('div');card.className='peer-card';
+   card.append(make('strong',entry.title),make('p','Hosted by '+entry.host_name+(state==='pending'?' · invitation not yet accepted':'')));
+   if(state==='pending'){
+    for(const accept of [true,false])card.append(peerButton(accept?'Accept':'Decline',async()=>{
+     try{await api('peer/decide',{id:entry.id,accept});await refreshPeerInbox();if(accept)await openExternal(entry)}
+     catch(e){note.textContent=e.message}
+    }));
+   }else card.append(peerButton('Attend',()=>openExternal(entry)));
+   const note=make('p');note.setAttribute('role','status');card.append(note);target.append(card);
+  }
+ }
+}
+$('peer-return').onclick=()=>setScreen('meetings');
+$('peer-invite').onclick=async()=>{
+ const button=$('peer-invite');if(button.disabled)return;
+ if(!confirm('Invite this participant to read this meeting’s table and contribute? Replaces any existing invitation to that seat.'))return;
+ button.disabled=true;
+ try{
+  await api('peer/invite',{room_id:currentRoomId,speaker:$('peer-seat').value,port:Number($('peer-port').value)});
+  $('peer-invite-status').textContent='Invitation delivered. The recipient decides whether to attend.';
+ }catch(e){$('peer-invite-status').textContent=e.message}
+ finally{button.disabled=false}
+};
+$('peer-revoke').onclick=async()=>{
+ if(!confirm('Revoke this participant’s admission to the selected meeting?'))return;
+ try{await api('live/rooms/revoke',{room_id:currentRoomId,speaker:$('peer-seat').value});$('peer-invite-status').textContent='Seat revoked.'}
+ catch(e){$('peer-invite-status').textContent=e.message}
+};
+async function openExternal(entry){
+ if(peerBusy||busy)return;
+ activePeer=entry.id;peerTitle=entry.title;peerSignature='';peerCanPost=false;
+ $('peer-thread').replaceChildren();$('peer-text').value='';$('peer-send').disabled=true;
+ $('peer-host').textContent='Hosted by '+entry.host_name+' · Guest seat: '+operatorName;
+ setScreen('external');await refreshExternal();
+}
+function peerMessage(name,body,voiced){
+ const article=make('article');article.className='exchange '+(name===operatorName?'human':'supplier');
+ const box=make('div');box.className='message'+(voiced?' weight-fixed room-voice':'');
+ box.append(titled(name+(voiced?' (speaking for the room)':''),null));
+ const text=make('p',body);text.className='message-body';box.append(text,copyButton(body,'Copy contribution'));article.append(box);return article;
+}
+async function refreshExternal(){
+ const id=activePeer;if(!id||currentScreen!=='external')return;
+ try{
+  const data=await api('peer/session',{id});
+  if(id!==activePeer||currentScreen!=='external')return;
+  peerCanPost=data.meeting.convenor_started;
+  $('peer-text').disabled=!peerCanPost;
+  $('peer-send').disabled=peerBusy||!peerCanPost||!$('peer-text').value.trim();
+  const signature=JSON.stringify(data);
+  if(signature!==peerSignature){
+   peerSignature=signature;const thread=$('peer-thread');thread.replaceChildren();
+   const opening=data.turns.find(t=>t.provider==='operator'&&t.speaker===data.meeting.convenor&&t.status==='posted');
+   if(!opening)thread.append(make('p','Waiting for the convenor’s agenda.'));
+   for(const t of data.turns){
+    thread.append(peerMessage(t.speaker,t.question||'',t.authorised_question));
+    if(t.turn_id===opening?.turn_id)thread.append(peerMessage('Chair',data.meeting.standing_orders,false));
+    if(t.provider!=='operator')thread.append(peerMessage(providerName(t.provider),t.answer||'No verified response retained.',t.authorised_voice));
+   }
+   $('peer-scroll').scrollTop=$('peer-scroll').scrollHeight;
+  }
+  $('peer-status').textContent='';
+ }catch(e){
+  if(id!==activePeer)return;
+  peerCanPost=false;$('peer-send').disabled=true;$('peer-text').disabled=true;
+  $('peer-status').textContent=e.message;
+ }
+}
+$('peer-text').oninput=()=>{$('peer-send').disabled=peerBusy||!peerCanPost||!$('peer-text').value.trim()};
+$('peer-send').onclick=async()=>{
+ if(peerBusy||!peerCanPost)return;const id=activePeer,text=$('peer-text').value.trim();if(!text)return;
+ peerBusy=true;$('peer-send').disabled=true;
+ try{await api('peer/post',{id,text});if(id===activePeer){$('peer-text').value='';await refreshExternal()}}
+ catch(e){$('peer-status').textContent=e.message+' — inspect the table before resending.'}
+ finally{peerBusy=false;$('peer-send').disabled=!peerCanPost||!$('peer-text').value.trim()}
+};
+
 (async()=>{
  try{
   const healthResponse=await fetch('/api/health',{cache:'no-store'});
   if(!healthResponse.ok)throw Error('Local server unavailable');
   const health=await healthResponse.json();
+  operatorName=health.operator_name||'Joe';namedInstance=health.instance||null;
+  $('operator-name').textContent=operatorName;$('joe-card').title=operatorName+' — local speaking weight';
+  $('peer-invite-controls').hidden=!namedInstance;
+  for(const name of ['Joe','Puck','Sankarshan'].filter(n=>n!==operatorName)){const opt=make('option',name);opt.value=name;$('peer-seat').append(opt)}
+  if(namedInstance)await refreshPeerInbox();
   const available=new Set(health.live_providers||[]);
   for(const p of PROVIDERS){states[p.id].live=available.has(p.id);states[p.id].active=states[p.id].live}
   serverReady=true;
@@ -1275,7 +1412,7 @@ $('memory-form').onsubmit=async e=>{
   status('');
  }catch(error){serverReady=false;renderSuppliers();populateResponder();status(error.message,true);$('setup-health').textContent='Unavailable'}
 })();
-setInterval(()=>{if(serverReady&&!busy){refreshDoorStatus();pollMeetingUpdates()}},4000);
+setInterval(()=>{if(serverReady&&!busy){refreshDoorStatus();pollMeetingUpdates();if(namedInstance){refreshPeerInbox();if(currentScreen==='external'&&!peerBusy)refreshExternal()}}},4000);
 })();
 </script>
 </body>
