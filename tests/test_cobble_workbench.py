@@ -17,9 +17,11 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_distance_navigation_membrane_and_room_list_remain_functional(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        expected = ("Intelligences", "Meetings", "Senses", "Membrane",
-                    "Furniture", "My meetings", "Memories")
-        positions = [spine.index('>' + name + '<') for name in expected]
+        expected = ('data-screen="town-square"', 'data-screen="intelligences"',
+                    'data-screen="meetings"', 'data-screen="senses"',
+                    'data-screen="membrane"', 'data-screen="furniture"',
+                    'id="my-meetings-toggle"', 'data-screen="memories"')
+        positions = [spine.index(marker) for marker in expected]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("Recent meetings", spine)
         self.assertIn('data-screen="membrane"', spine)
@@ -569,6 +571,32 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         self.assertNotIn('id="add-table-file"', external)
         self.assertIn("api('peer/post',{id,text})", self.page)
         self.assertIn("api('peer/decide',{id:entry.id,accept})", self.page)
+
+    def test_town_square_wishlist_is_nested_and_not_installed_capabilities(self):
+        tree = self.page.split('id="town-square-menu"', 1)[1].split(
+            'data-screen="intelligences"', 1)[0]
+        groups = {
+            "Furniture": ("Calendar", "Microphone", "Speaker", "Camera", "Whiteboard", "Spotlight"),
+            "Senses": ("Browser", "Search engine", "Vision", "Hearing", "..."),
+            "Actions": ("Coding", "Robotics"),
+            "Ingestion": ("Email", "Social media", "Databases", "Chat histories", "Meetings",
+                          "Natural languages", "Programming languages", "Translation"),
+            "Immune system": ("Door development", "Identify foreign body",
+                              "Vomit, sneeze, cough", "Destroy foreign body"),
+            "Room types": ("Classroom", "Auditorium", "Marketplace", "Parliament",
+                           "Private office", "Meditation cell"),
+            "Wishlist intelligence connectors": ("Human", "Claude", "ChatGPT", "Kimi K",
+                                                "Mistral", "Solar", "Elephant", "Orca", "Corvid"),
+        }
+        self.assertIn('data-town-item="Wishlist of rooms"', tree)
+        for category, items in groups.items():
+            self.assertIn('data-town-item="' + category + '"', tree)
+            for item in items:
+                self.assertIn('data-town-item="' + item + '" data-town-category="' + category + '"', tree)
+        self.assertIn('id="screen-town-square"', self.page)
+        self.assertIn("Wishlist only", self.page)
+        self.assertIn("setScreen('town-square')", self.page)
+        self.assertNotIn("fetch(", tree)
 
     def test_dom_ids_unique_and_javascript_parses(self):
         ids = re.findall(r' id="([^"]+)"', self.page)
