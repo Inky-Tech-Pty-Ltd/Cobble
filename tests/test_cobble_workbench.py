@@ -640,7 +640,9 @@ async function check(){
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
 """
-        result = subprocess.run(["node", "-"], input=opening + handlers + harness,
+        setup, check = harness.split("async function check(){", 1)
+        result = subprocess.run(["node", "-"], input=setup + opening + handlers
+                                + "\nasync function check(){" + check,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 
