@@ -598,6 +598,52 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         self.assertIn("renderTurns({preserveScroll:!follow})", self.page)
         self.assertIn("scroll.scrollTop=atTop||first?0:latest||follow?scroll.scrollHeight:previousTop", self.page)
 
+    def test_external_meeting_drafts_and_navigation(self):
+        self.assertIn('id="peer-meeting-list"', self.page)
+        self.assertIn("item.onclick=()=>openExternal(entry)", self.page)
+        self.assertIn("function resizePeerComposer()", self.page)
+        if not shutil.which("node"):
+            self.skipTest("Node.js required for guest draft interaction test")
+        opening = self.page[self.page.index("const peerDrafts=new Map();"):
+                            self.page.index("function peerMessage(")]
+        handlers = self.page[self.page.index("$('peer-text').oninput="):
+                             self.page.index("\n(async()=>{", self.page.index("$('peer-text').oninput="))]
+        harness = r"""
+const nodes={
+ 'peer-text':{value:'',style:{},scrollHeight:160},
+ 'peer-send':{},'peer-thread':{replaceChildren(){}},
+ 'peer-host':{},'peer-scroll':{},'peer-status':{}
+};
+const $=id=>nodes[id];
+const window={innerHeight:800,addEventListener(){}};
+let activePeer=null,peerTitle='',peerSignature='',peerCanPost=false,peerBusy=false,busy=false,currentScreen='meetings',operatorName='Joe';
+function setScreen(name){currentScreen=name;resizePeerComposer()}
+async function refreshExternal(){peerCanPost=true}
+let reject=false;
+async function api(){if(reject)throw Error('Unconfirmed');return {}}
+async function check(){
+ const a={id:'a',title:'A',host_name:'Puck'},b={id:'b',title:'B',host_name:'Puck'};
+ await openExternal(a);
+ nodes['peer-text'].value='Draft A';nodes['peer-text'].oninput();
+ if(nodes['peer-text'].style.height!=='160px')throw Error('Composer did not expand');
+ setScreen('setup');await openExternal(a);
+ if(nodes['peer-text'].value!=='Draft A')throw Error('Draft lost on navigation');
+ await openExternal(b);nodes['peer-text'].value='Draft B';nodes['peer-text'].oninput();
+ await openExternal(a);
+ if(nodes['peer-text'].value!=='Draft A')throw Error('Drafts mixed');
+ reject=true;await nodes['peer-send'].onclick();
+ if(nodes['peer-text'].value!=='Draft A')throw Error('Failed post erased draft');
+ reject=false;await nodes['peer-send'].onclick();await openExternal(b);
+ if(nodes['peer-text'].value!=='Draft B')throw Error('Posting A erased B');
+ await openExternal(a);
+ if(nodes['peer-text'].value!=='')throw Error('Confirmed post left stale draft');
+}
+check().catch(e=>{console.error(e);process.exitCode=1});
+"""
+        result = subprocess.run(["node", "-"], input=opening + handlers + harness,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_dom_ids_unique_and_javascript_parses(self):
         ids = re.findall(r' id="([^"]+)"', self.page)
         self.assertEqual(len(ids), len(set(ids)))
