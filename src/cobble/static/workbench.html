@@ -327,6 +327,10 @@ button{color:inherit}
 .jump-latest[hidden]{display:none}
 #town-outline{display:block;width:100%;box-sizing:border-box;resize:vertical;font:inherit;white-space:pre;padding:10px;border:1px solid #c5d6de;border-radius:8px}
 #town-edit-branch{max-width:100%;margin:8px 0;padding:7px}
+.meeting-nav-row{display:flex;min-width:0;align-items:stretch;background:#eaf1f6;border-radius:9px}
+.meeting-nav-row .meeting-item{flex:1;min-width:0;padding-left:4px;padding-right:5px}
+.meeting-door-edge{flex:0 0 23px;background:transparent;border:0;border-left:var(--weight-edge-border);border-radius:9px 0 0 9px;color:var(--slate);cursor:pointer;font-size:.8rem;padding:0}
+.meeting-door-edge:hover,.meeting-door-edge:focus-visible{background:#d7eaec}
 </style>
 </head>
 <body>
@@ -465,13 +469,17 @@ button{color:inherit}
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">The <strong>installed Doors of this Cobble instance</strong> belong here: individual admissions mechanisms placed at McKay's own membrane, as distinct from Door templates available in Furniture.</p>
           <div class="instance-membrane-panel"><strong>Deployed instance Doors · none registered</strong>
-            <p>This Candidate 3 build has no inventory or installation mechanism for instance-level Door objects. This is an honest empty state, not a live registry query. Nothing on this page grants access to McKay's memories, tools or credentials.</p>
+            <p>This pilot has no inventory or installation mechanism for instance-level Door objects. This is an honest empty state, not a live registry query. Nothing on this page grants access to McKay's memories, tools or credentials.</p>
           </div>
           <div class="info-row"><span>Existing operator interface</span><small>Loopback-only service; not a configured Door object</small></div>
           <div class="info-row"><span>Door installations</span><small>Registry and deployment controls are future work</small></div>
-          <h2 class="section-title">Selected meeting's Doors</h2>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-meeting-doors" aria-label="Doors of selected meeting">
+        <div class="content-pane"><div class="reading">
+          <h2 class="section-title">Meeting Doors</h2>
           <div class="info-row"><span id="door-room-title">Current meeting</span><button type="button" class="link" id="door-return">Return to meeting</button></div>
-          <p class="pane-intro">These deployed Doors admit a participant to the selected meeting Room only; each is not installed at this Cobble instance's outer membrane. Select another meeting in My meetings to change the scope.</p>
+          <p class="pane-intro">These Doors admit participants to this meeting Room only, not to the host entity's outer membrane. The pilot uses its existing invitation mechanism.</p>
           <div class="meeting-door-actions"><button type="button" id="invite-human" class="membrane-cue" disabled>Invite Sankarshan</button><button type="button" id="invite-puck" class="membrane-cue" disabled>Invite Puck</button></div>
           <div id="peer-invite-controls" hidden>
             <h2 class="section-title">Invite a neighbouring Cobble</h2>
@@ -504,7 +512,7 @@ button{color:inherit}
             <div class="door-detail"><span><strong>Meeting invitation Door template</strong> · reusable design for admitting an intelligence to one meeting Room, not to McKay's own membrane.</span></div>
             <div class="door-detail"><span><strong>Invite human</strong> · bearer invitation template.</span></div>
             <div class="door-detail"><span><strong>Invite ChatGPT bot</strong> · locally bridged intelligence invitation template.</span></div>
-            <p class="pane-intro">Deployed meeting Doors are operated in Membrane → Doors.</p>
+            <p class="pane-intro">Deployed meeting Doors are operated from the left edge of the meeting in My meetings.</p>
             <p class="pane-intro">Future templates may require credentials, reputational evidence, payment or other trust checks. Generic template installation is not yet implemented.</p>
           </details>
           <details class="furniture-doors" id="furniture-windows">
@@ -667,10 +675,13 @@ function renderMeetingList(){
  for(const room of meetings){
   const item=make('button');item.className='meeting-item'+(room.id===currentRoomId?' active':'');
   if(room.id===currentRoomId)item.setAttribute('aria-current','page');
-  const icon=make('span','▢');icon.setAttribute('aria-hidden','true');
-  item.append(icon,make('strong',room.title));const cost=make('small',money(meetingCosts[room.id]||0));cost.className='meeting-cost';cost.title='Recorded supplier cost estimate for this meeting';item.append(cost);item.title=room.title;
+  item.append(make('strong',room.title));const cost=make('small',money(meetingCosts[room.id]||0));cost.className='meeting-cost';cost.title='Recorded supplier cost estimate for this meeting';item.append(cost);item.title=room.title;
   item.onclick=()=>switchMeeting(room.id);
-  target.append(item);
+  const row=make('div');row.className='meeting-nav-row';
+  const doorButton=make('button','▢');doorButton.type='button';doorButton.className='meeting-door-edge';
+  doorButton.title='Doors · '+room.title;doorButton.setAttribute('aria-label','Open Doors for '+room.title);
+  doorButton.onclick=async()=>{if(busy)return;await switchMeeting(room.id);if(currentRoomId===room.id)setScreen('meeting-doors')};
+  row.append(doorButton,item);target.append(row);
  }
 }
 function setCurrentMeetingName(title){
@@ -707,7 +718,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square'].includes(name))return;
+ if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','meeting-doors'].includes(name))return;
  currentScreen=name;
  renderPeerMeetingList();
  for(const el of document.querySelectorAll('.screen'))el.classList.toggle('active',el.id==='screen-'+name);
@@ -716,10 +727,10 @@ function setScreen(name){
   const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
- const titles={'town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
- if(name==='membrane-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
+ if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
  $('page-title').hidden=name==='meetings';
  $('page-title').textContent=titles[name];
  $('context-help').href=(name==='membrane'||name.startsWith('membrane-'))?
@@ -1095,6 +1106,7 @@ async function send(){
  const question=$('question').value.trim();if(!question)return;
  if(meetingInfo?.state==='closed'){status('Reopen the meeting before contributing.',true);return}
  const roomId=currentRoomId;
+ const openingAgenda=!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
  let recipient;
  try{recipient=chooseRecipient(question)}catch(error){status(error.message,true);return}
  // The supplier floor routes an exchange; it never silently publishes
@@ -1109,7 +1121,7 @@ async function send(){
    if(result.turn.status!=='posted')throw Error('No verified local post retained');
    $('question').value='';resizeComposer();
    const published=!publish||await setVoice(result.turn.turn_id,true);
-   await reload();status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);$('question').focus();
+   await reload({atTop:openingAgenda});status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);$('question').focus({preventScroll:true});
    return;
   }
   // Preserve the exact one-use preflight and private server ledger. No
