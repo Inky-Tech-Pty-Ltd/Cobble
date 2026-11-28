@@ -61,3 +61,42 @@ Next: named-instance UI and operator controls, explicit delegated convening
 for Puck, a durable private incoming invitation inbox, separately authenticated
 remote transport with HTTPS and independent credentials, and an independently
 operated second machine. Preserve the Candidate 4 bridge while these are tested.
+
+
+## Increment B — invitations and attendance in the workbench
+
+The two named pilot servers on McKay use their existing stores and ports:
+Puck operator 8877 / guest 8878; Joe operator 8887 / guest 8888.
+Do not reinitialise the stores. Restart the servers from the new checkout.
+
+1. On Puck's workbench choose a locally hosted meeting, then Membrane → Doors.
+   Under Invite a neighbouring Cobble, choose Joe and guest port 8888.
+   Sending is explicit and replaces any previous invitation to this seat.
+2. Joe's Meetings navigation acquires a quiet teal **top** edge when a
+   pending unexpired invitation exists. No membrane indicator, interruption,
+   automatic admission or supplier call. Click Meetings, then Accept or Decline.
+3. Accept opens the guest view of the host's table inside the receiving
+   workbench; the receiving instance stores only the invitation reference
+   and private bearer, never creates a counterpart room.
+4. Post a contribution in Joe's guest view. It should appear in Puck's
+   authoritative table under Joe's name. Return via My meetings or Meetings.
+5. Reverse roles using guest port 8878; revoke a seat to check that subsequent
+   guest access is denied. Accepted references remain visible even if unavailable.
+
+The local transport checks the intended name and instance ID, but these are
+not cryptographic authentication. The loopback guest listener has a bounded
+local-only invitation endpoint (64 stored envelopes, max 4096 bytes each).
+This is a deliberately permissive pilot inbox: all structurally valid,
+unexpired, correctly addressed offers are escalated to Meetings. No automatic
+network request is made on receipt, and no private data or operator permission
+is granted to the sender. It is not a production trust or proximity engine.
+The sender and recipient share the OS trust boundary on McKay; no remote
+deployment is authorised. Private invitation bearer files are mode 0600,
+must not be copied into chat or Git, and make pilot backups sensitive.
+An ambiguous delivery or post is not retried automatically.
+
+The UI is still a first pass: external participation uses the shared message
+styling but a separate guest composer and no convenor controls. Document
+passage, scheduled invitations, sophisticated attention policy and genuine
+remote authentication are deferred. No Calendar or general-purpose Knock
+framework is implemented here.
