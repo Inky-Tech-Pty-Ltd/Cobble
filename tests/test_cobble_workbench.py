@@ -341,7 +341,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "const firstJoe=turns.find(",
             "t.turn_id===openingTurnId",
             "Waiting for the convenor",
-            "participants.push('Sankarshan')",
+            "const participants=[operatorName+' (convenor)'",
             "The convenor's opening agenda is a local post",
             "Open the meeting with your agenda…",
         ):
@@ -483,7 +483,7 @@ const states={claude:{live:true,active:true},mistral:{live:false,active:false}};
 const providerName=id=>({claude:'Claude',mistral:'Mistral'})[id]||id;
 function renderSuppliers(){calls.push('render')}
 function status(message){calls.push(message)}
-let roomFloor=null,joeFloor=false,invoked=0;
+let roomFloor=null,joeFloor=false,invoked=0,operatorName='Joe';
 async function check(){
  const edge=createWeightEdge({heavy:false,label:'Authorise',onClick:()=>{invoked++}});
  if(edge.attributes['aria-pressed']!=='false'||edge.attributes['aria-label']!=='Authorise')
@@ -527,7 +527,7 @@ const scroll={scrollTop:240,scrollHeight:1800};
 const nodes={'chat-scroll':scroll,'thread':{replaceChildren(){scroll.scrollTop=0},append(){}},'question':{}};
 const $=id=>nodes[id];
 const make=()=>({});
-let turns=[],meetingInfo=null,currentRoomId='r1';
+let turns=[],meetingInfo=null,currentRoomId='r1',operatorName='Joe';
 const meetings=[{id:'r1'},{id:'r2'}],PROVIDERS=[],states={};
 function renderSuppliers(){}
 function renderIntelligences(){}
@@ -556,6 +556,19 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         result = subprocess.run(["node", "-"], input=render + update + harness,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_external_meetings_have_separate_navigation_and_no_convenor_controls(self):
+        self.assertIn('id="screen-meeting-index"', self.page)
+        self.assertIn('id="screen-external"', self.page)
+        self.assertIn('nav-item[data-screen="meetings"].attention', self.page)
+        self.assertIn("nav.classList.toggle('attention',pending)", self.page)
+        self.assertIn("operatorName=health.operator_name", self.page)
+        external = self.page.split('id="screen-external"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('id="peer-send"', external)
+        self.assertNotIn('id="meeting-actions"', external)
+        self.assertNotIn('id="add-table-file"', external)
+        self.assertIn("api('peer/post',{id,text})", self.page)
+        self.assertIn("api('peer/decide',{id:entry.id,accept})", self.page)
 
     def test_dom_ids_unique_and_javascript_parses(self):
         ids = re.findall(r' id="([^"]+)"', self.page)
