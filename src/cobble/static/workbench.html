@@ -296,7 +296,13 @@ button{color:inherit}
 .meeting-door-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .meeting-door-actions button{padding:9px 14px;border-radius:9px;font-size:.9rem}
 #door-page-status{min-height:1.4em;overflow-wrap:anywhere}
-.nav-item[data-screen="meetings"].attention{box-shadow:inset 0 4px 0 var(--membrane-teal)}
+.nav-item[data-screen="meetings"]{position:relative}
+.nav-item[data-screen="meetings"].attention::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:4px solid var(--membrane-teal);border-radius:inherit;pointer-events:none;animation:knock 60s linear forwards}
+@keyframes knock{0%,.55%,1.1%,100%{opacity:0} .27%,.82%,1.38%{opacity:1} 1.67%{opacity:1}}
+.nav-item[data-screen="meetings"].attention-steady::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:4px solid var(--membrane-teal);border-radius:inherit;pointer-events:none}
+.nav-item[data-screen="meetings"].attention-fade::after{content:'';position:absolute;inset:0;border-top:4px solid var(--membrane-teal);border-left:4px solid var(--membrane-teal);border-radius:inherit;pointer-events:none;animation:knock-fade 60s linear forwards}
+@keyframes knock-fade{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.nav-item[data-screen="meetings"].attention::after,.nav-item[data-screen="meetings"].attention-fade::after{animation:none;opacity:1}}
 .peer-card{padding:12px 0;border-bottom:1px solid #dce5eb}
 .peer-card button{margin:8px 8px 0 0}
 .peer-card p{margin:4px 0}
@@ -518,6 +524,8 @@ button{color:inherit}
           <div class="info-row"><span>Server</span><small id="setup-health">Connecting…</small></div>
           <div class="info-row"><span>Corpus access</span><small>Never automatically sent with a meeting question</small></div>
           <div class="info-row"><span>Meeting access</span><small>Sidebar participation is browser-only</small></div>
+          <div class="info-row"><label for="knock-style">Meeting knock</label><select id="knock-style"><option value="pulse">Three pulses, then fade</option><option value="fade">Fade only</option><option value="steady">Steady until handled</option><option value="off">No visual knock</option></select></div>
+          <p class="pane-intro">Invitations remain in Meetings even after their cue disappears. Reduced-motion preferences suppress animation.</p>
           <p><a class="link" href="/boardroom">Open the previous perspective boardroom</a> for comparison and legacy features.</p>
         </div></div>
       </section>
@@ -1401,6 +1409,41 @@ $('memory-form').onsubmit=async e=>{
 function peerButton(label,fn){
  const b=make('button',label);b.className='secondary';b.onclick=fn;return b;
 }
+const knockStyles=['pulse','fade','steady','off'];
+const knockSeen=new Set();
+let knockTimer=null;
+let knockStyle=safeStorageGet('cobble.knock.style')||'pulse';
+if(!knockStyles.includes(knockStyle))knockStyle='pulse';
+$('knock-style').value=knockStyle;
+function clearKnock(){
+ const nav=document.querySelector('[data-screen="meetings"]');
+ nav.classList.remove('attention','attention-fade','attention-steady');
+ if(knockTimer!==null){clearTimeout(knockTimer);knockTimer=null}
+}
+function signalKnock(){
+ clearKnock();
+ const nav=document.querySelector('[data-screen="meetings"]');
+ if(knockStyle==='off')return;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const cls=knockStyle==='steady'||reduced?'attention-steady':knockStyle==='fade'?'attention-fade':'attention';
+ void nav.offsetWidth;nav.classList.add(cls);
+ if(knockStyle!=='steady')knockTimer=setTimeout(clearKnock,60000);
+}
+$('knock-style').onchange=()=>{
+ knockStyle=$('knock-style').value;safeStorageSet('cobble.knock.style',knockStyle);
+ clearKnock();if(peerEntries.some(x=>x.state==='pending'))signalKnock();
+};
+function updateKnock(entries){
+ const pending=entries.filter(x=>x.state==='pending');
+ const fresh=pending.some(x=>!knockSeen.has(x.id));
+ for(const x of pending)knockSeen.add(x.id);
+ // Persist the IDs of currently pending offers, not their bearer credentials.
+ safeStorageSet('cobble.knock.seen',JSON.stringify(pending.map(x=>x.id)));
+ if(!pending.length)clearKnock();
+ else if(fresh)signalKnock();
+ else if(knockStyle==='steady')document.querySelector('[data-screen="meetings"]').classList.add('attention-steady');
+}
+try{for(const id of JSON.parse(safeStorageGet('cobble.knock.seen')||'[]'))knockSeen.add(id)}catch(_){}
 async function refreshPeerInbox(){
  if(!namedInstance)return;
  try{
@@ -1411,7 +1454,7 @@ async function refreshPeerInbox(){
   peerEntries=next;
   const nav=document.querySelector('[data-screen="meetings"]');
   const pending=peerEntries.some(x=>x.state==='pending');
-  nav.classList.toggle('attention',pending);
+  updateKnock(peerEntries);
   nav.title=pending?'A meeting invitation awaits your attention':'Meetings';
   if(changed||!$('peer-pending').hasChildNodes())renderPeerInbox();
  }catch(_){/* keep the last known cue; never force a screen change */}
@@ -1451,7 +1494,7 @@ $('peer-invite').onclick=async()=>{
   $('peer-port').focus();return;
  }
  const key=peerInviteKey(),room_id=currentRoomId,speaker=$('peer-seat').value;
- if(!confirm('Invite this participant to read this meeting’s table and contribute? Replaces any existing invitation to that seat.'))return;
+ if(!confirm('Invite '+speaker+' at http://127.0.0.1:'+port+'/ to read and contribute to “'+currentMeetingTitle+'”? This replaces any existing invitation to that seat.'))return;
  button.disabled=true;
  $('peer-invite-status').textContent='Sending invitation…';
  try{
