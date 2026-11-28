@@ -553,7 +553,7 @@ button{color:inherit}
 <dialog id="orders-dialog" class="room-dialog" aria-labelledby="orders-heading" aria-describedby="orders-note">
   <div class="room-dialog-body">
     <h2 id="orders-heading">Standing orders</h2>
-    <p class="room-dialog-note" id="orders-note">Instructions governing this meeting. They remain inside the room and are not part of its outward-facing record.</p>
+    <p class="room-dialog-note" id="orders-note">Instructions governing this meeting. They are excluded from the outward-facing record by default. The convenor may explicitly include them.</p>
     <textarea id="orders-text" maxlength="8000" aria-label="Edit standing orders" spellcheck="true"></textarea>
     <p id="orders-error" class="room-dialog-error" role="alert"></p>
     <div class="room-dialog-actions">
@@ -571,6 +571,7 @@ button{color:inherit}
       <section>
         <h3>Opening agenda</h3>
         <div id="output-agenda" class="room-output-agenda"></div>
+      </section><section id="output-orders-section" hidden><h3>Standing orders</h3><div id="output-orders" class="room-output-agenda"></div>
       </section>
       <section>
         <h3 id="output-contribution-count">Selected contributions</h3>
@@ -978,23 +979,25 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
   human.dataset.speaker=t.speaker||'Joe';
   const hb=make('div');hb.className='message';
   const humanId=t.provider==='operator'?t.turn_id:t.turn_id+':question';
-  const hvoice=meetingInfo?.room_voice?.includes(humanId)&&!meetingInfo?.redacted?.includes(humanId);
+  const isAgenda=t.turn_id===firstJoe?.turn_id;
+  const hvoice=isAgenda?meetingInfo?.agenda_visible!==false:meetingInfo?.room_voice?.includes(humanId)&&!meetingInfo?.redacted?.includes(humanId);
   if(t.provider==='operator'||t.question?.trim()){
    hb.classList.add('weighted');
    hb.append(createWeightEdge({
     heavy:hvoice,
-    label:hvoice?'Withdraw '+(t.speaker||'Joe')+' contribution from room voice':'Authorise '+(t.speaker||'Joe')+' contribution for room voice',
-    onClick:()=>setVoice(humanId,!hvoice)
+    label:isAgenda?(hvoice?'Withdraw agenda from room output':'Include agenda in room output'):hvoice?'Withdraw '+(t.speaker||'Joe')+' contribution from room voice':'Authorise '+(t.speaker||'Joe')+' contribution for room voice',
+    onClick:()=>isAgenda?setPublication('agenda_visible',!hvoice):setVoice(humanId,!hvoice)
    }));
   }
   if(hvoice)hb.classList.add('room-voice');
-  hb.append(titled((t.speaker||'Joe')+(hvoice?' (speaking for the room)':''),null));
+  hb.append(titled((t.speaker||'Joe')+(isAgenda?' (agenda)':hvoice?' (speaking for the room)':''),null));
   const humanSpeech=make('p',t.question||'');humanSpeech.className='message-body';hb.append(humanSpeech);
   hb.append(copyButton(t.question||'','Copy '+(t.speaker||'Joe')+' contribution'));
   human.append(hb);thread.append(human);
   if(t.turn_id===openingTurnId&&meetingInfo?.standing_orders){
    const chair=make('article');chair.className='exchange supplier chair';
-   const cb=make('div');cb.className='message weight-fixed';cb.append(titled('Chair',null));
+   const cb=make('div');const visible=meetingInfo.orders_visible===true;cb.className='message weighted'+(visible?' room-voice':'');
+   cb.append(createWeightEdge({heavy:visible,label:visible?'Withdraw standing orders from room output':'Include standing orders in room output',onClick:()=>setPublication('orders_visible',!visible)}),titled('Chair',null));
    const participants=[operatorName+' (convenor)',...new Set(turns.map(x=>x.speaker||'Joe').filter(x=>x!==operatorName))];
    participants.push(...providerOrder.filter(id=>states[id]?.active).map(providerName));
    const speech=make('p',meetingInfo.standing_orders+'\n\nParticipants: '+participants.join(', '));
@@ -1116,6 +1119,7 @@ async function send(){
  }finally{busy=false;updateSend()}
 }
 
+async function setPublication(key,value){try{await saveRoom({[key]:value},{preserveScroll:true})}catch(e){status(e.message,true)}}
 async function setVoice(eventId,add){try{await saveRoom(add?{voice_event:eventId}:{redact_event:eventId},{preserveScroll:true});return true}catch(e){status(e.message,true);return false}}
 async function saveRoom(changes,{preserveScroll=false}={}){const roomId=currentRoomId;const updated=await api('live/rooms/configure',{room_id:roomId,...changes});const room=meetings.find(x=>x.id===roomId);if(room)Object.assign(room,updated);if(roomId===currentRoomId){meetingInfo=updated;renderTurns({preserveScroll})}return updated}
 
@@ -1141,7 +1145,7 @@ $('orders-save').onclick=async()=>{
 };
 let lastRoomOutput=null;
 function formatRoomOutput(x){
- return 'Opening agenda:\n'+(x.agenda||'')+'\n\nSelected contributions:\n'+
+ return 'Opening agenda:\n'+(x.agenda||'')+(x.standing_orders?'\n\nStanding orders:\n'+x.standing_orders:'')+'\n\nSelected contributions:\n'+
   x.contributions.map(c=>(c.speaker||((c.provider==='operator')?'Joe':providerName(c.provider)))+': '+c.text).join('\n\n');
 }
 $('output-copy').onclick=()=>{
@@ -1236,7 +1240,8 @@ $('view-output').onclick=async()=>{
   if(!r.ok)throw Error(x.error||'Room output unavailable');
   if(!Array.isArray(x.contributions))throw Error('Invalid room-output response');
   lastRoomOutput=x;$('output-copy').textContent='Copy output';
-  $('output-agenda').textContent=x.agenda||'No opening agenda recorded.';
+  $('output-agenda').textContent=x.agenda||'No agenda included in this output.';
+  $('output-orders-section').hidden=!x.standing_orders;$('output-orders').textContent=x.standing_orders||'';
   const list=$('output-contributions');list.replaceChildren();
   $('output-contribution-count').textContent='Selected contributions ('+x.contributions.length+')';
   if(!x.contributions.length){
@@ -1542,7 +1547,7 @@ async function refreshExternal({atTop=false,latest=false}={}){
    if(!opening)thread.append(make('p','Waiting for the convenor’s agenda.'));
    for(const t of data.turns){
     thread.append(peerMessage(t.speaker,t.question||'',t.authorised_question));
-    if(t.turn_id===opening?.turn_id)thread.append(peerMessage('Chair',data.meeting.standing_orders,false));
+    if(t.turn_id===opening?.turn_id)thread.append(peerMessage('Chair',data.meeting.standing_orders,data.meeting.orders_visible===true));
     if(t.provider!=='operator')thread.append(peerMessage(providerName(t.provider),t.answer||'No verified response retained.',t.authorised_voice));
    }
    scroll.scrollTop=atTop||first?0:latest||follow?scroll.scrollHeight:previousTop;
