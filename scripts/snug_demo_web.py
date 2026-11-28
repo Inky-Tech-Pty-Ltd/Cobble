@@ -22,6 +22,7 @@ from cobble.snug_live import LiveChatService, OutcomeUnknown
 from cobble.meeting_rooms import MeetingCatalog, DEFAULT_ORDERS
 from cobble.meeting_door import MeetingDoor
 from cobble.instance_identity import load as load_instance, require_index
+from cobble.invitation_inbox import InvitationInbox, local_request, recipient
 from cobble.puck_meeting_bridge import bind_invitation, unbind_invitation
 
 STATIC = Path(__file__).resolve().parent.parent / "src" / "cobble" / "static"
@@ -39,6 +40,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
     operator_name = identity["name"] if identity else "Joe"
     if identity:
         require_index(store, index)
+    inbox = InvitationInbox(store) if identity else None
     service = DemoService(store, index)
     requested = {
         name for name, enabled in (("openai", live_gpt),
@@ -175,6 +177,11 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                                     if p in requested],
                                  "source": "github", "instance": identity,
                                  "operator_name": operator_name})
+            elif self.path == "/api/peer/invitations":
+                try:
+                    self.reply(200, {"invitations": inbox.list() if inbox else []})
+                except (ValueError, PermissionError, OSError):
+                    self.reply(400, {"error": "Private invitation inbox unavailable"})
             elif self.path == "/api/live/rooms":
                 try:
                     with governance_lock:
@@ -233,7 +240,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                  "/api/live/preview", "/api/live/send", "/api/live/post",
                                   "/api/live/rooms/create", "/api/live/rooms/rename",
                                   "/api/live/rooms/configure", "/api/live/rooms/invite",
-                                  "/api/live/rooms/revoke"):
+                                  "/api/live/rooms/revoke", "/api/peer/invite",
+                                  "/api/peer/decide", "/api/peer/session", "/api/peer/post"):
                 self.reply(404, {"error": "Not found"})
                 return
             if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -250,7 +258,49 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("Expected an object")
-                if self.path == "/api/search":
+                if self.path.startswith("/api/peer/"):
+                    if inbox is None:
+                        raise PermissionError("Named pilot instance required")
+                    if self.path == "/api/peer/invite":
+                        if set(data) != {"room_id", "speaker", "port"} or guest_server is None:
+                            raise ValueError("Room, invited seat and recipient guest port required")
+                        with governance_lock:
+                            speaker = data["speaker"]
+                            door._speaker(speaker)
+                            room_id = catalog.require(data["room_id"])
+                            room = next(r for r in catalog.list() if r["id"] == room_id)
+                            if room.get("state") == "closed":
+                                raise PermissionError("Reopen meeting before inviting")
+                            target = recipient(data["port"], speaker)
+                            if target["instance_id"] == identity["instance_id"]:
+                                raise PermissionError("Cannot invite this instance as its own guest")
+                            issued = door.issue(room_id=room_id, speaker=speaker)
+                            invite = {"room_id": room_id, "speaker": speaker,
+                                      "host_instance_id": identity["instance_id"],
+                                      "guest_url": f"http://127.0.0.1:{guest_server.server_port}/#invite={issued['token']}",
+                                      "expires_utc": issued["expires_utc"]}
+                        # Do not hold the host governance lock across peer delivery.
+                        try:
+                            local_request(data["port"], "/api/guest/invitation",
+                                          {"recipient_id": target["instance_id"],
+                                           "host_name": operator_name, "title": room["title"],
+                                           "invitation": invite})
+                        except (ValueError, OSError, PermissionError):
+                            raise RuntimeError("Delivery unconfirmed; inspect before replacing invitation") from None
+                        result = {"received": True}
+                    elif self.path == "/api/peer/decide":
+                        if set(data) != {"id", "accept"} or type(data["accept"]) is not bool:
+                            raise ValueError("Explicit accept or decline required")
+                        result = inbox.decide(data["id"], data["accept"])
+                    elif self.path == "/api/peer/session":
+                        if set(data) != {"id"}:
+                            raise ValueError("One invitation reference required")
+                        result = inbox.session(data["id"])
+                    else:
+                        if set(data) != {"id", "text"}:
+                            raise ValueError("Invitation reference and contribution required")
+                        result = inbox.post(data["id"], data["text"])
+                elif self.path == "/api/search":
                     result = {"results": service.find(data.get("query"))}
                 elif self.path == "/api/inspect":
                     result = service.inspect(data.get("id"))
@@ -411,6 +461,12 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             if self.path == "/":
                 self.reply(200, GUEST_HTML.read_bytes(), "text/html; charset=utf-8")
                 return
+            if self.path == "/api/guest/identity" and identity:
+                if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or self.headers.get("X-Cobble-Peer") != "pilot-5b":
+                    self.reply(403, {"error": "Local peer protocol required"})
+                else:
+                    self.reply(200, identity)
+                return
             if self.path != "/api/guest/session":
                 self.reply(404, {"error": "Not found"})
                 return
@@ -452,6 +508,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                             "state": meeting.get("state", "open"),
                             "standing_orders": meeting.get("standing_orders", DEFAULT_ORDERS),
                             "convenor_started": convenor_started,
+                            "convenor": operator_name,
                         },
                         "speaker": admit["speaker"],
                         "host_instance_id": identity["instance_id"] if identity else None,
@@ -462,6 +519,21 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 self.reply(403, {"error": "Room invitation invalid or unavailable"})
 
         def do_POST(self):
+            if self.path == "/api/guest/invitation":
+                try:
+                    if (inbox is None or
+                            self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or
+                            self.headers.get("X-Cobble-Peer") != "pilot-5b" or
+                            self.headers.get("Origin") is not None or
+                            self.headers.get("Content-Type") != "application/json"):
+                        raise PermissionError("Local peer protocol required")
+                    size = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < size <= 4096:
+                        raise ValueError("Invalid invitation size")
+                    self.reply(200, inbox.receive(json.loads(self.rfile.read(size))))
+                except (ValueError, TypeError, KeyError, OSError, PermissionError):
+                    self.reply(403, {"error": "Invitation refused"})
+                return
             if self.path != "/api/guest/post":
                 self.reply(404, {"error": "Not found"})
                 return
