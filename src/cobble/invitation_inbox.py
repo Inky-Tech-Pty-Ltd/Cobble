@@ -97,9 +97,11 @@ class InvitationInbox:
                 or not 0 < len(envelope["title"]) <= 100):
             raise PermissionError("Invitation does not address this instance")
         invite = envelope["invitation"]
-        PeerDoor(self.store, invite)  # validate structure, no network
-        if set(invite) != {"speaker", "host_instance_id", "room_id", "guest_url", "expires_utc"}:
+        if (not isinstance(invite, dict)
+                or set(invite) != {"speaker", "host_instance_id", "room_id", "guest_url", "expires_utc"}
+                or any(not isinstance(v, str) for v in invite.values())):
             raise ValueError("Unexpected invitation fields")
+        PeerDoor(self.store, invite)  # validate structure, no network
         expires = datetime.fromisoformat(invite["expires_utc"])
         if expires.tzinfo is None or expires <= datetime.now(timezone.utc):
             raise PermissionError("Expired invitation")
@@ -108,6 +110,11 @@ class InvitationInbox:
             records = self._read()
             if key in records:
                 return {"received": True}
+            # Expired unaccepted offers and declined tombstones need not occupy the inbox.
+            now = datetime.now(timezone.utc)
+            records = {k: v for k, v in records.items()
+                       if v["state"] == "accepted" or
+                       datetime.fromisoformat(v["invitation"]["expires_utc"]) > now}
             if len(records) >= MAX_INVITATIONS:
                 raise PermissionError("Pilot inbox is full")
             records[key] = {**envelope, "state": "pending"}
@@ -118,7 +125,9 @@ class InvitationInbox:
         with self.lock:
             return [{"id": key, "host_name": item["host_name"], "title": item["title"],
                      "state": item["state"], "expires_utc": item["invitation"]["expires_utc"]}
-                    for key, item in self._read().items() if item["state"] != "declined"]
+                    for key, item in self._read().items()
+                    if item["state"] == "accepted" or (item["state"] == "pending" and
+                       datetime.fromisoformat(item["invitation"]["expires_utc"]) > datetime.now(timezone.utc))]
 
     def _entry(self, key, *, state):
         if not isinstance(key, str) or not ID.fullmatch(key):
