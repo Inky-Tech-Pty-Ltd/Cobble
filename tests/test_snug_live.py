@@ -832,6 +832,15 @@ class LiveTests(unittest.TestCase):
                                        "text": event["answer"]}]})
                 self.assertNotIn("Private supplier prompt", json.dumps(output))
                 self.assertNotIn("Private standing orders", json.dumps(output))
+                call(prefix + "rooms/configure", {"room_id": "default",
+                     "agenda_visible": False, "orders_visible": True})
+                changed = call(prefix + "output")
+                self.assertEqual(changed["agenda"], "")
+                self.assertEqual(changed["standing_orders"], "Private standing orders")
+                self.assertEqual(changed["contributions"], output["contributions"])
+                call(prefix + "rooms/configure", {"room_id": "default",
+                     "agenda_visible": True, "orders_visible": False})
+                self.assertEqual(call(prefix + "output"), output)
                 question_id = event_id + ":question"
                 question = {"turn_id": question_id, "provider": "operator",
                             "speaker": "Joe", "text": "Private supplier prompt"}
