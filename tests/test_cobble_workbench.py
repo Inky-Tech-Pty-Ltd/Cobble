@@ -110,7 +110,11 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Deployed instance Windows · none registered", windows)
         self.assertIn("not a live registry query", doors)
         self.assertIn("not a live registry query", windows)
-        self.assertIn("not installed at this Cobble instance's outer membrane", doors)
+        entity_doors = doors.split('</section>', 1)[0]
+        meeting_doors = self.page.split('id="screen-meeting-doors"', 1)[1].split('</section>', 1)[0]
+        self.assertNotIn('id="peer-invite"', entity_doors)
+        self.assertIn("not to the host entity's outer membrane", meeting_doors)
+        self.assertIn('id="peer-invite"', meeting_doors)
         self.assertIn("No Star Credentials or other information are published", windows)
 
     def test_all_room_costs_come_from_server_not_visited_browser_rooms(self):
