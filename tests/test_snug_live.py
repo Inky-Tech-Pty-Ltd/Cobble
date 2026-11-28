@@ -1049,6 +1049,39 @@ class IndependentInstanceTests(unittest.TestCase):
                 return payload
 
             self.assertEqual(ok(ps, "/api/health")["instance"], identities[1])
+
+            # Each instance owns its noticeboard. A local edit must survive a
+            # fresh reader, and must neither modify the other store nor be
+            # accessible on the guest listener.
+            from cobble.town_square import TownSquare, GROUPS, CONNECTORS
+            original = ok(js, "/api/town-square")
+            puck_original = ok(ps, "/api/town-square")
+            self.assertEqual(original["outlines"]["Offering"], "Cobble prototype")
+            self.assertTrue(all(not value for value in puck_original["outlines"].values()))
+            for category, items in GROUPS.items():
+                self.assertIn(category + "\n", original["outlines"]["Wishlist of rooms"])
+                for item in items:
+                    self.assertIn("  " + item, original["outlines"]["Wishlist of rooms"])
+            self.assertEqual(original["outlines"]["Wishlist intelligence connectors"].splitlines(),
+                             CONNECTORS)
+            changed = dict(original["outlines"], Offering="Cobble prototype\n  Pilot demonstration")
+            saved = ok(js, "/api/town-square", {"revision": original["revision"], "outlines": changed})
+            self.assertEqual(saved, TownSquare(joe, "Joe").read())
+            self.assertEqual((joe / "town-square.json").stat().st_mode & 0o777, 0o600)
+            self.assertEqual(ok(ps, "/api/town-square"), puck_original)
+            self.assertEqual(operator(js, "/api/town-square", {
+                "revision": original["revision"], "outlines": changed})[0], 400)
+            invalid = dict(changed, Offering="    Invalid first line")
+            self.assertEqual(operator(js, "/api/town-square", {
+                "revision": saved["revision"], "outlines": invalid})[0], 400)
+            self.assertEqual(ok(js, "/api/town-square"), saved)
+            guest_conn = http.client.HTTPConnection("127.0.0.1", js.guest_server.server_port, timeout=5)
+            try:
+                guest_conn.request("GET", "/api/town-square")
+                self.assertEqual(guest_conn.getresponse().status, 404)
+            finally:
+                guest_conn.close()
+
             for host, visitor_store, name, private in (
                     (js, puck, "Puck", "Joe's other room"),
                     (ps, joe, "Joe", "Puck's other room")):
