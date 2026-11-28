@@ -464,7 +464,7 @@ button{color:inherit}
           <div id="peer-invite-controls" hidden>
             <h2 class="section-title">Invite a neighbouring Cobble</h2>
             <label for="peer-seat">Participant</label> <select id="peer-seat"></select>
-            <label for="peer-port">Local guest port</label> <input id="peer-port" type="number" min="1024" max="65535" placeholder="8888">
+            <label for="peer-port">Local guest port</label> <input id="peer-port" type="number" min="1024" max="65535" placeholder="Port" required>
             <button class="secondary" id="peer-invite">Send invitation</button>
             <button class="secondary" id="peer-revoke">Revoke seat</button>
             <p id="peer-invite-status" role="status"></p>
@@ -702,7 +702,7 @@ function setScreen(name){
  const titles={'town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
- if(name==='membrane-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus(); }
+ if(name==='membrane-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
  $('page-title').hidden=name==='meetings';
  $('page-title').textContent=titles[name];
  $('context-help').href=(name==='membrane'||name.startsWith('membrane-'))?
@@ -1435,20 +1435,39 @@ function renderPeerInbox(){
  }
 }
 $('peer-return').onclick=()=>setScreen('meetings');
+const sentPeerInvitations=new Map();
+function peerInviteKey(){return currentRoomId+':'+$('peer-seat').value}
+function renderPeerInviteStatus(){
+ const sent=sentPeerInvitations.get(peerInviteKey());
+ $('peer-invite').textContent=sent?'Resend invitation':'Send invitation';
+ $('peer-invite-status').textContent=sent?'Sent to '+$('peer-seat').value+' · awaiting recipient’s decision.':'';
+}
+$('peer-seat').onchange=renderPeerInviteStatus;
 $('peer-invite').onclick=async()=>{
  const button=$('peer-invite');if(button.disabled)return;
+ const port=Number($('peer-port').value);
+ if(!Number.isInteger(port)||port<1024||port>65535){
+  $('peer-invite-status').textContent='Enter the recipient’s actual guest port before sending.';
+  $('peer-port').focus();return;
+ }
+ const key=peerInviteKey(),room_id=currentRoomId,speaker=$('peer-seat').value;
  if(!confirm('Invite this participant to read this meeting’s table and contribute? Replaces any existing invitation to that seat.'))return;
  button.disabled=true;
+ $('peer-invite-status').textContent='Sending invitation…';
  try{
-  await api('peer/invite',{room_id:currentRoomId,speaker:$('peer-seat').value,port:Number($('peer-port').value)});
-  $('peer-invite-status').textContent='Invitation delivered. The recipient decides whether to attend.';
- }catch(e){$('peer-invite-status').textContent=e.message}
+  await api('peer/invite',{room_id,speaker,port});
+  sentPeerInvitations.set(key,true);
+  if(key===peerInviteKey())renderPeerInviteStatus();
+ }catch(e){if(key===peerInviteKey())$('peer-invite-status').textContent=e.message}
  finally{button.disabled=false}
 };
 $('peer-revoke').onclick=async()=>{
+ const key=peerInviteKey(),room_id=currentRoomId,speaker=$('peer-seat').value;
  if(!confirm('Revoke this participant’s admission to the selected meeting?'))return;
- try{await api('live/rooms/revoke',{room_id:currentRoomId,speaker:$('peer-seat').value});$('peer-invite-status').textContent='Seat revoked.'}
- catch(e){$('peer-invite-status').textContent=e.message}
+ try{
+  await api('live/rooms/revoke',{room_id,speaker});sentPeerInvitations.delete(key);
+  if(key===peerInviteKey()){renderPeerInviteStatus();$('peer-invite-status').textContent='Seat revoked.'}
+ }catch(e){if(key===peerInviteKey())$('peer-invite-status').textContent=e.message}
 };
 async function openExternal(entry){
  if(peerBusy||busy)return;
