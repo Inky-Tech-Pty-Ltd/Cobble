@@ -574,31 +574,16 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         self.assertIn("api('peer/post',{id,text})", self.page)
         self.assertIn("api('peer/decide',{id:entry.id,accept})", self.page)
 
-    def test_town_square_wishlist_is_nested_and_not_installed_capabilities(self):
-        tree = self.page.split('id="town-square-menu"', 1)[1].split(
-            'data-screen="intelligences"', 1)[0]
-        groups = {
-            "Furniture": ("Calendar", "Microphone", "Speaker", "Camera", "Whiteboard", "Spotlight"),
-            "Senses": ("Browser", "Search engine", "Vision", "Hearing", "..."),
-            "Actions": ("Coding", "Robotics"),
-            "Ingestion": ("Email", "Social media", "Databases", "Chat histories", "Meetings",
-                          "Natural languages", "Programming languages", "Translation"),
-            "Immune system": ("Door development", "Identify foreign body",
-                              "Vomit, sneeze, cough", "Destroy foreign body"),
-            "Room types": ("Classroom", "Auditorium", "Marketplace", "Parliament",
-                           "Private office", "Meditation cell"),
-            "Wishlist intelligence connectors": ("Human", "Claude", "ChatGPT", "Kimi K",
-                                                "Mistral", "Solar", "Elephant", "Orca", "Corvid", "Dog"),
-        }
-        self.assertIn('data-town-item="Wishlist of rooms"', tree)
-        for category, items in groups.items():
-            self.assertIn('data-town-item="' + category + '"', tree)
-            for item in items:
-                self.assertIn('data-town-item="' + item + '" data-town-category="' + category + '"', tree)
+    def test_town_square_is_owner_editable_and_not_installed_capabilities(self):
+        self.assertIn('id="town-square-menu"', self.page)
+        self.assertIn('id="town-branches"', self.page)
         self.assertIn('id="screen-town-square"', self.page)
-        self.assertIn("Wishlist only", self.page)
+        self.assertIn('id="town-outline"', self.page)
+        self.assertIn('id="town-save"', self.page)
+        self.assertIn("const townBranchNames=['Wishlist of rooms','Wishlist intelligence connectors','Offering']", self.page)
+        self.assertIn("api('town-square',{revision:townSnapshot.revision", self.page)
         self.assertIn("setScreen('town-square')", self.page)
-        self.assertNotIn("fetch(", tree)
+        self.assertIn("Saved locally. Nothing published.", self.page)
 
     def test_meeting_opening_and_jump_controls(self):
         self.assertIn('id="jump-latest"', self.page)
