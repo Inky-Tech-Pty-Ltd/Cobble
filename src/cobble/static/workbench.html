@@ -310,6 +310,10 @@ button{color:inherit}
 .town-branch>summary,.town-leaf{display:flex;align-items:center;gap:5px;list-style:none;width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;background:transparent;border:0;border-radius:6px;padding:5px 6px;color:#344354;font:inherit;font-size:.82rem;cursor:pointer}
 .town-branch>summary:hover,.town-leaf:hover,.town-leaf[aria-current="true"]{background:#eaf1f6}
 .sidebar.collapsed .town-tree>.town-children,.sidebar.collapsed .town-tree>summary::after{display:none}
+.screen{position:relative}
+.jump-latest{position:absolute;bottom:calc(var(--jump-composer-height,100px) + 12px);left:50%;transform:translateX(-50%);z-index:5;display:grid;place-items:center;width:35px;height:35px;border:1px solid #d4dfe7;border-radius:50%;background:#fff;color:#344354;box-shadow:0 2px 9px #172b3c18;cursor:pointer;font-size:1.25rem;line-height:1}
+.jump-latest:hover{background:#edf2f6}
+.jump-latest[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -381,6 +385,7 @@ button{color:inherit}
         <div class="chat-scroll" id="chat-scroll" role="log" aria-label="Meeting conversation" aria-live="polite">
           <div class="reading thread" id="thread"></div>
         </div>
+        <button type="button" id="jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
         <div class="composer-region"><div class="reading">
           <div id="tabled-files" class="tabled-files" hidden aria-live="polite"></div>
           <div class="compose-box"><button id="add-table-file" class="attach" title="Stage filename (contents not shared yet)" aria-label="Place documents on the table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose local files to stage"><textarea id="question" rows="2" maxlength="2000" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
@@ -399,6 +404,7 @@ button{color:inherit}
       </section>
       <section class="screen" id="screen-external" aria-label="Meeting hosted elsewhere">
         <div class="chat-scroll" id="peer-scroll" role="log"><div class="reading thread" id="peer-thread"></div></div>
+        <button type="button" id="peer-jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
         <div class="composer-region"><div class="reading">
           <p id="peer-host" class="pane-intro"></p>
           <div class="compose-box"><textarea id="peer-text" maxlength="2000" aria-label="Contribution to external meeting" placeholder="Message the meeting…"></textarea><button class="send" id="peer-send" aria-label="Send guest contribution" disabled>➤</button></div>
@@ -764,7 +770,7 @@ async function switchMeeting(roomId){
  // Filename staging belongs to the active meeting only.
  tabledFiles.length=0;drawTableFiles();
  closeInspector();setScreen('meetings');updateSend();
- try{await reload();status('')}catch(error){status('Meeting could not load: '+error.message,true)}
+ try{await reload({atTop:true});status('')}catch(error){status('Meeting could not load: '+error.message,true)}
 }
 $('new-meeting').onclick=async()=>{
  if(busy)return;
@@ -887,7 +893,7 @@ function renderIntelligences(){
   row.append(label,summary,button);target.append(row);
  }
 }
-function renderTurns({preserveScroll=false}={}){
+function renderTurns({preserveScroll=false,atTop=false}={}){
  const scroll=$('chat-scroll');const previousTop=scroll.scrollTop;
  const thread=$('thread');thread.replaceChildren();
  const firstJoe=turns.find(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
@@ -944,7 +950,7 @@ function renderTurns({preserveScroll=false}={}){
   meta.textContent=[t.model||'',t.status==='completed'?money(t.usage?.estimated_provider_cost_usd)+' estimated':'',t.status!=='completed'?t.status:''].filter(Boolean).join(' · ');
   box.append(meta,copyButton(body.textContent,'Copy '+p.name+' contribution'));exchange.append(box);thread.append(exchange);
  }
- scroll.scrollTop=preserveScroll?previousTop:scroll.scrollHeight;
+ scroll.scrollTop=atTop?0:preserveScroll?previousTop:scroll.scrollHeight;
  for(const p of PROVIDERS)states[p.id].cost=0;
  for(const t of turns){
   const amount=Number(t.usage?.estimated_provider_cost_usd||0);
@@ -977,7 +983,7 @@ async function api(route,data){
  if(!response.ok)throw Error(result.error||'Local request failed');
  return result;
 }
-async function reload(){
+async function reload({atTop=false,preserveScroll=false}={}){
  const roomId=currentRoomId;
  const response=await fetch('/api/live/session?room_id='+encodeURIComponent(roomId),{cache:'no-store'});
  if(!response.ok)throw Error('The local meeting is not available');
@@ -986,7 +992,7 @@ async function reload(){
  meetingInfo=meetings.find(x=>x.id===roomId)||null;providerOrder=[...(meetingInfo?.precedence||['openai','claude','mistral'])];$('meeting-state').value=meetingInfo?.state||'open';
  const latest=turns.filter(t=>t.status==='completed').at(-1);
  if(latest)lastProvider=latest.provider;
- renderTurns();populateResponder();
+ renderTurns({atTop,preserveScroll});populateResponder();
  await refreshMeetingCosts();
  await refreshDoorStatus();
 }
@@ -1000,7 +1006,7 @@ async function pollMeetingUpdates(){
   if(roomId!==currentRoomId)return;
   const incoming=data.turns||[];
   const signature=list=>list.map(t=>t.turn_id+':'+t.status).join('|');
-  if(signature(incoming)!==signature(turns)){turns=incoming;renderTurns();}
+  if(signature(incoming)!==signature(turns)){const scroll=$('chat-scroll');const follow=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=40;turns=incoming;renderTurns({preserveScroll:!follow});}
  }catch(_){} // A transient polling error must not interrupt the convenor.
 }
 async function send(){
@@ -1387,7 +1393,7 @@ async function openExternal(entry){
  activePeer=entry.id;peerTitle=entry.title;peerSignature='';peerCanPost=false;
  $('peer-thread').replaceChildren();$('peer-text').value='';$('peer-send').disabled=true;
  $('peer-host').textContent='Hosted by '+entry.host_name+' · Guest seat: '+operatorName;
- setScreen('external');await refreshExternal();
+ setScreen('external');$('peer-scroll').scrollTop=0;await refreshExternal({atTop:true});
 }
 function peerMessage(name,body,voiced){
  const article=make('article');article.className='exchange '+(name===operatorName?'human':'supplier');
@@ -1395,7 +1401,7 @@ function peerMessage(name,body,voiced){
  box.append(titled(name+(voiced?' (speaking for the room)':''),null));
  const text=make('p',body);text.className='message-body';box.append(text,copyButton(body,'Copy contribution'));article.append(box);return article;
 }
-async function refreshExternal(){
+async function refreshExternal({atTop=false,latest=false}={}){
  const id=activePeer;if(!id||currentScreen!=='external')return;
  try{
   const data=await api('peer/session',{id});
@@ -1405,6 +1411,8 @@ async function refreshExternal(){
   $('peer-send').disabled=peerBusy||!peerCanPost||!$('peer-text').value.trim();
   const signature=JSON.stringify(data);
   if(signature!==peerSignature){
+   const scroll=$('peer-scroll'),previousTop=scroll.scrollTop,follow=scroll.scrollHeight-scroll.clientHeight-previousTop<=40;
+   const first=!peerSignature;
    peerSignature=signature;const thread=$('peer-thread');thread.replaceChildren();
    const opening=data.turns.find(t=>t.provider==='operator'&&t.speaker===data.meeting.convenor&&t.status==='posted');
    if(!opening)thread.append(make('p','Waiting for the convenor’s agenda.'));
@@ -1413,7 +1421,7 @@ async function refreshExternal(){
     if(t.turn_id===opening?.turn_id)thread.append(peerMessage('Chair',data.meeting.standing_orders,false));
     if(t.provider!=='operator')thread.append(peerMessage(providerName(t.provider),t.answer||'No verified response retained.',t.authorised_voice));
    }
-   $('peer-scroll').scrollTop=$('peer-scroll').scrollHeight;
+   scroll.scrollTop=atTop||first?0:latest||follow?scroll.scrollHeight:previousTop;
   }
   $('peer-status').textContent='';
  }catch(e){
@@ -1426,7 +1434,7 @@ $('peer-text').oninput=()=>{$('peer-send').disabled=peerBusy||!peerCanPost||!$('
 $('peer-send').onclick=async()=>{
  if(peerBusy||!peerCanPost)return;const id=activePeer,text=$('peer-text').value.trim();if(!text)return;
  peerBusy=true;$('peer-send').disabled=true;
- try{await api('peer/post',{id,text});if(id===activePeer){$('peer-text').value='';await refreshExternal()}}
+ try{await api('peer/post',{id,text});if(id===activePeer){$('peer-text').value='';await refreshExternal({latest:true})}}
  catch(e){$('peer-status').textContent=e.message+' — inspect the table before resending.'}
  finally{peerBusy=false;$('peer-send').disabled=!peerCanPost||!$('peer-text').value.trim()}
 };
@@ -1447,10 +1455,27 @@ $('peer-send').onclick=async()=>{
   $('setup-health').textContent=available.size?'Connected · '+Array.from(available).map(providerName).join(', '):'Offline · no live supplier enabled';
   renderSuppliers();renderJoeControl();populateResponder();
   await loadMeetings();
-  await reload();
+  await reload({atTop:true});
   status('');
  }catch(error){serverReady=false;renderSuppliers();populateResponder();status(error.message,true);$('setup-health').textContent='Unavailable'}
 })();
+function installJump(scrollId,buttonId){
+ const scroll=$(scrollId),button=$(buttonId),screen=scroll.closest('.screen'),composer=screen.querySelector('.composer-region');
+ const update=()=>{
+  const remaining=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop;
+  button.hidden=remaining<=40||!screen.classList.contains('active');
+  screen.style.setProperty('--jump-composer-height',composer.offsetHeight+'px');
+ };
+ button.onclick=()=>{scroll.scrollTop=scroll.scrollHeight;update()};
+ scroll.addEventListener('scroll',update,{passive:true});
+ new ResizeObserver(update).observe(scroll);
+ new ResizeObserver(update).observe(composer);
+ new MutationObserver(update).observe(scroll,{childList:true,subtree:true});
+ new MutationObserver(update).observe(screen,{attributes:true,attributeFilter:['class']});
+ update();
+}
+installJump('chat-scroll','jump-latest');
+installJump('peer-scroll','peer-jump-latest');
 setInterval(()=>{if(serverReady&&!busy){refreshDoorStatus();pollMeetingUpdates();if(namedInstance){refreshPeerInbox();if(currentScreen==='external'&&!peerBusy)refreshExternal()}}},4000);
 })();
 </script>
