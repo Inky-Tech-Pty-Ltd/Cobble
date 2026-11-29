@@ -5,6 +5,10 @@
 **Project:** Cobble  
 **Related:** [ADR-003](003-separate-corpus-sovereignty-from-village-link-research.md), [ADR-004](004-cobble-as-intelligence-supplier.md)
 
+> **Sovereignty: How do we make every customer unnecessary to us, and ourselves unnecessary to them?**
+
+This is the governing question for the product, the company and the ecology.
+
 ## Context
 
 Cobble's purpose is to make memory and the intelligence that works with it
@@ -33,6 +37,12 @@ idea, not a promise that a vendor will eventually deliver a finished system.
 promising ongoing support or a continuing service from Inky Tech. Design the
 artefact so that the purchaser can remain sovereign if Inky Tech stops
 participating.**
+
+Both halves of the sovereignty question matter: customers must not become
+obligations that require Inky Tech to grow merely to sustain them; and
+customers must not depend on Inky Tech's continued operation, permission or
+attention to use what they have bought. Neither half licenses misleading
+claims, avoids mandatory legal duties or cancels rights expressly sold.
 
 In particular:
 
@@ -133,8 +143,16 @@ the vendor's disappearance are accepted directions now. This ADR authorises
 **no immediate pricing change, public release, licence change or new hosted
 service**.
 
-**Acceptance test:** If Inky Tech ceases operation, can a purchaser still
-use, preserve, inspect, move and develop their purchased Cobble within its
-published capabilities, and can independent suppliers assist them without
-requiring permission from Inky Tech? If not, identify the remaining dependency
-rather than advertising sovereignty as already achieved.
+**Acceptance test — both directions:**
+
+1. **Customers unnecessary to Inky Tech:** If a purchaser makes no further
+   contact, pays nothing more and asks for no attention, can Inky Tech still
+   fulfil the sale as represented, without an unadvertised ongoing duty or a
+   business model predicated on extracting more revenue from that purchaser?
+2. **Inky Tech unnecessary to customers:** If Inky Tech ceases operation, can
+   the purchaser still use, preserve, inspect, move and develop their purchased
+   Cobble within its published capabilities, and can independent suppliers
+   assist without requiring Inky Tech's permission?
+
+If either test fails, identify the dependency rather than advertising
+sovereignty as already achieved.
