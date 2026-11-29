@@ -14,17 +14,16 @@ Cobble is intended to create a population of sovereign, independently governed
 entities, rooms, Chairs, suppliers and memories. A room has a table and a Door.
 Its convenor controls admission under its own standing orders and membrane.
 
-The usual software business treats code, content, a licence or ongoing service
-as the product. Customers are then encouraged to depend on the vendor for
-continued access, permission, maintenance or support. That dependency is at
-odds with Cobble's purpose and can cause the vendor's organisation to grow
-merely to sustain its obligations to existing customers.
+Software can be distributed through licences, one-off sales, subscriptions or
+hosted services, each with different commitments and dependencies. For this
+specific Cobble Prototype offer, Inky Tech intends a bounded admission
+transaction rather than an ongoing service or software-licence sale.
 
 The intended Cobble Prototype transaction is different. Someone may pay a
 small amount because entering a particular room through its Door is the
 **easiest and, ideally, most trusted** way to encounter what is on its table.
-That does not mean the information has been made scarce, is exclusively owned
-by the Door operator, or could not be obtained elsewhere for free.
+The ticket need not convey exclusive access to that information. Similar or
+identical material may also be accessible elsewhere, including without charge.
 
 ## Decision
 
@@ -39,13 +38,12 @@ In particular:
    source code, a software copy or an ongoing software licence. What the
    ticket admits its holder to, when it may be used, and when admission ends
    must be stated plainly. Those details remain to be designed.
-2. **Convenience and trust, not scarcity.** A person pays for the easy,
-   well-presented and reputationally credible route through a Door. The
-   commercial model does not require exclusive possession of the information
-   on the table. The intention is that substantially the same information
-   can be obtained elsewhere without paying Inky Tech; do not impose
-   artificial scarcity to make the ticket seem valuable. If particular
-   material cannot be obtained or used freely, disclose that limitation.
+2. **Convenience and trust as the offer.** A person pays for a convenient,
+   well-presented route through a Door with disclosed provenance and
+   conditions. The price does not depend on exclusivity over the table's
+   information. Equivalent material may be available elsewhere without
+   charge; whether any particular item is freely available or reusable
+   must be stated accurately rather than assumed.
 3. **No sale of the table.** A ticket does not itself assign ownership,
    grant copying or redistribution rights, warrant third-party material, or
    convert information into Inky Tech property. Any permission required to
@@ -58,16 +56,16 @@ In particular:
    maintenance, hosting after the agreed admission period, or a promise
    that Inky Tech will remain in business. Describe the actual admission
    promise and any limitations before payment.
-5. **A market in Doors and services.** Inky Tech need not be the unique or
-   enduring gatekeeper. Other parties may convene rooms, open Doors, offer
-   the same or improved information at no charge, or sell independent
-   support, installation, security, hosting, Chairs, specialist rooms and
-   integrations. Inky Tech does not undertake to be their support supplier.
-6. **Reputation matters.** People may prefer Inky Tech's Door because it is
-   trustworthy, intelligible, convenient or well curated. Trust must be
-   earned with accurate disclosure, credible provenance, reliable
-   admission and honest representation of what is on the table—not a claim
-   that the information is unavailable anywhere else.
+5. **Independent suppliers are permitted by design.** The technical
+   architecture should allow other parties to convene rooms, open Doors
+   and offer support, installation, security, hosting, Chairs, specialist
+   rooms and integrations. Those parties may choose their own terms,
+   subject to applicable law and rights. Inky Tech does not undertake to
+   provide those services itself.
+6. **Reputation as a commercial consideration.** The offer aims to make
+   admission convenient and trustworthy. Describe provenance, admission
+   reliability and table contents accurately, including non-exclusive
+   availability where known.
 7. **Sovereignty after admission.** Customers should not need continuing
    access to an Inky Tech Door in order to exercise independent rights over
    their own memories, instance, work or legitimately acquired material.
@@ -89,13 +87,13 @@ remains the working product name.
 - **Sell Cobble as a software artefact or licence:** rejected as the model
   for this transaction. Access to the room is what is being sold. Rights
   attaching to particular software and content, if any, are separate.
-- **Paywall otherwise freely available information:** rejected. Scarcity of
-  information is not the source of the ticket's value.
+- **Charge for exclusive access to information:** not selected. This offer
+  is priced for admission convenience and provenance, and does not depend
+  on exclusive rights to the information.
 - **Sell ongoing subscription/support:** rejected as the default company
   obligation. Support can be a competitive service supplied by others.
-- **Make all Doors free:** legitimate for other participants and rooms, but
-  not required by sovereignty. A small admission charge can pay for
-  convenience, curation and reputation without enclosing the commons.
+- **Make all Doors free:** possible, but not the chosen pricing model for
+  this offer. Other Door operators can use different price structures.
 
 ## Consequences
 
@@ -117,9 +115,9 @@ remains the working product name.
   dependent customer base. Do not treat that aspiration as permission to
   abandon mandatory commitments or represent unfinished capabilities as
   working.
-- Success can be measured by a flourishing population of independent
-  instances, rooms and suppliers, rather than headcount, capital raised,
-  recurring revenue or exclusive possession of information.
+- Relevant measures include admission completion, clarity of terms,
+  independence from the original operator, portability and third-party
+  interoperability. These do not require growth in staff or recurring revenue.
 
 ## Open decisions and review
 
@@ -143,9 +141,11 @@ memory or deployment of a network-accessible Door.
    participant exercise their own legitimate rights, retain their own
    memories, and find equivalent information and competing services without
    dependence on Inky Tech remaining available?
-3. **No enclosing the table:** Could another honest operator offer the same
-   information freely, subject to its actual rights, without defeating
-   Cobble's business model?
+3. **No exclusivity required:** Can another operator offer equivalent
+   information, including without charge where permitted, without breaking
+   the ticket model's basic commercial assumptions?
 
-If not, the Door has begun to turn into a monopoly over the table. That is
-the dependency this decision is intended to prevent.
+These are **product acceptance criteria**, not claims about what evolution
+favours or how intellectual-property law ought to be organised. Existing
+rights and obligations must be assessed on their own terms. Any broader
+political programme belongs outside this ADR.
