@@ -1616,7 +1616,7 @@ $('peer-send').onclick=async()=>{
   operatorName=health.operator_name||'Joe';namedInstance=health.instance||null;
   $('operator-name').textContent=operatorName;$('joe-card').title=operatorName+' — local speaking weight';
   $('peer-invite-controls').hidden=!namedInstance;
-  for(const name of ['Joe','Puck','Sankarshan'].filter(n=>n!==operatorName)){const opt=make('option',name);opt.value=name;$('peer-seat').append(opt)}
+  for(const name of ['Joe','Puck','Sankarshan','Rosalind'].filter(n=>n!==operatorName)){const opt=make('option',name);opt.value=name;$('peer-seat').append(opt)}
   if(namedInstance)await refreshPeerInbox();
   const available=new Set(health.live_providers||[]);
   for(const p of PROVIDERS){states[p.id].live=available.has(p.id);states[p.id].active=states[p.id].live}
