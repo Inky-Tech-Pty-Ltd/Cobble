@@ -26,7 +26,8 @@ fi
 # envelopes continue to name the correct local guest endpoint on each host.
 exec ssh -N -T \
   -o ExitOnForwardFailure=yes \
-  -o ClearAllForwardings=yes \
+  -o ControlMaster=no \
+  -o ControlPath=none \
   -o StrictHostKeyChecking=yes \
   -o BatchMode=yes \
   -o IdentitiesOnly=yes \
