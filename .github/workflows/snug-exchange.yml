@@ -9,6 +9,10 @@ on:
       - 'src/cobble/static/snug_demo.html'
       - 'src/cobble/static/workbench.html'
       - 'scripts/snug_demo_web.py'
+      - 'scripts/cobble_peer.py'
+      - 'scripts/cobble_cross_machine_tunnel.sh'
+      - 'src/cobble/instance_identity.py'
+      - 'tests/test_snug_rosalind.py'
       - 'tests/test_snug_demo.py'
       - 'tests/test_cobble_workbench.py'
       - 'tests/test_snug_live.py'
@@ -28,6 +32,10 @@ on:
       - 'src/cobble/static/snug_demo.html'
       - 'src/cobble/static/workbench.html'
       - 'scripts/snug_demo_web.py'
+      - 'scripts/cobble_peer.py'
+      - 'scripts/cobble_cross_machine_tunnel.sh'
+      - 'src/cobble/instance_identity.py'
+      - 'tests/test_snug_rosalind.py'
       - 'tests/test_snug_demo.py'
       - 'tests/test_cobble_workbench.py'
       - 'tests/test_snug_live.py'
@@ -52,6 +60,8 @@ jobs:
           PYTHONPATH=src python -m unittest discover -s tests -p 'test_snug_exchange.py' -v
           PYTHONPATH=src python -m unittest discover -s tests -p 'test_snug_demo.py' -v
           PYTHONPATH=src python -m unittest discover -s tests -p 'test_snug_live.py' -v
+          PYTHONPATH=src python -m unittest discover -s tests -p 'test_snug_rosalind.py' -v
+          bash -n scripts/cobble_cross_machine_tunnel.sh
           PYTHONPATH=src python -m unittest discover -s tests -p 'test_meeting_rooms.py' -v
           PYTHONPATH=src python -m unittest discover -s tests -p 'test_meeting_governance.py' -v
           PYTHONPATH=src python -m unittest discover -s tests -p 'test_cobble_workbench.py' -v

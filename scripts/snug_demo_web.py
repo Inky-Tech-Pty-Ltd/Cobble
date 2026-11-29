@@ -38,7 +38,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                   live_claude=False, live_mistral=False,
                   live_adapter=None, live_adapters=None, guest_port=None):
     identity = load_instance(Path(store).expanduser().resolve())
-    operator_name = identity["name"] if identity else "Joe"
+    operator_name = identity.get("operator_name", identity["name"]) if identity else "Joe"
     if identity:
         require_index(store, index)
     inbox = InvitationInbox(store) if identity else None
