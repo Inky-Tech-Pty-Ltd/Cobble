@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import secrets
 
-PILOT_NAMES = ("Joe", "Puck", "Sankarshan")
+PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind")
 ID_PATTERN = re.compile(r"[0-9a-f]{32}\Z")
 FILENAME = "cobble-instance.json"
 
