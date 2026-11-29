@@ -63,7 +63,7 @@ def adopt_snug(store):
     fd = os.open(manifest, flags, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         json.dump(identity, stream, sort_keys=True)
-        stream.write("\\n")
+        stream.write("\n")
         stream.flush()
         os.fsync(stream.fileno())
     dir_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
