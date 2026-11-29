@@ -7,7 +7,7 @@ import argparse
 import json
 from pathlib import Path
 
-from cobble.instance_identity import PILOT_NAMES, provision
+from cobble.instance_identity import PILOT_NAMES, provision, adopt_snug
 from cobble.local_search import build
 from cobble.peer_door import PeerDoor
 
@@ -18,6 +18,9 @@ def main():
     init = actions.add_parser("init")
     init.add_argument("--store", required=True, type=Path)
     init.add_argument("--name", choices=PILOT_NAMES, required=True)
+    adopt = actions.add_parser("adopt-snug",
+                               help="Explicitly identify existing Snug; never migrate its memories")
+    adopt.add_argument("--store", required=True, type=Path)
     for action in ("read", "post"):
         peer = actions.add_parser(action)
         peer.add_argument("--store", required=True, type=Path)
@@ -25,6 +28,11 @@ def main():
     if args.action == "init":
         identity = provision(args.store, args.name)
         build(args.store, args.store / "index" / "search.sqlite3")
+        print(json.dumps(identity))
+        return
+
+    if args.action == "adopt-snug":
+        identity = adopt_snug(args.store)
         print(json.dumps(identity))
         return
 
