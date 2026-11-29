@@ -99,6 +99,12 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Furniture is the template catalogue.", furniture)
         self.assertIn("Doors · templates", furniture)
         self.assertIn("Windows · templates", furniture)
+        chairs = furniture.split('id="furniture-chairs"', 1)[1].split('<div class="info-row"><strong>Seat', 1)[0]
+        self.assertIn("Chairs · templates", chairs)
+        self.assertIn('id="furniture-chair-git"', chairs)
+        self.assertIn("<summary>Git</summary>", chairs)
+        self.assertIn("Room concept · mock-up only.", chairs)
+        self.assertIn("No repository access, commands or changes", chairs)
         self.assertIn("Deployed meeting Doors are operated from the left edge of the meeting in My meetings.", furniture)
         self.assertIn("Invite human", furniture)
         self.assertIn("Invite ChatGPT bot", furniture)
