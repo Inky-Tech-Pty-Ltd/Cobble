@@ -383,9 +383,28 @@ button{color:inherit}
         <button class="icon-button" id="collapse" title="Collapse or expand sidebar" aria-label="Collapse sidebar">☰</button>
       </div>
       <nav class="primary-nav" aria-label="Cobble navigation, from outside to inside">
+        <details id="villages-menu" class="town-tree">
+          <summary class="nav-item" id="villages-toggle" data-screen="villages" aria-label="Villages"><span aria-hidden="true">◇</span><span class="nav-label">Villages</span></summary>
+          <div class="town-children" id="villages-branches" role="group" aria-label="Types of Villages">
+            <button type="button" class="town-leaf village-kind" data-village-kind="Town squares">Town squares</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Towns">Towns</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Cities">Cities</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Countries">Countries</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Places of worship">Places of worship</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Schools">Schools</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Universities">Universities</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Sporting clubs">Sporting clubs</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Markets">Markets</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Supermarkets">Supermarkets</button>
+            <button type="button" class="town-leaf village-kind" data-village-kind="Bourses">Bourses</button>
+          </div>
+        </details>
         <details id="town-square-menu" class="town-tree">
-          <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Town square"><span aria-hidden="true">◇</span><span class="nav-label">Town square</span></summary>
-          <div class="town-children" id="town-branches"></div>
+          <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Cobble Markets"><span aria-hidden="true">◇</span><span class="nav-label">Cobble Markets</span></summary>
+          <div class="town-children" id="town-branches">
+            <details id="market-wishlist" class="town-branch"><summary>Wishlist</summary><div class="town-children" id="market-wishlist-branches"></div></details>
+            <details id="market-offers" class="town-branch"><summary>Offers</summary><div class="town-children" id="market-offers-branches"></div></details>
+          </div>
         </details>
         <button class="nav-item" data-screen="intelligences"><span aria-hidden="true">✦</span><span class="nav-label">Intelligences</span></button>
         <button class="nav-item active" data-screen="meetings" aria-current="page"><span aria-hidden="true">▦</span><span class="nav-label">Meetings</span><span id="total-cost" class="meeting-cost"></span></button>
@@ -457,18 +476,23 @@ button{color:inherit}
           <p id="peer-status" role="status" class="status"></p>
         </div></div>
       </section>
-      <section class="screen" id="screen-town-square" aria-label="Town square">
+      <section class="screen" id="screen-villages" aria-label="Villages"><div class="content-pane"><div class="reading">
+        <h2 class="section-title" id="village-category">Villages</h2>
+        <p class="pane-intro">A Village is a social arrangement of rooms and intelligences. Choose a kind from the left-hand menu.</p>
+        <p class="pane-intro" id="village-note">These are design categories, not deployed Rooms, organisations or active services.</p>
+      </div></div></section>
+      <section class="screen" id="screen-town-square" aria-label="Cobble Markets">
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">A challenge to the coming wave of Cobble developers. What rooms, furniture, senses, actions and intelligence connectors might an ecology of independent Cobbles need?</p>
           <h2 class="section-title" id="town-selection">Wishlist and Offering</h2>
-          <p id="town-context" class="pane-intro">Explore the wishlist in the Town square menu.</p>
-          <p class="pane-intro">Your wishlist records what you want from the marketplace; Offering records what you are offering. This is a private local noticeboard, not a published marketplace or installed capability registry.</p>
+          <p id="town-context" class="pane-intro">Explore Offers and Wishlist under Cobble Markets.</p>
+          <p class="pane-intro">The existing Wishlist and Offering records remain a private local noticeboard. These are not published market offers, deployed Rooms or installed capabilities.</p>
           <label for="town-edit-branch">Edit a branch</label>
           <select id="town-edit-branch"><option>Wishlist of rooms</option><option>Wishlist intelligence connectors</option><option>Offering</option></select>
           <button type="button" id="town-edit" class="secondary" disabled>Edit</button>
           <div id="town-editor" hidden>
             <p class="pane-intro">One item per line. Indent subitems with two spaces. Add, rename, move or remove entries, then save.</p>
-            <textarea id="town-outline" rows="16" maxlength="4000" aria-label="Edit Town square outline" spellcheck="false"></textarea>
+            <textarea id="town-outline" rows="16" maxlength="4000" aria-label="Edit Cobble Markets noticeboard outline" spellcheck="false"></textarea>
             <div class="meeting-door-actions"><button id="town-save" class="secondary" type="button">Save</button><button id="town-cancel" class="secondary" type="button">Cancel</button></div>
           </div>
           <p id="town-status" role="status"></p>
@@ -841,7 +865,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','meeting-doors'].includes(name))return;
+ if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
  currentScreen=name;
  syncDangerEditing();
  renderPeerMeetingList();
@@ -851,7 +875,7 @@ function setScreen(name){
   const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
- const titles={'town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Cobble Markets',villages:'Villages',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
@@ -867,15 +891,23 @@ function setScreen(name){
 for(const el of document.querySelectorAll('.nav-item[data-screen]'))el.onclick=()=>{
  if(sidebar.classList.contains('collapsed')&&el.dataset.screen.startsWith('membrane-'))collapse(false);
  if(el.dataset.screen==='meetings'&&namedInstance){setScreen('meeting-index');refreshPeerInbox();return}
- if(el.dataset.screen==='town-square'&&sidebar.classList.contains('collapsed'))collapse(false);
+ if((el.dataset.screen==='town-square'||el.dataset.screen==='villages')&&sidebar.classList.contains('collapsed'))collapse(false);
  setScreen(el.dataset.screen);
+};
+const villageKindButtons=[...document.querySelectorAll('.village-kind')];
+for(const button of villageKindButtons)button.onclick=()=>{
+ setScreen('villages');
+ $('village-category').textContent=button.dataset.villageKind;
+ $('village-note').textContent='No live '+button.dataset.villageKind+' Rooms are installed here. This is a proposed classification.';
+ for(const other of villageKindButtons)other.removeAttribute('aria-current');
+ button.setAttribute('aria-current','page');
 };
 let townSnapshot=null,townEditing=null,townSaving=false;
 const townBranchNames=['Wishlist of rooms','Wishlist intelligence connectors','Offering'];
 function townSelect(label,branch,leaf){
  setScreen('town-square');
  $('town-selection').textContent=label;
- $('town-context').textContent=branch==='Offering'?'My Offering':'My Wishlist · '+branch;
+ $('town-context').textContent=branch==='Offering'?'Cobble Markets · Offers':'Cobble Markets · Wishlist · '+branch;
  if(townEditing===null)$('town-edit-branch').value=branch;
  for(const item of document.querySelectorAll('.town-leaf'))item.removeAttribute('aria-current');
  if(leaf)leaf.setAttribute('aria-current','true');
@@ -890,7 +922,8 @@ function townNodes(outline){
  return roots;
 }
 function drawTownTree(expandBranch=null){
- const root=$('town-branches');root.replaceChildren();
+ const wishlist=$('market-wishlist-branches');wishlist.replaceChildren();
+ const offers=$('market-offers-branches');offers.replaceChildren();
  function append(parent,node,branch,top=false){
   if(top||node.children.length){
    const group=make('details');group.className='town-branch';
@@ -908,12 +941,16 @@ function drawTownTree(expandBranch=null){
    parent.append(button);
   }
  }
- for(const branch of townBranchNames)append(root,{label:branch,children:townNodes(townSnapshot.outlines[branch])},branch,true);
+ for(const branch of townBranchNames){
+  const parent=branch==='Offering'?offers:wishlist;
+  append(parent,{label:branch,children:townNodes(townSnapshot.outlines[branch])},branch,true);
+  if(branch===expandBranch)(branch==='Offering'?$('market-offers'):$('market-wishlist')).open=true;
+ }
 }
 async function loadTown(){
  try{
   const r=await fetch('/api/town-square',{cache:'no-store'});
-  if(!r.ok)throw Error('Town square unavailable');
+  if(!r.ok)throw Error('Cobble Markets noticeboard unavailable');
   townSnapshot=await r.json();drawTownTree();$('town-edit').disabled=false;
  }catch(e){$('town-status').textContent=e.message}
 }
