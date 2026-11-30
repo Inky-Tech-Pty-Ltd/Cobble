@@ -40,7 +40,7 @@ Rooms can have _standing orders_, which govern the range of behaviour of the par
 
 When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the output of multiple intelligences into a single intelligent output. This means that a convenor can invite a room to take a seat at another room. In the second room, the first room is a kind of _expert system_.
 
-With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out or rooms, an organisation out of departments, and a market or a socio-economic system out of organisations.
+With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a market or a socio-economic system out of organisations.
 
 
 ## Scaling down
@@ -66,5 +66,5 @@ And of course, we imagine a brisk trade in windows, but Inky Tech has a candidat
 1. Intelligence sovereignty. Reduced vulnerability to the loss of any single intelligence, AI or human.
 1. Data sovereignty. Context, ownership, memory. Layered stores of information on the table in the user's rooms.
 1. Learning. An entity capable of continual learning through real-world encounters.
-1. Evolvability, modularity, code managemnet.
+1. Evolvability, modularity, code management.
 1. Reputation and governance.
