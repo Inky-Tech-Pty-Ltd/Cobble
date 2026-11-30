@@ -94,6 +94,16 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertEqual(nav.count('class="folder-closed"'), 8)
         self.assertEqual(nav.count('class="folder-open"'), 8)
         self.assertIn('.primary-nav .town-tree[open]>summary .folder-open', self.html)
+        self.assertNotIn('.primary-nav .nav-item.active .folder-open', self.html)
+        self.assertNotIn('.primary-nav .nav-item.active .folder-closed', self.html)
+        self.assertNotIn('.primary-nav .village-kind[aria-current="page"] .folder-open', self.html)
+        self.assertIn('/* Folder artwork represents real expansion, never merely page selection. */', self.html)
+        self.assertIn('#my-meetings-toggle[aria-expanded="true"] .folder-closed', self.html)
+        self.assertIn('.primary-nav .town-branch[open]>summary .folder-open', self.html)
+        self.assertLess(nav.index('data-screen="meetings"'),
+                        nav.index('class="membrane-door-icon"'))
+        self.assertLess(nav.index('class="membrane-door-icon"'),
+                        nav.index('id="my-meetings-toggle"'))
         self.assertIn('#my-meetings-toggle[aria-expanded="true"] .folder-open', self.html)
         self.assertIn("const folderGlyph=()=>folderTemplate.cloneNode(true)", self.html)
         self.assertIn('class="membrane-door-icon"', nav)
