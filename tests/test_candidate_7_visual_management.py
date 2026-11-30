@@ -20,7 +20,7 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         positions = [nav.index(x) for x in marks]
         self.assertEqual(positions, sorted(positions))
         self.assertIn('>Villages</span>', nav)
-        self.assertIn('>Cobble Markets</span>', nav)
+        self.assertIn('>Cobble markets</span>', nav)
         self.assertLess(nav.index('id="market-offers"'),
                         nav.index('id="market-wishlist"'))
         for name in ("Town squares", "Towns", "Cities", "Countries",
@@ -154,6 +154,24 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertNotIn("append(parent,{label:branch,children:townNodes(townSnapshot.outlines[branch])}", self.html)
         self.assertIn("townSnapshot.outlines[branch]", self.html)
         self.assertIn("id=\"market-offers-branches\"", self.html)
+
+    def test_current_meeting_has_quiet_independent_selection_indicator(self):
+        self.assertIn("row.className='meeting-nav-row'+(room.id===currentRoomId?' current-meeting':'')", self.html)
+        self.assertIn("marker.className='meeting-current-marker'", self.html)
+        self.assertIn("marker.setAttribute('aria-hidden','true')", self.html)
+        self.assertIn("row.append(doorButton,marker,item)", self.html)
+        self.assertIn('.primary-nav .meeting-nav-row.current-meeting{background:#e4eef6}', self.html)
+        self.assertIn('.meeting-nav-row.current-meeting .meeting-current-marker::before{background:#47677d}', self.html)
+        self.assertIn("row.classList.toggle('editing-danger',currentScreen==='meeting-doors'&&row.dataset.roomId===currentRoomId)", self.html)
+        self.assertIn("item.setAttribute('aria-current','page')", self.html)
+        self.assertIn("function setCurrentMeetingName(title){", self.html)
+        self.assertIn("renderMeetingList();", self.html)
+
+    def test_menu_labels_use_sentence_case(self):
+        self.assertIn('<span class="nav-label">Cobble markets</span>', self.html)
+        self.assertIn('<span class="nav-label">My meetings</span>', self.html)
+        self.assertIn("const titles={'town-square':'Cobble markets'", self.html)
+        self.assertNotIn('Cobble Markets', self.html)
 
     def test_inline_script_parses(self):
         if not shutil.which("node"):
