@@ -72,7 +72,7 @@ class WorkbenchTests(unittest.TestCase):
             'id="screen-membrane"', 'id="screen-membrane-doors"',
             'id="screen-membrane-windows"',
             'id="membrane-doors-open"', 'id="membrane-windows-open"',
-            "if(name==='membrane-windows')$('furniture-windows-menu').open=true;",
+            "if(name==='membrane-windows'){$('furniture-menu').open=true;$('furniture-windows-menu').open=true;}",
             "$('furniture-current-windows').onclick=",
             "$('furniture-window-templates').onclick=",
             "This Cobble instance's membrane",
