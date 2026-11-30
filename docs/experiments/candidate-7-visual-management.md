@@ -4,9 +4,9 @@
 
 ## Navigation and visual language
 
-- **Left:** Villages, Cobble Markets, Intelligences, Meetings, Senses, Membrane, Furniture, My meetings and Memories. Villages offers the agreed proposed types; no deployed Village is implied. Cobble Markets puts **Offers** above **Wishlist** while retaining the earlier three private editable noticeboard outlines.
+- **Left:** Villages, Cobble Markets, Intelligences, Meetings, Senses, Membrane, Furniture, My meetings and Memories. Expandable levels use the same folder/open-folder grammar instead of right-hand chevrons; Membrane uses a Door glyph. Villages are proposed types only. Cobble Markets puts **Offers** above **Wishlist** and shows saved Offering entries directly under Offers, without changing the three locally persisted outline records.
 - **Right:** a collapsible participation rail. The convenor sits at the top; observed human contributors stack downward; AI cards stack upward from the bottom, retaining supplier precedence reordering, costs and floor selection. Each group scrolls independently.
-- **Dangerous editor weight:** the instance Membrane carries an active left border when viewing its own Doors or Windows; only the selected meeting's Door edge carries it when viewing that meeting's Doors. Merely existing does not confer permanent edit weight. Opening the Standing Orders editor gives its dialog the border. Room-voice publication and speaking-floor weight are separate semantics and remain unchanged.
+- **Membrane and Furniture:** Membrane is now a direct **Door** to its current instance Doors. **Furniture → Windows → Current windows** shows the existing instance Window inventory, while **Templates** opens the separate reusable-window designs. No deployment or permission changes. The Membrane gains editing weight only for its Doors; a meeting gains it only while editing that meeting's Doors. Standing Orders retains edit weight only while open; speech and publication semantics remain separate.
 - **My meetings → Memories:** drag a meeting row onto Memories to file it in a locally persistent browser navigation shelf. Open it from Memories or restore it to My meetings. The original meeting ID, append-only contributions, Doors and costs are untouched.
 
 ## Deliberate limitations
