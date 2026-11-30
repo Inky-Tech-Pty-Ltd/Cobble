@@ -45,9 +45,9 @@ With a modular room in hand, we can scale upwards, and branch outwards. We can b
 
 ## Scaling down
 
-The room concept also scales down. If we think of the content on the table as code, then the room has multiple input streams, code on the table, and a single output stream. The room is a program.
+The room concept also scales down. If we think of the content on the table as code, then the room has multiple input streams, code on the table, and a single output stream. A room can be a program, or even a function.
 
-At the smallest scale, we have the tiny programs called artificial neurons. At a more mature stage of the project we believe we will be able to create neural nets from constellations of tiny rooms.
+At the smallest scale, we are interested in the functions called artificial neurons. Could a set of rooms encode a neural net?
 
 ## Code
 
