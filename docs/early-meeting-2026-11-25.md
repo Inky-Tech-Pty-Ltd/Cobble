@@ -1,49 +1,67 @@
 # Early Cobble meeting: four intelligences at the table
 
-*25 November 2026 · Cobble working prototype on McKay*
+*An early November 2026 meeting on McKay · revisited in the Candidate 7 interface on 1 December 2026*
 
-**At the table:** Joe, the human convenor; GPT (OpenAI); Claude (Anthropic); and Mistral. The meeting also has a procedural Chair, which presents the standing orders. These are six screenshots from a local session, in chronological order—not a complete transcript. The dollar amounts in the interface are **estimated USD API costs**, accumulated per supplier.
+**At the table:** Joe, the human convenor; GPT (OpenAI); Claude (Anthropic); and Mistral. A procedural Chair presents the standing orders.
+
+These eight screenshots show **the same locally preserved meeting** in the newer Candidate 7 interface. They are arranged in conversation order, but are **not a complete transcript**. The three AI suppliers appear in the right-hand panel, with **accumulated estimated USD API costs**. The historical contributions were retained when the meeting was displayed in the new interface; these screenshots alone do not establish that fresh API calls were made during the 1 December viewing.
 
 ## 1. The convenor opens the meeting
 
-Joe tables an agenda: try the new Cobble meeting functions, find out how much of the room's context each visiting intelligence can see, and report the results back to Puck. The Chair welcomes the participants and starts setting out the standing orders. All three external intelligence suppliers are connected, with non-zero estimated costs visible at left.
+Joe tables an agenda: exercise Cobble's new meeting functions, ask which parts of the room's context visiting intelligences can see, and report findings back to Puck. The Chair opens proceedings with standing orders. The current interface places the meeting navigation on the left and the intelligences on the right.
 
-![Joe's opening agenda and the Chair's welcome](assets/meeting-2026-11-25/01-opening-and-chair.png)
+![Joe opens the meeting; the Chair introduces standing orders; GPT, Claude and Mistral appear at right](assets/meeting-2026-11-25/01-opening-and-chair.png)
 
-## 2. The Chair's standing orders
+## 2. The Chair's orders, and Joe calls on Claude
 
-The standing orders describe the table, precedence among participants, how a room can speak with one voice, outward-facing output, resources and costs, and conduct. They name all four participants, including Joe as convenor.
+The Chair describes precedence, the room's shared table, speaking with one voice, outward-facing output, costs and conduct. Joe then asks Claude whether it is present and what it can make of the meeting.
 
-![The Chair's standing orders, including precedence and costs](assets/meeting-2026-11-25/02-standing-orders.png)
+![The Chair's standing orders and Joe addressing Claude](assets/meeting-2026-11-25/11-Joe-Puck.png)
 
 ## 3. Claude tests the context boundary
 
-Joe asks Claude whether it is present and what it makes of the meeting. Claude reports that it has the earlier text exchange, but **not the screenshot** and **not a separate copy of the standing orders**. The difference matters: a document visible inside Cobble isn't necessarily context that has crossed the membrane to a particular supplier.
+Claude says it can read the earlier text exchange, but **has not received the screenshot** and **cannot verify a separate standing-orders document**. This is the key distinction: what the convenor can see inside Cobble is not necessarily what a supplier has been given across the membrane.
 
-![Claude describes what it can—and cannot—see](assets/meeting-2026-11-25/03-claude-responds.png)
+![Claude distinguishes the supplied conversation from an unseen screenshot and standing-orders document](assets/meeting-2026-11-25/12-Joe-Puck.png)
 
-## 4. GPT answers; Mistral joins
+## 4. GPT answers; Mistral eventually joins
 
-Joe tries to address GPT and Mistral in one message, but GPT answers alone. A subsequent message addressed to Mistral also reaches GPT before Joe succeeds in getting a Mistral-labelled answer. This exposes a practical distinction between naming a participant in natural language and selecting the supplier that actually receives a call.
+Joe addresses GPT and Mistral together. GPT answers, but cannot verify Mistral's presence. A further question to Mistral again reaches GPT; only after another attempt does a Mistral-labelled response appear. **Naming an intelligence in a message is not the same as directing a call to that supplier.**
 
-![GPT replies to questions for Mistral, then Mistral answers](assets/meeting-2026-11-25/04-gpt-and-mistral.png)
+![GPT answers questions directed at Mistral before Mistral finally replies](assets/meeting-2026-11-25/13-Joe-Puck.png)
 
-## 5. Changing the order of precedence
+## 5. Changing precedence
 
-Joe observes that GPT has been dominating the floor and tests elevating Mistral. The order visible in the supplier controls changes; Mistral now answers and explains its interpretation of the test. The cost accounting continues separately for each supplier.
+With all three suppliers represented in the conversation, Joe observes that GPT appears to dominate the floor and tries elevating Mistral. Mistral subsequently answers and interprets the change. Costs continue to be displayed separately for each supplier.
 
-![Mistral responds after its precedence is elevated](assets/meeting-2026-11-25/05-mistral-takes-precedence.png)
+![Joe tests Mistral's precedence and Mistral responds](assets/meeting-2026-11-25/14-Joe-Puck.png)
 
-## 6. The conversation continues
+## 6. Speaking for the room
 
-Joe remarks that the arrangement is “not super-democratic just yet.” Mistral, rather solemnly, classifies the observation and recites evidence identifiers. A useful reminder that the way Cobble supplies previous exchanges can influence the character of a supplier's response.
+Joe remarks that the arrangement is not especially democratic yet; Mistral responds with a rather solemn interpretation and evidence identifiers. Joe then tests **speaking for the room**, making a contribution carrying that explicit attribution rather than an ordinary personal message.
 
-![Joe comments on the experiment and Mistral responds](assets/meeting-2026-11-25/06-mistral-continues.png)
+![Mistral's commentary followed by Joe speaking for the room](assets/meeting-2026-11-25/15-Joe-Puck.png)
+
+## 7. Ordinary speech and room voice
+
+After some further prompting, GPT responds to Joe's feedback about the interface. Joe then explains an important distinction: ordinary discussion inside the room is not the same thing as a contribution authorised to **speak for the room**. The latter can contribute to the room's outward-facing record.
+
+![GPT responds while Joe contrasts ordinary remarks with speaking for the room](assets/meeting-2026-11-25/16-Joe-Puck.png)
+
+## 8. Redaction and what a supplier can verify
+
+Joe describes three consecutive contributions: one authorised to speak for the room, another whose room-voice status was subsequently redacted, and one ordinary contribution. He asks GPT what it can distinguish.
+
+GPT replies that it can read some exchange text and metadata, but **cannot independently verify the on-screen speaking-for-the-room labels or later redaction state** from what it was supplied. The difference between a locally governed meeting record and selectively disclosed supplier context is the point of the experiment.
+
+![Joe tests room-voice attribution and redaction; GPT reports the limits of its supplied context](assets/meeting-2026-11-25/17-Joe-Puck.png)
 
 ## What this experiment shows
 
-Four intelligences can participate in a locally recorded meeting, with three independent live LLM suppliers and visible estimated consumption costs. The prototype can present standing orders, preserve conversation history, disclose selected previous exchanges to an individual supplier, and change the precedence of the suppliers.
+The prototype brings a human convenor, a procedural Chair and three independently supplied AIs into a meeting whose **history remains in Cobble's local store**. It displays estimated supplier costs and can present the same preserved conversation through a later version of the interface.
 
-This is **not yet a simultaneous four-way AI conversation**, nor proof that each supplier can see all of the room's documents or memories. A supplier is selected for each call; the full contents visible on-screen aren't automatically sent across its boundary. The experiment shows an early working implementation of a room—and some interesting questions about its governance.
+The exchange also demonstrates that **governance and context disclosure are separate problems**. Cobble can distinguish ordinary discussion from contributions authorised to speak for the room and permit redaction of the outward-facing view. That does **not** mean an external supplier automatically sees every document, label or subsequent change visible to the convenor.
+
+This was **not a simultaneous four-way AI conversation**, nor a demonstration that every supplier received the entire room history. Individual calls were directed to selected suppliers with selected context. Those limitations—and the participants' reactions to them—are part of what the early meeting was designed to reveal.
 
 [Back to the Cobble README](../README.md)
