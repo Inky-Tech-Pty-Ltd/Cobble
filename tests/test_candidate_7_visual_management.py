@@ -88,6 +88,40 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertIn('local navigation only', self.html)
         self.assertNotIn("<script src=\"https://", self.html)
 
+    def test_root_navigation_uses_stateful_folder_glyphs(self):
+        nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertEqual(nav.count('class="folder-icon"'), 9)
+        self.assertEqual(nav.count('class="folder-closed"'), 9)
+        self.assertEqual(nav.count('class="folder-open"'), 9)
+        self.assertIn('.primary-nav .town-tree[open]>summary .folder-open', self.html)
+        self.assertIn('#my-meetings-toggle[aria-expanded="true"] .folder-open', self.html)
+        self.assertIn("querySelector('.folder-icon').classList.toggle('expanded',expanded)",
+                      self.html)
+        self.assertIn('class="membrane-title">Membrane</span>', nav)
+
+    def test_consistent_typography_and_contextual_bubbles(self):
+        self.assertIn('/* Candidate 7 visual refinement:', self.html)
+        self.assertIn('.primary-nav .meeting-item.active strong,', self.html)
+        self.assertIn('.primary-nav .membrane-boundary,', self.html)
+        self.assertIn('.primary-nav .tree-heading {', self.html)
+        self.assertIn('font-weight:500;', self.html)
+        self.assertIn('.membrane-boundary.nav-item.editing-danger', self.html)
+        self.assertIn('padding-left:8px', self.html)
+        self.assertIn('padding-left:12px', self.html)
+        self.assertIn('.primary-nav > .nav-item[data-screen="meetings"].active{',
+                      self.html)
+        self.assertIn('background:transparent;border-radius:0;', self.html)
+        self.assertIn('.meeting-nav-row.editing-danger .meeting-door-edge',
+                      self.html)
+
+    def test_meeting_door_has_small_svg_and_accessible_button(self):
+        self.assertIn('class="meeting-door-glyph"', self.html)
+        self.assertIn('<circle cx="14.8" cy="12.3"', self.html)
+        self.assertIn("doorButton.setAttribute('aria-label','Open Doors for '+room.title)",
+                      self.html)
+        self.assertNotIn("make('button','▢')", self.html)
+        self.assertIn('.meeting-door-glyph{width:16px;height:17px;', self.html)
+
     def test_inline_script_parses(self):
         if not shutil.which("node"):
             self.skipTest("Node.js unavailable")
