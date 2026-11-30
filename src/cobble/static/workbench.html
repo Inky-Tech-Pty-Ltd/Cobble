@@ -315,8 +315,8 @@ button{color:inherit}
 .town-tree{flex-shrink:0;min-width:0}
 .town-tree>summary{list-style:none;cursor:pointer}
 .town-tree>summary::-webkit-details-marker,.town-branch>summary::-webkit-details-marker{display:none}
-.town-tree>summary::after,.town-branch>summary::after{content:'›';margin-left:auto;color:var(--muted);flex-shrink:0}
-.town-tree[open]>summary::after,.town-branch[open]>summary::after{transform:rotate(90deg)}
+.town-tree>summary::after,.town-branch>summary::after{content:none}
+.town-tree[open]>summary::after,.town-branch[open]>summary::after{content:none}
 .town-children{display:grid;gap:2px;margin-left:10px;padding-left:7px;border-left:1px solid #dce5eb;min-width:0}
 .town-branch>summary,.town-leaf{display:flex;align-items:center;gap:5px;list-style:none;width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;background:transparent;border:0;border-radius:6px;padding:5px 6px;color:#344354;font:inherit;font-size:.82rem;cursor:pointer}
 .town-branch>summary:hover,.town-leaf:hover,.town-leaf[aria-current="true"]{background:#eaf1f6}
@@ -411,10 +411,14 @@ button{color:inherit}
 .folder-icon .folder-open{display:none}
 .primary-nav .nav-item.active .folder-closed,
 .primary-nav .town-tree[open]>summary .folder-closed,
+.primary-nav .town-branch[open]>summary .folder-closed,
+.primary-nav .village-kind[aria-current="page"] .folder-closed,
 #my-meetings-toggle[aria-expanded="true"] .folder-closed,
 .folder-icon.expanded .folder-closed{display:none}
 .primary-nav .nav-item.active .folder-open,
 .primary-nav .town-tree[open]>summary .folder-open,
+.primary-nav .town-branch[open]>summary .folder-open,
+.primary-nav .village-kind[aria-current="page"] .folder-open,
 #my-meetings-toggle[aria-expanded="true"] .folder-open,
 .folder-icon.expanded .folder-open{display:block}
 /* Membrane can acquire editing weight, so it retains its enclosing shape.
@@ -441,6 +445,18 @@ button{color:inherit}
 .meeting-door-edge{display:grid;place-items:center;color:#738797}
 .meeting-door-glyph{width:16px;height:17px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linejoin:round;stroke-linecap:round}
 .meeting-nav-row.editing-danger .meeting-door-edge{color:var(--membrane-teal)}
+
+/* Folder hierarchy communicates expansion at every depth, without chevrons. */
+.primary-nav .town-branch>summary,.primary-nav .town-leaf{font-size:.9rem;line-height:1.35;font-weight:500;letter-spacing:normal;min-height:28px;gap:9px}
+.primary-nav .town-branch>summary::after,.primary-nav .town-tree>summary::after{content:none}
+.primary-nav .town-branch>summary .folder-icon,.primary-nav .town-leaf .folder-icon{width:19px;min-width:19px;flex:0 0 19px}
+.primary-nav .town-children{margin-left:11px;padding-left:9px}
+.primary-nav .town-branch .town-children{margin-left:11px;padding-left:9px}
+.membrane-nav-group .membrane-boundary{width:100%}
+.membrane-door-icon{width:19px;min-width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center}
+.membrane-door-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.primary-nav .nav-item.membrane-boundary .membrane-door-icon{color:var(--membrane-ink)}
+.sidebar.collapsed .town-tree .town-children{display:none}
 </style>
 </head>
 <body>
@@ -480,18 +496,24 @@ button{color:inherit}
         <div id="peer-meeting-list" aria-label="Meetings hosted elsewhere"></div>
         <button class="nav-item" data-screen="senses"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Senses</span></button>
         <div class="membrane-nav-group" id="membrane-nav-group">
-          <div class="membrane-nav-heading">
-            <button class="nav-item membrane-boundary" data-screen="membrane" aria-label="Membrane of this Cobble instance" title="This Cobble's membrane · instance boundary">
-              <span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="membrane-title">Membrane</span><span class="membrane-rule" aria-hidden="true"></span>
-            </button>
-            <button id="membrane-toggle" class="membrane-toggle" type="button" aria-label="Hide Membrane submenus" aria-expanded="true" aria-controls="membrane-submenu" title="Show or hide Membrane submenus"><span aria-hidden="true">⌄</span></button>
-          </div>
-          <div class="membrane-submenu" id="membrane-submenu" role="group" aria-label="This Cobble instance's membrane">
-            <button class="nav-item membrane-child" data-screen="membrane-doors"><span aria-hidden="true">↳</span><span class="nav-label">Doors</span></button>
-            <button class="nav-item membrane-child" data-screen="membrane-windows"><span aria-hidden="true">↳</span><span class="nav-label">Windows</span></button>
-          </div>
+          <button class="nav-item membrane-boundary" data-screen="membrane-doors" aria-label="Membrane — current Doors of this Cobble instance" title="Current instance Doors">
+            <span class="membrane-door-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4.8C6 4 6.6 3.4 7.4 3.4h9.2c.8 0 1.4.6 1.4 1.4V21"/><path d="M4.4 21h15.2"/><circle cx="15" cy="12.3" r="1" fill="currentColor" stroke="none"/></svg></span><span class="membrane-title">Membrane</span>
+          </button>
         </div>
-        <button class="nav-item" data-screen="furniture"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Furniture</span></button>
+        <details id="furniture-menu" class="town-tree">
+          <summary class="nav-item" id="furniture-toggle" data-screen="furniture">
+            <span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Furniture</span>
+          </summary>
+          <div class="town-children">
+            <details id="furniture-windows-menu" class="town-branch">
+              <summary>Windows</summary>
+              <div class="town-children">
+                <button class="town-leaf" type="button" data-screen="membrane-windows" id="furniture-current-windows">Current windows</button>
+                <button class="town-leaf" type="button" id="furniture-window-templates">Templates</button>
+              </div>
+            </details>
+          </div>
+        </details>
         <div class="tree" id="my-meetings-menu">
           <div class="tree-heading my-meetings-row">
             <button class="nav-item" type="button" id="my-meetings-toggle" aria-expanded="true" aria-controls="meeting-list" title="Show or hide my meetings"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">My meetings</span></button>
@@ -654,7 +676,7 @@ button{color:inherit}
           <div class="info-row"><strong>Seat</strong><small>Reusable participation templates · general seats are planned</small></div>
           <div class="info-row"><strong>Table</strong><small>Reusable shared-context patterns for Rooms</small></div>
           <div class="info-row"><strong>Socket</strong><small>Reusable Room connection patterns · planned</small></div>
-          <p class="pane-intro">To inspect <em>installed</em> objects at McKay's outer membrane, visit <strong>Membrane → Doors</strong> or <strong>Membrane → Windows</strong>. Smaller Rooms keep their deployed furniture at their own boundaries.</p>
+          <p class="pane-intro">Current instance Doors are at <strong>Membrane</strong>; Current windows are under <strong>Furniture → Windows</strong>. Smaller Rooms retain their own boundaries.</p>
         </div></div>
       </section>
       <section class="screen" id="screen-memories" aria-label="Memories">
@@ -835,7 +857,7 @@ function renderHumanSeats(){
 }
 /* Danger highlighting is attached to the editor being used, never the Door's existence. */
 function syncDangerEditing(){
- const editingInstance=currentScreen==='membrane-doors'||currentScreen==='membrane-windows';
+ const editingInstance=currentScreen==='membrane-doors';
  document.querySelector('#membrane-nav-group .membrane-boundary').classList.toggle('editing-danger',editingInstance);
  for(const row of document.querySelectorAll('.meeting-nav-row')){
   row.classList.toggle('editing-danger',currentScreen==='meeting-doors'&&row.dataset.roomId===currentRoomId);
@@ -951,7 +973,7 @@ function setScreen(name){
  $('context-help').href=(name==='membrane'||name.startsWith('membrane-'))?
    'https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/puck/room-door-sankarshan-1/docs/snug-demo.md#membrane':
    HELP_DOC+'#'+(name==='help'?'workspace-navigation':name);
- if(name==='membrane-doors'||name==='membrane-windows')showMembraneSubmenu(true);
+ if(name==='membrane-windows')$('furniture-windows-menu').open=true;
  document.title='Cobble · '+titles[name];
  if(name==='intelligences')renderIntelligences();
 }
@@ -960,6 +982,15 @@ for(const el of document.querySelectorAll('.nav-item[data-screen]'))el.onclick=(
  if(el.dataset.screen==='meetings'&&namedInstance){setScreen('meeting-index');refreshPeerInbox();return}
  if((el.dataset.screen==='town-square'||el.dataset.screen==='villages')&&sidebar.classList.contains('collapsed'))collapse(false);
  setScreen(el.dataset.screen);
+};
+// Folders use a single visual grammar, irrespective of tree depth.
+const folderTemplate=$('villages-toggle').querySelector('.folder-icon');
+const folderGlyph=()=>folderTemplate.cloneNode(true);
+for(const label of document.querySelectorAll('#market-offers>summary,#market-wishlist>summary,#furniture-windows-menu>summary'))label.prepend(folderGlyph());
+for(const leaf of document.querySelectorAll('.village-kind'))leaf.prepend(folderGlyph());
+$('furniture-current-windows').onclick=()=>{setScreen('membrane-windows');$('furniture-windows-menu').open=true;};
+$('furniture-window-templates').onclick=()=>{
+ setScreen('furniture');$('furniture-windows-menu').open=true;$('furniture-windows').open=true;
 };
 const villageKindButtons=[...document.querySelectorAll('.village-kind')];
 for(const button of villageKindButtons)button.onclick=()=>{
@@ -976,7 +1007,7 @@ function townSelect(label,branch,leaf){
  $('town-selection').textContent=label;
  $('town-context').textContent=branch==='Offering'?'Cobble Markets · Offers':'Cobble Markets · Wishlist · '+branch;
  if(townEditing===null)$('town-edit-branch').value=branch;
- for(const item of document.querySelectorAll('.town-leaf'))item.removeAttribute('aria-current');
+ for(const item of document.querySelectorAll('#town-branches .town-leaf'))item.removeAttribute('aria-current');
  if(leaf)leaf.setAttribute('aria-current','true');
 }
 function townNodes(outline){
@@ -994,7 +1025,7 @@ function drawTownTree(expandBranch=null){
  function append(parent,node,branch,top=false){
   if(top||node.children.length){
    const group=make('details');group.className='town-branch';
-   const label=make('summary',node.label);
+   const label=make('summary');label.append(folderGlyph(),make('span',node.label));
    label.onclick=()=>townSelect(node.label,branch);
    group.append(label);
    const children=make('div');children.className='town-children';
@@ -1010,7 +1041,12 @@ function drawTownTree(expandBranch=null){
  }
  for(const branch of townBranchNames){
   const parent=branch==='Offering'?offers:wishlist;
-  append(parent,{label:branch,children:townNodes(townSnapshot.outlines[branch])},branch,true);
+  const nodes=townNodes(townSnapshot.outlines[branch]);
+  if(branch==='Offering'){
+   for(const node of nodes)append(parent,node,branch);
+  }else{
+   append(parent,{label:branch,children:nodes},branch,true);
+  }
   if(branch===expandBranch)(branch==='Offering'?$('market-offers'):$('market-wishlist')).open=true;
  }
 }
@@ -1041,18 +1077,6 @@ $('town-save').onclick=async()=>{
   closeTownEditor();drawTownTree(branch);$('town-status').textContent='Saved locally. Nothing published.';
  }catch(e){$('town-status').textContent=e.message}
  finally{townSaving=false;$('town-save').disabled=false;$('town-cancel').disabled=false}
-};
-function showMembraneSubmenu(expanded){
- $('membrane-toggle').setAttribute('aria-expanded',String(expanded));
- $('membrane-toggle').setAttribute('aria-label',expanded?'Hide Membrane submenus':'Show Membrane submenus');
- $('membrane-submenu').hidden=!expanded;
- $('membrane-nav-group').querySelector('.folder-icon').classList.toggle('expanded',expanded);
- safeStorageSet('cobble.membrane.expanded',expanded?'1':'0');
-}
-showMembraneSubmenu(safeStorageGet('cobble.membrane.expanded')!=='0');
-$('membrane-toggle').onclick=()=>{
- if(sidebar.classList.contains('collapsed'))collapse(false);
- showMembraneSubmenu($('membrane-submenu').hidden);
 };
 $('membrane-doors-open').onclick=()=>setScreen('membrane-doors');
 $('door-return').onclick=()=>setScreen('meetings');
