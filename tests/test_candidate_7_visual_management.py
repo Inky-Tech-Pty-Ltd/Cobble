@@ -90,13 +90,14 @@ class Candidate7VisualManagementTests(unittest.TestCase):
 
     def test_root_navigation_uses_stateful_folder_glyphs(self):
         nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        self.assertEqual(nav.count('class="folder-icon"'), 9)
-        self.assertEqual(nav.count('class="folder-closed"'), 9)
-        self.assertEqual(nav.count('class="folder-open"'), 9)
+        self.assertEqual(nav.count('class="folder-icon"'), 8)
+        self.assertEqual(nav.count('class="folder-closed"'), 8)
+        self.assertEqual(nav.count('class="folder-open"'), 8)
         self.assertIn('.primary-nav .town-tree[open]>summary .folder-open', self.html)
         self.assertIn('#my-meetings-toggle[aria-expanded="true"] .folder-open', self.html)
-        self.assertIn("querySelector('.folder-icon').classList.toggle('expanded',expanded)",
-                      self.html)
+        self.assertIn("const folderGlyph=()=>folderTemplate.cloneNode(true)", self.html)
+        self.assertIn('class="membrane-door-icon"', nav)
+        self.assertNotIn('id="membrane-toggle"', nav)
         self.assertIn('class="membrane-title">Membrane</span>', nav)
 
     def test_consistent_typography_and_contextual_bubbles(self):
@@ -121,6 +122,28 @@ class Candidate7VisualManagementTests(unittest.TestCase):
                       self.html)
         self.assertNotIn("make('button','▢')", self.html)
         self.assertIn('.meeting-door-glyph{width:16px;height:17px;', self.html)
+
+
+    def test_nested_folders_and_current_window_navigation(self):
+        nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('id="furniture-menu"', nav)
+        self.assertIn('id="furniture-windows-menu"', nav)
+        self.assertIn('id="furniture-current-windows"', nav)
+        self.assertIn('id="furniture-window-templates"', nav)
+        self.assertIn('data-screen="membrane-windows"', nav)
+        self.assertIn("label.prepend(folderGlyph())", self.html)
+        self.assertIn("label.append(folderGlyph(),make('span',node.label))", self.html)
+        self.assertIn(".town-tree>summary::after,.town-branch>summary::after{content:none}", self.html)
+        self.assertIn("if(name==='membrane-windows')$('furniture-windows-menu').open=true", self.html)
+        self.assertIn("const editingInstance=currentScreen==='membrane-doors';", self.html)
+        self.assertNotIn('id="membrane-submenu"', nav)
+
+    def test_offers_flattens_legacy_offering_without_migrating_data(self):
+        self.assertIn("if(branch==='Offering'){", self.html)
+        self.assertIn("for(const node of nodes)append(parent,node,branch)", self.html)
+        self.assertNotIn("append(parent,{label:branch,children:townNodes(townSnapshot.outlines[branch])}", self.html)
+        self.assertIn("townSnapshot.outlines[branch]", self.html)
+        self.assertIn("id=\"market-offers-branches\"", self.html)
 
     def test_inline_script_parses(self):
         if not shutil.which("node"):
