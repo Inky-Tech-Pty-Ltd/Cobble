@@ -371,6 +371,9 @@ button{color:inherit}
 .membrane-boundary.nav-item.editing-danger,.membrane-boundary.nav-item.editing-danger.active,.membrane-boundary.nav-item.editing-danger:hover{border-left:var(--weight-edge-border);padding-left:18px}
 .meeting-nav-row .meeting-door-edge{border-left:0}
 .meeting-nav-row.editing-danger .meeting-door-edge{border-left:var(--weight-edge-border)}
+/* The Standing Orders editor carries edit weight only while it is open. */
+.standing-orders-button{border-left:0}
+#orders-dialog[open]{border-left:var(--weight-edge-border)}
 .instance-membrane-panel{border-left:1px solid var(--membrane-border)}
 </style>
 </head>
@@ -402,8 +405,8 @@ button{color:inherit}
         <details id="town-square-menu" class="town-tree">
           <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Cobble Markets"><span aria-hidden="true">◇</span><span class="nav-label">Cobble Markets</span></summary>
           <div class="town-children" id="town-branches">
-            <details id="market-wishlist" class="town-branch"><summary>Wishlist</summary><div class="town-children" id="market-wishlist-branches"></div></details>
             <details id="market-offers" class="town-branch"><summary>Offers</summary><div class="town-children" id="market-offers-branches"></div></details>
+            <details id="market-wishlist" class="town-branch"><summary>Wishlist</summary><div class="town-children" id="market-wishlist-branches"></div></details>
           </div>
         </details>
         <button class="nav-item" data-screen="intelligences"><span aria-hidden="true">✦</span><span class="nav-label">Intelligences</span></button>
@@ -478,15 +481,14 @@ button{color:inherit}
       </section>
       <section class="screen" id="screen-villages" aria-label="Villages"><div class="content-pane"><div class="reading">
         <h2 class="section-title" id="village-category">Villages</h2>
-        <p class="pane-intro">A Village is a social arrangement of rooms and intelligences. Choose a kind from the left-hand menu.</p>
-        <p class="pane-intro" id="village-note">These are design categories, not deployed Rooms, organisations or active services.</p>
+        <p class="pane-intro" id="village-note">No Villages deployed.</p>
       </div></div></section>
       <section class="screen" id="screen-town-square" aria-label="Cobble Markets">
         <div class="content-pane"><div class="reading">
-          <p class="pane-intro">A challenge to the coming wave of Cobble developers. What rooms, furniture, senses, actions and intelligence connectors might an ecology of independent Cobbles need?</p>
+          <p class="pane-intro">Local noticeboard · nothing published</p>
           <h2 class="section-title" id="town-selection">Wishlist and Offering</h2>
           <p id="town-context" class="pane-intro">Explore Offers and Wishlist under Cobble Markets.</p>
-          <p class="pane-intro">The existing Wishlist and Offering records remain a private local noticeboard. These are not published market offers, deployed Rooms or installed capabilities.</p>
+          
           <label for="town-edit-branch">Edit a branch</label>
           <select id="town-edit-branch"><option>Wishlist of rooms</option><option>Wishlist intelligence connectors</option><option>Offering</option></select>
           <button type="button" id="town-edit" class="secondary" disabled>Edit</button>
@@ -591,9 +593,9 @@ button{color:inherit}
       </section>
       <section class="screen" id="screen-memories" aria-label="Memories">
         <div class="content-pane"><div class="reading">
-          <p class="pane-intro">Filed meetings retain their original identity, conversation history and Doors. Filing changes only this browser’s navigation, not server records or connections.</p>
+          <p class="pane-intro">Filed meetings · local navigation only</p>
           <div id="memory-meeting-list" aria-label="Meetings filed in Memories"></div>
-          <p class="pane-intro" id="memory-empty">Drag a meeting from My meetings onto Memories to file it here.</p>
+          <p class="pane-intro" id="memory-empty">Drag meetings here.</p>
           <p class="pane-intro" id="memory-status" role="status" aria-live="polite"></p>
         </div></div>
       </section>
@@ -631,13 +633,10 @@ button{color:inherit}
     <button id="participants-toggle" class="rail-toggle" type="button" aria-controls="participants-content" aria-expanded="true" title="Collapse or expand intelligences">▶ <span>Intelligences</span></button>
     <div class="participants-content" id="participants-content">
       <section class="human-seats" aria-label="Human intelligences">
-        <div class="rail-label">Convenor</div>
         <div id="joe-card" class="joe-card weighted" title="Joe's default speaking weight; you can still change each contribution individually"><button id="joe-voice-edge" type="button" class="weight-edge" aria-label="Make Joe speak for the room by default" aria-pressed="false" title="Switch Joe's default voice"></button><strong id="operator-name">Joe</strong><small id="joe-mode">Table talk</small></div>
-        <div class="rail-label">Human intelligences</div>
         <div class="human-seat-list" id="human-seat-list" role="list"></div>
       </section>
       <section class="suppliers" aria-label="Artificial intelligences">
-        <div class="rail-label">AI intelligences</div>
         <div class="supplier-list" id="supplier-list"></div>
       </section>
     </div>
@@ -765,7 +764,7 @@ $('participants-toggle').onclick=()=>setParticipantsCollapsed(!participantsRail.
 function renderHumanSeats(){
  const seats=$('human-seat-list');seats.replaceChildren();
  const people=[...new Set(turns.filter(t=>t.provider==='operator'&&t.speaker&&t.speaker!==operatorName).map(t=>t.speaker))];
- if(!people.length){const note=make('span','Other human contributors appear here once recorded.');note.className='human-seat-empty';seats.append(note);return}
+ if(!people.length){const note=make('span','No other humans at this table');note.className='human-seat-empty';seats.append(note);return}
  for(const person of people){const seat=make('div',person);seat.className='human-seat';seat.setAttribute('role','listitem');seats.append(seat)}
 }
 /* Danger highlighting is attached to the editor being used, never the Door's existence. */
@@ -898,7 +897,7 @@ const villageKindButtons=[...document.querySelectorAll('.village-kind')];
 for(const button of villageKindButtons)button.onclick=()=>{
  setScreen('villages');
  $('village-category').textContent=button.dataset.villageKind;
- $('village-note').textContent='No live '+button.dataset.villageKind+' Rooms are installed here. This is a proposed classification.';
+ $('village-note').textContent='No rooms deployed.';
  for(const other of villageKindButtons)other.removeAttribute('aria-current');
  button.setAttribute('aria-current','page');
 };
