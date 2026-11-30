@@ -408,17 +408,14 @@ button{color:inherit}
 }
 .folder-icon{width:19px;min-width:19px;height:19px;display:inline-grid;place-items:center;flex-shrink:0}
 .folder-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;grid-area:1/1}
+/* Folder artwork represents real expansion, never merely page selection. */
 .folder-icon .folder-open{display:none}
-.primary-nav .nav-item.active .folder-closed,
 .primary-nav .town-tree[open]>summary .folder-closed,
 .primary-nav .town-branch[open]>summary .folder-closed,
-.primary-nav .village-kind[aria-current="page"] .folder-closed,
 #my-meetings-toggle[aria-expanded="true"] .folder-closed,
 .folder-icon.expanded .folder-closed{display:none}
-.primary-nav .nav-item.active .folder-open,
 .primary-nav .town-tree[open]>summary .folder-open,
 .primary-nav .town-branch[open]>summary .folder-open,
-.primary-nav .village-kind[aria-current="page"] .folder-open,
 #my-meetings-toggle[aria-expanded="true"] .folder-open,
 .folder-icon.expanded .folder-open{display:block}
 /* Membrane can acquire editing weight, so it retains its enclosing shape.
