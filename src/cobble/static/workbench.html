@@ -658,7 +658,7 @@ button{color:inherit}
       </section>
       <section class="screen" id="screen-furniture" aria-label="Furniture">
         <div class="content-pane"><div class="reading">
-          <p class="pane-intro"><strong>Furniture is the template catalogue.</strong> Doors, Windows, Chairs, Seats and other fittings are reusable designs that a Room may deploy. Browsing a template does not install or operate it.</p>
+          <p class="pane-intro"><strong>Furniture is the template catalogue.</strong> Current windows is a separate view of this instance's installed Windows; templates are reusable designs, not installations.</p>
           <details class="furniture-doors" id="furniture-doors">
             <summary>Doors · templates</summary>
             <div class="door-detail"><span><strong>Meeting invitation Door template</strong> · reusable design for admitting an intelligence to one meeting Room, not to McKay's own membrane.</span></div>
@@ -973,7 +973,7 @@ function setScreen(name){
  $('context-help').href=(name==='membrane'||name.startsWith('membrane-'))?
    'https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/puck/room-door-sankarshan-1/docs/snug-demo.md#membrane':
    HELP_DOC+'#'+(name==='help'?'workspace-navigation':name);
- if(name==='membrane-windows')$('furniture-windows-menu').open=true;
+ if(name==='membrane-windows'){$('furniture-menu').open=true;$('furniture-windows-menu').open=true;}
  document.title='Cobble · '+titles[name];
  if(name==='intelligences')renderIntelligences();
 }
@@ -988,7 +988,7 @@ const folderTemplate=$('villages-toggle').querySelector('.folder-icon');
 const folderGlyph=()=>folderTemplate.cloneNode(true);
 for(const label of document.querySelectorAll('#market-offers>summary,#market-wishlist>summary,#furniture-windows-menu>summary'))label.prepend(folderGlyph());
 for(const leaf of document.querySelectorAll('.village-kind'))leaf.prepend(folderGlyph());
-$('furniture-current-windows').onclick=()=>{setScreen('membrane-windows');$('furniture-windows-menu').open=true;};
+$('furniture-current-windows').onclick=()=>setScreen('membrane-windows');
 $('furniture-window-templates').onclick=()=>{
  setScreen('furniture');$('furniture-windows-menu').open=true;$('furniture-windows').open=true;
 };
