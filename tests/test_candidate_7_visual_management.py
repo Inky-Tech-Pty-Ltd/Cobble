@@ -134,7 +134,7 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertIn("label.prepend(folderGlyph())", self.html)
         self.assertIn("label.append(folderGlyph(),make('span',node.label))", self.html)
         self.assertIn(".town-tree>summary::after,.town-branch>summary::after{content:none}", self.html)
-        self.assertIn("if(name==='membrane-windows')$('furniture-windows-menu').open=true", self.html)
+        self.assertIn("if(name==='membrane-windows'){$('furniture-menu').open=true;$('furniture-windows-menu').open=true;}", self.html)
         self.assertIn("const editingInstance=currentScreen==='membrane-doors';", self.html)
         self.assertNotIn('id="membrane-submenu"', nav)
 
