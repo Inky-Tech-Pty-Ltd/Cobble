@@ -1,4 +1,4 @@
-<p align="right">
+Bob<p align="right">
   <img
     src="docs/assets/cobble-logo.png"
     alt="Cobble logo"
@@ -56,7 +56,7 @@ With a modular room in hand, we can scale upwards, and branch outwards. We can b
 
 The room concept also scales down. If we think of the content on the table as code, then the room has multiple input streams, code on the table, and a single output stream. A room can be a program, or even a function.
 
-At the smallest scale, the project is interested in the mathematical functions called _artificial neurons_. Could a set of rooms encode a neural net?
+At the smallest scale, the project is interested in the mathematical functions called _artificial neurons_. Could a set of rooms encode a neural net, but with self-organised connections and weights?
 
 <figure>
   <img
