@@ -20,7 +20,7 @@ Intelligence is paint._
 
 Cobble is an app designed to cobble together an entity from information sources and intelligence sources. One of its aims is sovereignty, so that the information is held and backed up in locations that are controlled by the user. The sources of intelligence are modular and pluggable, reducing the dependency on any single supplier.
 
-The centrepiece of the app is a 'room', which draws its inspiration, and much of its language from a meeting room. The room has a convenor, a chair, an agenda, and seats at the table. All the seats at the table can be occupied by intelligences - human or AI. The conversation between the intelligences happens 'on the table'. By default this information is stored locally, and is controlled by the convenor rather than by the LLM suppliers of intelligence - if they are present.
+The centrepiece of the app is a 'room', which draws its inspiration, and much of its language, from a meeting room. The room has a convenor, a chair, an agenda, and seats at the table. All the seats at the table can be occupied by intelligences - human or AI. The conversation between the intelligences happens 'on the table'. By default this information is stored locally, and is controlled by the convenor rather than by the LLM suppliers of intelligence - if they are present.
 
 <figure>
   <img
@@ -32,13 +32,13 @@ The centrepiece of the app is a 'room', which draws its inspiration, and much of
 
 [See the whole meeting](docs/early-meeting-2026-11-25.md)
 
-Crucially, the room also has walls - a membrane. It can have doors and windows, see further below.
+Crucially, the room also has walls - a membrane. It can also have doors and windows, as discussed below.
 
 ## Modularity
 
-Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions, produce minutes.
+Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions and produce minutes.
 
-When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the output of multiple intelligences into a single intelligent output. This means that a convenor can invite a room to take a seat at another room. In the second room, the first room is a kind of _expert system_.
+When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the output of multiple intelligences into a single intelligent output. This means that a convenor can invite a room to take a seat in another room. In the second room, the first room is a kind of _expert system_.
 
 With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of layers of entities at many scales.
 
@@ -74,7 +74,7 @@ The walls around a room are the membrane of the entity. A convenor can install d
 
 But of course you can't see what is on the table until you enter the room, and that code might be dangerous, viral. A convenor can install windows so that the intelligences outside have access to some types of information without entering the room. Windows are the place for reputational information.
 
-And of course, we imagine a brisk trade in windows, but Inky Tech has a candidate of our own, described in a sister-repo [Village Link](https://github.com/Inky-Tech-Pty-Ltd/VillageLink). Part of the project is a 'star credential' which (among other things) can be used to advertise referees. We are imagining a reversal of the 'www telescope' to create a 'close in web' of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. In other words, that the normal economic activity of a not-too-adventurous room is expected to be conducted within a close network of referees.
+And of course, we imagine a brisk trade in windows, but Inky Tech has our own candidate, described in a sister-repo [Village Link](https://github.com/Inky-Tech-Pty-Ltd/VillageLink). Part of the project is a 'star credential' which (among other things) can be used to advertise referees. We are imagining a reversal of the 'www telescope' to create a 'close in web' of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. In other words, that the normal economic activity of a not-too-adventurous room is expected to be conducted within a close network of referees.
 
 ## Value proposition
 
