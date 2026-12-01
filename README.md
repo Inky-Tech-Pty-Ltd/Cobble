@@ -20,7 +20,7 @@ Intelligence is paint._
 
 Cobble is an app designed to cobble together an entity from information sources and intelligence sources. One of its aims is sovereignty, so that the information is held and backed up in locations that are controlled by the user. The sources of intelligence are modular and pluggable, reducing the dependency on any single supplier.
 
-The centrepiece of the app is a 'room', which draws its inspiration, and much of its language from a meeting room. The room has a convenor, a chair, an agenda, and seats at the table. All the places at the table can be occupied by intelligences - human or AI. The conversation between the intelligences happens 'on the table'. By default this information is stored locally, and is controlled by the convenor rather than by LLM suppliers of intelligence - if they are present.
+The centrepiece of the app is a 'room', which draws its inspiration, and much of its language from a meeting room. The room has a convenor, a chair, an agenda, and seats at the table. All the seats at the table can be occupied by intelligences - human or AI. The conversation between the intelligences happens 'on the table'. By default this information is stored locally, and is controlled by the convenor rather than by the LLM suppliers of intelligence - if they are present.
 
 <figure>
   <img
@@ -32,26 +32,25 @@ The centrepiece of the app is a 'room', which draws its inspiration, and much of
 
 [See the whole meeting](docs/early-meeting-2026-11-25.md)
 
-Critically, the room also has walls - a membrane. It can have doors and windows, that we will explore further below.
+Crucially, the room also has walls - a membrane. It can have doors and windows, see further below.
 
 ## Modularity
 
-Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of rooms - auditorium, classroom, parliament, town square. The standing orders can also specify a process by which a room can 'speak with one voice' - the room can make decisions, produce minutes.
+Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions, produce minutes.
 
 When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the output of multiple intelligences into a single intelligent output. This means that a convenor can invite a room to take a seat at another room. In the second room, the first room is a kind of _expert system_.
 
-With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a market or a socio-economic system out of organisations.
-
+With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of layers of entities at many scales.
 
 ## Scaling down
 
 The room concept also scales down. If we think of the content on the table as code, then the room has multiple input streams, code on the table, and a single output stream. A room can be a program, or even a function.
 
-At the smallest scale, we are interested in the functions called artificial neurons. Could a set of rooms encode a neural net?
+At the smallest scale, the project is interested in the mathematical functions called _artificial neurons_. Could a set of rooms encode a neural net?
 
 ## Code
 
-The Cobble app includes a conventional left sidebar with menus and submenus. All of the objects in these folders are rooms. Right now, many of these are nearly-empty 'wishlist' rooms. "Please, somebody ...  I want a room that ingests information across email, databases, social media and the web and turns it into a coherent body of expertise on a particular topic ... I want a room that can process natural language ... I want a room that can act as an immune system for my instance of Cobble ... I want a chair that enforces Git." 
+The Cobble app includes a conventional left sidebar with menus and submenus. In the near future our intention is that all of the objects in these folders will be rooms. Right now, many of these are nearly-empty 'wishlist' items: "Please, somebody ...  I want a room that ingests information across email, databases, social media and the web and digests it into memory ... I want a room that can process natural language ... I want a room that can act as an immune system for my instance of Cobble ... I want a chair that enforces Git." 
 
 ## Governance. Walls, doors and windows
 
