@@ -342,6 +342,14 @@ button{color:inherit}
         <button class="icon-button" id="collapse" title="Collapse or expand sidebar" aria-label="Collapse sidebar">☰</button>
       </div>
       <nav class="primary-nav" aria-label="Cobble navigation, from outside to inside">
+        <details id="market-menu" class="town-tree">
+          <summary class="nav-item"><span aria-hidden="true">◇</span><span class="nav-label">Cobble Markets</span></summary>
+          <div class="town-children">
+            <details class="town-branch"><summary>Offers</summary><div class="town-children">
+              <button class="nav-item town-leaf" type="button" data-screen="market-offer">Cobble prototype</button>
+            </div></details>
+          </div>
+        </details>
         <details id="town-square-menu" class="town-tree">
           <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Town square"><span aria-hidden="true">◇</span><span class="nav-label">Town square</span></summary>
           <div class="town-children" id="town-branches"></div>
@@ -417,6 +425,33 @@ button{color:inherit}
           <p id="peer-host" class="pane-intro"></p>
           <div class="compose-box"><textarea id="peer-text" rows="2" maxlength="2000" aria-label="Contribution to external meeting" placeholder="Message the meeting…"></textarea><button class="send" id="peer-send" aria-label="Send guest contribution" disabled>➤</button></div>
           <p id="peer-status" role="status" class="status"></p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-market-offer" aria-label="Cobble prototype offer">
+        <div class="content-pane"><div class="reading">
+          <p class="pane-intro"><strong>Mock-up only.</strong> No actual payment, admission, delivery or download takes place.</p>
+          <div id="market-exterior">
+            <h2 class="section-title">Outside the Room</h2>
+            <div class="furniture-doors">
+              <h3>Window · illustrative star credential</h3>
+              <p><strong>Centre:</strong> Cobble prototype price</p>
+              <ul><li>USD 10</li><li>EUR 8</li><li>AUD 16</li><li>INR 1,000</li></ul>
+              <p class="pane-intro">Advertised by Inky Tech Pty Ltd. Fixed illustrative regional prices, not live exchange rates or an issued credential.</p>
+            </div>
+            <div class="furniture-doors">
+              <h3>Door</h3><p>Standing order: admit a purchaser upon verified payment.</p>
+              <button type="button" id="market-enter">Simulate payment and enter</button>
+            </div>
+          </div>
+          <div id="market-interior" hidden>
+            <h2 class="section-title">Inside the Room</h2>
+            <p class="pane-intro">Simulated admission · no money changed hands.</p>
+            <div class="furniture-doors"><h3>On the table</h3>
+              <p><strong>Cobble prototype</strong> · locally run sovereign memory infrastructure with interchangeable intelligences.</p>
+              <p class="pane-intro">In a real offer the purchaser could take away a copy here. Fulfilment is not implemented.</p>
+            </div>
+            <button class="secondary" type="button" id="market-leave">Leave Room</button>
+          </div>
         </div></div>
       </section>
       <section class="screen" id="screen-town-square" aria-label="Town square">
@@ -520,7 +555,16 @@ button{color:inherit}
             <div class="door-detail"><span><strong>Star Credential Window template</strong> · an outward view of selected credentials, subject to the owning Room's disclosure rules. This is a proposed design, not an installed or publishing Window.</span></div>
             <p class="pane-intro">A generic Window template library and installation mechanism are future work.</p>
           </details>
-          <div class="info-row"><strong>Chair</strong><small>Reusable conduct and standing-orders templates · meeting controls already exist</small></div>
+          <details class="furniture-doors" id="furniture-chairs">
+            <summary>Chairs · templates</summary>
+            <details class="furniture-doors" id="furniture-chair-git">
+              <summary>Git</summary>
+              <p class="pane-intro"><strong>Room concept · mock-up only.</strong> Git as a specialist Chair for a meeting with a repository on the table.</p>
+              <div class="door-detail"><span><strong>Table</strong> · a repository and its history.</span></div>
+              <div class="door-detail"><span><strong>Chair</strong> · Git governs proposed changes, branches and merges within its mechanical capabilities. Standing orders and other specialists govern admission, review and acceptance.</span></div>
+              <p class="pane-intro">Not installed or executable. No repository access, commands or changes are performed by this template.</p>
+            </details>
+          </details>
           <div class="info-row"><strong>Seat</strong><small>Reusable participation templates · general seats are planned</small></div>
           <div class="info-row"><strong>Table</strong><small>Reusable shared-context patterns for Rooms</small></div>
           <div class="info-row"><strong>Socket</strong><small>Reusable Room connection patterns · planned</small></div>
@@ -718,8 +762,9 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','meeting-doors'].includes(name))return;
+ if(!['senses','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','meeting-doors','market-offer'].includes(name))return;
  currentScreen=name;
+ if(name==='market-offer')showMarketInterior(false);
  renderPeerMeetingList();
  for(const el of document.querySelectorAll('.screen'))el.classList.toggle('active',el.id==='screen-'+name);
  if(name==='external')resizePeerComposer();
@@ -727,7 +772,7 @@ function setScreen(name){
   const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
- const titles={'town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={'market-offer':'Cobble prototype · mock offer','town-square':'Town square',senses:'Senses',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
@@ -746,6 +791,12 @@ for(const el of document.querySelectorAll('.nav-item[data-screen]'))el.onclick=(
  if(el.dataset.screen==='town-square'&&sidebar.classList.contains('collapsed'))collapse(false);
  setScreen(el.dataset.screen);
 };
+function showMarketInterior(inside){
+ $('market-exterior').hidden=inside;
+ $('market-interior').hidden=!inside;
+}
+$('market-enter').onclick=()=>showMarketInterior(true);
+$('market-leave').onclick=()=>showMarketInterior(false);
 let townSnapshot=null,townEditing=null,townSaving=false;
 const townBranchNames=['Wishlist of rooms','Wishlist intelligence connectors','Offering'];
 function townSelect(label,branch,leaf){

@@ -53,6 +53,25 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
 
+    def test_market_offer_mockup_has_window_door_and_hidden_table(self):
+        spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn("Cobble Markets", spine)
+        self.assertIn('data-screen="market-offer"', spine)
+        offer = self.page.split('id="screen-market-offer"', 1)[1].split('</section>', 1)[0]
+        exterior, interior = offer.split('id="market-interior" hidden', 1)
+        for price in ("USD 10", "EUR 8", "AUD 16", "INR 1,000"):
+            self.assertIn(price, exterior)
+        self.assertIn("Mock-up only.", exterior)
+        self.assertIn("Window · illustrative star credential", exterior)
+        self.assertIn("Simulate payment and enter", exterior)
+        self.assertNotIn("On the table", exterior)
+        self.assertIn("On the table", interior)
+        self.assertIn("no money changed hands", interior)
+        self.assertIn("if(name==='market-offer')showMarketInterior(false);", self.page)
+        self.assertIn("$('market-enter').onclick=()=>showMarketInterior(true);", self.page)
+        self.assertIn("$('market-leave').onclick=()=>showMarketInterior(false);", self.page)
+        self.assertIn("$('market-interior').hidden=!inside;", self.page)
+
     def test_membrane_nested_doors_windows_navigation(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         membrane = spine.split('id="membrane-nav-group"', 1)[1].split(
@@ -99,6 +118,12 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Furniture is the template catalogue.", furniture)
         self.assertIn("Doors · templates", furniture)
         self.assertIn("Windows · templates", furniture)
+        chairs = furniture.split('id="furniture-chairs"', 1)[1].split('<div class="info-row"><strong>Seat', 1)[0]
+        self.assertIn("Chairs · templates", chairs)
+        self.assertIn('id="furniture-chair-git"', chairs)
+        self.assertIn("<summary>Git</summary>", chairs)
+        self.assertIn("Room concept · mock-up only.", chairs)
+        self.assertIn("No repository access, commands or changes", chairs)
         self.assertIn("Deployed meeting Doors are operated from the left edge of the meeting in My meetings.", furniture)
         self.assertIn("Invite human", furniture)
         self.assertIn("Invite ChatGPT bot", furniture)
