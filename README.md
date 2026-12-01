@@ -46,7 +46,7 @@ With a modular room in hand, we can scale upwards, and branch outwards. We can b
   <img
     src="docs/assets/Room-department-organisation.png"
     alt="Can we use rooms to build an org?"
-    width="100%"
+    width="60%"
   />
 </figure>
 
@@ -60,7 +60,7 @@ At the smallest scale, the project is interested in the mathematical functions c
   <img
     src="docs/assets/Room-cluster-net.png"
     alt="Can we use rooms to build a neural net?"
-    width="100%"
+    width="60%"
   />
 </figure>
 
