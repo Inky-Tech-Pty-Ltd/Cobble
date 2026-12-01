@@ -42,11 +42,27 @@ When a room 'speaks with one voice,' it is effectively an intelligence. It coord
 
 With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of layers of entities at many scales.
 
+<figure>
+  <img
+    src="docs/assets/Room-department-organisation.png"
+    alt="Can we use rooms to build an org?"
+    width="100%"
+  />
+</figure>
+
 ## Scaling down
 
 The room concept also scales down. If we think of the content on the table as code, then the room has multiple input streams, code on the table, and a single output stream. A room can be a program, or even a function.
 
 At the smallest scale, the project is interested in the mathematical functions called _artificial neurons_. Could a set of rooms encode a neural net?
+
+<figure>
+  <img
+    src="docs/assets/Room-cluster-net.png"
+    alt="Can we use rooms to build a neural net?"
+    width="100%"
+  />
+</figure>
 
 ## Code
 
