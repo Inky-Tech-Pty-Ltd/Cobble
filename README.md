@@ -20,7 +20,9 @@ Intelligence is paint._
 
 Cobble is an app designed to cobble together an entity from information sources and intelligence sources. One of its aims is sovereignty, so that the information is held and backed up in locations that are controlled by the user. The sources of intelligence are modular and pluggable, reducing dependency on any single supplier.
 
-The centrepiece of the app is a 'room', which draws its inspiration, and much of its language, from a meeting room. The room has a convenor, a chair, an agenda, and seats at the table. All the seats at the table can be occupied by intelligences - human or AI. The conversation between the intelligences happens 'on the table'. By default this information is stored locally, and is controlled by the convenor rather than by the LLM suppliers of intelligence - if they are present.
+The centrepiece of the app is a 'room', which draws its inspiration, and much of its language, from a meeting room. 
+
+The room has a convenor, a chair, an agenda, and seats at the table. All the seats at the table can be occupied by intelligences - human or AI. The conversation between the intelligences happens 'on the table'. By default this information is stored locally, and is controlled by the convenor rather than by the LLM suppliers of intelligence - if they are present.
 
 <figure>
   <img
