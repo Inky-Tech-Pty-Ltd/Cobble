@@ -1,0 +1,189 @@
+"""Candidate 7 visual-management contract: presentation without authority changes."""
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+PAGE = (Path(__file__).resolve().parents[1] / "src" / "cobble" /
+        "static" / "workbench.html")
+
+
+class Candidate7VisualManagementTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = PAGE.read_text(encoding="utf-8")
+
+    def test_villages_and_cobble_markets_have_the_agreed_visual_order(self):
+        nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        marks = ('id="villages-menu"', 'id="town-square-menu"',
+                 'data-screen="intelligences"', 'data-screen="meetings"')
+        positions = [nav.index(x) for x in marks]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('>Villages</span>', nav)
+        self.assertIn('>Cobble markets</span>', nav)
+        self.assertLess(nav.index('id="market-offers"'),
+                        nav.index('id="market-wishlist"'))
+        for name in ("Town squares", "Towns", "Cities", "Countries",
+                     "Places of worship", "Schools", "Universities",
+                     "Sporting clubs", "Markets", "Supermarkets", "Bourses"):
+            self.assertIn('data-village-kind="' + name + '"', nav)
+
+    def test_existing_market_data_contract_is_not_migrated_or_erased(self):
+        for required in ('id="town-outline"', 'id="town-save"',
+                         "const townBranchNames=['Wishlist of rooms',"
+                         "'Wishlist intelligence connectors','Offering']",
+                         "api('town-square',{revision:townSnapshot.revision",
+                         'id="market-offers-branches"',
+                         'id="market-wishlist-branches"'):
+            self.assertIn(required, self.html)
+        self.assertIn("No rooms deployed.", self.html)
+
+    def test_rail_is_separate_and_seats_stack_in_opposite_directions(self):
+        self.assertLess(self.html.index('</main>'),
+                        self.html.index('id="participants-rail"'))
+        self.assertLess(self.html.index('id="joe-card"'),
+                        self.html.index('id="human-seat-list"'))
+        self.assertLess(self.html.index('id="human-seat-list"'),
+                        self.html.index('id="supplier-list"'))
+        self.assertEqual(self.html.count('id="supplier-list"'), 1)
+        self.assertEqual(self.html.count('id="joe-card"'), 1)
+        self.assertIn('.participants-rail .supplier-list{min-height:0;'
+                      'max-height:none;overflow-y:auto;display:flex;flex:1;'
+                      'flex-direction:column-reverse;', self.html)
+        self.assertIn('.human-seats{display:flex;flex-direction:column;', self.html)
+        self.assertIn('overflow-y:auto', self.html)
+        self.assertIn("cobble.participants.collapsed", self.html)
+
+    def test_filing_is_local_navigation_not_a_server_mutation(self):
+        for required in ('row.draggable=true',
+                         "e.dataTransfer.setData('application/x-cobble-meeting',room.id)",
+                         "memoryDrop.ondrop=e=>",
+                         "filedMeetingIds.add(id);saveMemoryFiling()",
+                         "cobble.meetings.filed-in-memories",
+                         "filedMeetingIds.delete(room.id)",
+                         "if(filedMeetingIds.has(room.id))continue",
+                         "function renderMemoryRooms()"):
+            self.assertIn(required, self.html)
+        filing = self.html.split('function fileMeetingInMemories(id){', 1)[1].split('\n}', 1)[0]
+        self.assertNotIn("api(", filing)
+        self.assertNotIn("fetch(", filing)
+
+    def test_heavy_edit_state_follows_the_open_door_editor(self):
+        for required in ("function syncDangerEditing()",
+                         "currentScreen==='meeting-doors'",
+                         "currentScreen==='membrane-doors'",
+                         "row.dataset.roomId===currentRoomId",
+                         ".meeting-nav-row.editing-danger .meeting-door-edge",
+                         ".membrane-boundary.nav-item.editing-danger",
+                         "#orders-dialog[open]{border-left:"):
+            self.assertIn(required, self.html)
+        # Windows are reached through Furniture; they do not give the instance Door editing weight.
+        editor = self.html.split("function syncDangerEditing(){", 1)[1].split("\nfunction storedMemoryMeetingIds", 1)[0]
+        self.assertIn("const editingInstance=currentScreen==='membrane-doors';", editor)
+        self.assertNotIn("membrane-windows", editor)
+        self.assertIn("createWeightEdge(", self.html)
+        self.assertIn("onClick:()=>selectSupplierFloor(p.id)", self.html)
+        self.assertIn("setVoice(humanId,!hvoice)", self.html)
+
+    def test_no_new_network_routes_or_automatic_supplier_calls(self):
+        self.assertIn("const preview=await api('live/preview'", self.html)
+        self.assertIn("await api('live/send'", self.html)
+        self.assertIn('local navigation only', self.html)
+        self.assertNotIn("<script src=\"https://", self.html)
+
+    def test_root_navigation_uses_stateful_folder_glyphs(self):
+        nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertEqual(nav.count('class="folder-icon"'), 8)
+        self.assertEqual(nav.count('class="folder-closed"'), 8)
+        self.assertEqual(nav.count('class="folder-open"'), 8)
+        self.assertIn('.primary-nav .town-tree[open]>summary .folder-open', self.html)
+        self.assertNotIn('.primary-nav .nav-item.active .folder-open', self.html)
+        self.assertNotIn('.primary-nav .nav-item.active .folder-closed', self.html)
+        self.assertNotIn('.primary-nav .village-kind[aria-current="page"] .folder-open', self.html)
+        self.assertIn('/* Folder artwork represents real expansion, never merely page selection. */', self.html)
+        self.assertIn('#my-meetings-toggle[aria-expanded="true"] .folder-closed', self.html)
+        self.assertIn('.primary-nav .town-branch[open]>summary .folder-open', self.html)
+        self.assertLess(nav.index('data-screen="meetings"'),
+                        nav.index('class="membrane-door-icon"'))
+        self.assertLess(nav.index('class="membrane-door-icon"'),
+                        nav.index('id="my-meetings-toggle"'))
+        self.assertIn('#my-meetings-toggle[aria-expanded="true"] .folder-open', self.html)
+        self.assertIn("const folderGlyph=()=>folderTemplate.cloneNode(true)", self.html)
+        self.assertIn('class="membrane-door-icon"', nav)
+        self.assertNotIn('id="membrane-toggle"', nav)
+        self.assertIn('class="membrane-title">Membrane</span>', nav)
+
+    def test_consistent_typography_and_contextual_bubbles(self):
+        self.assertIn('/* Candidate 7 visual refinement:', self.html)
+        self.assertIn('.primary-nav .meeting-item.active strong,', self.html)
+        self.assertIn('.primary-nav .membrane-boundary,', self.html)
+        self.assertIn('.primary-nav .tree-heading {', self.html)
+        self.assertIn('font-weight:500;', self.html)
+        self.assertIn('.membrane-boundary.nav-item.editing-danger', self.html)
+        self.assertIn('padding-left:8px', self.html)
+        self.assertIn('padding-left:12px', self.html)
+        self.assertIn('.primary-nav > .nav-item[data-screen="meetings"].active{',
+                      self.html)
+        self.assertIn('background:transparent;border-radius:0;', self.html)
+        self.assertIn('.meeting-nav-row.editing-danger .meeting-door-edge',
+                      self.html)
+
+    def test_meeting_door_has_small_svg_and_accessible_button(self):
+        self.assertIn('class="meeting-door-glyph"', self.html)
+        self.assertIn('<circle cx="14.8" cy="12.3"', self.html)
+        self.assertIn("doorButton.setAttribute('aria-label','Open Doors for '+room.title)",
+                      self.html)
+        self.assertNotIn("make('button','▢')", self.html)
+        self.assertIn('.meeting-door-glyph{width:16px;height:17px;', self.html)
+
+
+    def test_nested_folders_and_current_window_navigation(self):
+        nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('id="furniture-menu"', nav)
+        self.assertIn('id="furniture-windows-menu"', nav)
+        self.assertIn('id="furniture-current-windows"', nav)
+        self.assertIn('id="furniture-window-templates"', nav)
+        self.assertIn('data-screen="membrane-windows"', nav)
+        self.assertIn("label.prepend(folderGlyph())", self.html)
+        self.assertIn("label.append(folderGlyph(),make('span',node.label))", self.html)
+        self.assertIn(".town-tree>summary::after,.town-branch>summary::after{content:none}", self.html)
+        self.assertIn("if(name==='membrane-windows'){$('furniture-menu').open=true;$('furniture-windows-menu').open=true;}", self.html)
+        self.assertIn("const editingInstance=currentScreen==='membrane-doors';", self.html)
+        self.assertNotIn('id="membrane-submenu"', nav)
+
+    def test_offers_flattens_legacy_offering_without_migrating_data(self):
+        self.assertIn("if(branch==='Offering'){", self.html)
+        self.assertIn("for(const node of nodes)append(parent,node,branch)", self.html)
+        self.assertNotIn("append(parent,{label:branch,children:townNodes(townSnapshot.outlines[branch])}", self.html)
+        self.assertIn("townSnapshot.outlines[branch]", self.html)
+        self.assertIn("id=\"market-offers-branches\"", self.html)
+
+    def test_current_meeting_has_quiet_independent_selection_indicator(self):
+        self.assertIn("row.className='meeting-nav-row'+(room.id===currentRoomId?' current-meeting':'')", self.html)
+        self.assertIn("marker.className='meeting-current-marker'", self.html)
+        self.assertIn("marker.setAttribute('aria-hidden','true')", self.html)
+        self.assertIn("row.append(doorButton,marker,item)", self.html)
+        self.assertIn('.primary-nav .meeting-nav-row.current-meeting{background:#e4eef6}', self.html)
+        self.assertIn('.meeting-nav-row.current-meeting .meeting-current-marker::before{background:#47677d}', self.html)
+        self.assertIn("row.classList.toggle('editing-danger',currentScreen==='meeting-doors'&&row.dataset.roomId===currentRoomId)", self.html)
+        self.assertIn("item.setAttribute('aria-current','page')", self.html)
+        self.assertIn("function setCurrentMeetingName(title){", self.html)
+        self.assertIn("renderMeetingList();", self.html)
+
+    def test_menu_labels_use_sentence_case(self):
+        self.assertIn('<span class="nav-label">Cobble markets</span>', self.html)
+        self.assertIn('<span class="nav-label">My meetings</span>', self.html)
+        self.assertIn("const titles={'town-square':'Cobble markets'", self.html)
+        self.assertNotIn('Cobble Markets', self.html)
+
+    def test_inline_script_parses(self):
+        if not shutil.which("node"):
+            self.skipTest("Node.js unavailable")
+        script = self.html.split("<script>", 1)[1].split("</script>", 1)[0]
+        run = subprocess.run(["node", "--check"], input=script,
+                             text=True, capture_output=True, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

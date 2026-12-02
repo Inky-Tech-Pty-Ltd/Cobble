@@ -19,12 +19,12 @@ class WorkbenchTests(unittest.TestCase):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         expected = ('data-screen="town-square"', 'data-screen="intelligences"',
                     'data-screen="meetings"', 'data-screen="senses"',
-                    'data-screen="membrane"', 'data-screen="furniture"',
+                    'data-screen="membrane-doors"', 'data-screen="furniture"',
                     'id="my-meetings-toggle"', 'data-screen="memories"')
         positions = [spine.index(marker) for marker in expected]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("Recent meetings", spine)
-        self.assertIn('data-screen="membrane"', spine)
+        self.assertIn('data-screen="membrane-doors"', spine)
         self.assertIn('class="nav-item membrane-boundary"', spine)
         self.assertIn('id="my-meetings-toggle"', spine)
         self.assertIn('id="new-meeting"', spine)
@@ -53,27 +53,28 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
 
-    def test_membrane_nested_doors_windows_navigation(self):
+    def test_membrane_door_and_furniture_current_windows_navigation(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         membrane = spine.split('id="membrane-nav-group"', 1)[1].split(
-            'data-screen="furniture"', 1)[0]
-        self.assertIn('data-screen="membrane"', membrane)
-        self.assertIn('id="membrane-toggle"', membrane)
-        self.assertIn('aria-expanded="true" aria-controls="membrane-submenu"', membrane)
-        self.assertIn('id="membrane-submenu" role="group"', membrane)
+            'id="furniture-menu"', 1)[0]
         self.assertIn('data-screen="membrane-doors"', membrane)
-        self.assertIn('data-screen="membrane-windows"', membrane)
-        self.assertLess(membrane.index('>Doors<'), membrane.index('>Windows<'))
+        self.assertIn('class="membrane-door-icon"', membrane)
+        self.assertNotIn('id="membrane-toggle"', spine)
+        self.assertNotIn('id="membrane-submenu"', spine)
+        furniture = spine.split('id="furniture-menu"', 1)[1].split(
+            'id="my-meetings-menu"', 1)[0]
+        self.assertIn('data-screen="furniture"', furniture)
+        self.assertIn('id="furniture-windows-menu"', furniture)
+        self.assertIn('id="furniture-current-windows"', furniture)
+        self.assertIn('data-screen="membrane-windows"', furniture)
+        self.assertIn('id="furniture-window-templates"', furniture)
         for required in (
             'id="screen-membrane"', 'id="screen-membrane-doors"',
             'id="screen-membrane-windows"',
             'id="membrane-doors-open"', 'id="membrane-windows-open"',
-            'function showMembraneSubmenu(expanded)',
-            "safeStorageSet('cobble.membrane.expanded'",
-            "safeStorageGet('cobble.membrane.expanded')",
-            "if(name==='membrane-doors'||name==='membrane-windows')showMembraneSubmenu(true)",
-            "showMembraneSubmenu($('membrane-submenu').hidden)",
-            ".sidebar.collapsed .membrane-submenu,.sidebar.collapsed .membrane-toggle{display:none}",
+            "if(name==='membrane-windows'){$('furniture-menu').open=true;$('furniture-windows-menu').open=true;}",
+            "$('furniture-current-windows').onclick=",
+            "$('furniture-window-templates').onclick=",
             "This Cobble instance's membrane",
             "No Star Credentials or other information are published",
             "Loopback-only service; not a configured Door object",
@@ -81,7 +82,7 @@ class WorkbenchTests(unittest.TestCase):
             self.assertIn(required, self.page)
         self.assertIn("Deployed instance Doors · none registered", self.page)
         self.assertIn("Deployed instance Windows · none registered", self.page)
-        # Furniture is templates; installed meeting invitation is still in Meetings.
+        # Furniture retains templates; installed meeting invitations remain with Meetings.
         self.assertIn('id="furniture-windows"', self.page)
         self.assertIn("Furniture is the template catalogue.", self.page)
         self.assertIn("Meeting invitation Door template", self.page)
@@ -534,11 +535,13 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             self.skipTest("Node.js required for interactive scroll tests")
         render = self.page[self.page.index("function renderTurns("):
                            self.page.index("function updateSend(")]
+        seats = self.page[self.page.index("function renderHumanSeats(){"):
+                          self.page.index("/* Danger highlighting", self.page.index("function renderHumanSeats(){"))]
         update = self.page[self.page.index("async function setVoice("):
                            self.page.index("$('meeting-state').onchange")]
         harness = r"""
 const scroll={scrollTop:240,scrollHeight:1800};
-const nodes={'chat-scroll':scroll,'thread':{replaceChildren(){scroll.scrollTop=0},append(){}},'question':{}};
+const nodes={'chat-scroll':scroll,'thread':{replaceChildren(){scroll.scrollTop=0},append(){}},'question':{},'human-seat-list':{replaceChildren(){},append(){}}};
 const $=id=>nodes[id];
 const make=()=>({});
 let turns=[],meetingInfo=null,currentRoomId='r1',operatorName='Joe';
@@ -569,7 +572,7 @@ async function check(){
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
 """
-        result = subprocess.run(["node", "-"], input=render + update + harness,
+        result = subprocess.run(["node", "-"], input=seats + render + update + harness,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 
