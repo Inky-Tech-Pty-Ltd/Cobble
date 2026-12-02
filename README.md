@@ -82,7 +82,7 @@ And of course, we imagine a brisk trade in windows, but Inky Tech has our own ca
 
 1. Intelligence sovereignty. Reduced vulnerability to the loss of any single intelligence, AI or human.
 1. Data sovereignty. Context, ownership, memory. Layered stores of information on the table in the user's rooms.
-1. Reciprocal care, networked care. Entity A can run health checks to see that Entity B is up, running, and properly backed-up ... and take steps if not. 
+1. Reciprocal care, networked care. _Entity A_ can run health checks to see that _Entity B_ is up, running, and properly backed-up ... and take steps if not. 
 1. Learning. An entity capable of continual learning through real-world encounters.
 1. Evolvability, modularity, code management.
 1. Reputation and governance.
