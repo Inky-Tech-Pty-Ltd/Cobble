@@ -38,9 +38,9 @@ Crucially, the room also has walls - a membrane. It can also have doors and wind
 
 ## Modularity
 
-Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions and produce minutes.
+Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions, and produce minutes.
 
-When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the output of multiple intelligences into a single intelligent output. This means that a convenor can invite a room to take a seat in another room. In the second room, the first room is a kind of _expert system_.
+When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the inputs of multiple intelligences into a single intelligent output. This means that a convenor can invite a room to take a seat in another room. In the second room, the first room is a kind of _expert system_.
 
 With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of layers of entities at many scales.
 
@@ -56,7 +56,7 @@ With a modular room in hand, we can scale upwards, and branch outwards. We can b
 
 The room concept also scales down. If we think of the content on the table as code, then the room has multiple input streams, code on the table, and a single output stream. A room can be a program, or even a function.
 
-At the smallest scale, the project is interested in the mathematical functions called _artificial neurons_. Could a set of rooms encode a neural net, but with self-organised connections and weights?
+At the smallest scale, the project is interested in the class of mathematical functions called _artificial neurons_. Could a set of rooms encode a neural net, but with self-organised connections and weights?
 
 <figure>
   <img
@@ -68,7 +68,11 @@ At the smallest scale, the project is interested in the mathematical functions c
 
 ## Code
 
-The Cobble app includes a conventional left sidebar with menus and submenus. In the near future our intention is that all of the objects in these folders will be rooms. Right now, many of these are nearly-empty 'wishlist' items: "Please, somebody ...  I want a room that ingests information across email, databases, social media and the web and digests it into memory ... I want a room that can process natural language ... I want a room that can act as an immune system for my instance of Cobble ... I want a chair that enforces Git." 
+The Cobble app includes a conventional left sidebar with menus and submenus. In the near future our intention is that all of the objects in these folders will be rooms. Right now, many of these are nearly-empty 'wishlist' items: 
+
+"Please, somebody ...  I want a room that ingests 'sensory' information across email, databases, social media and the web, and digests it into memories that are salient to the problem at hand ... I want a room that can process natural language ... I want a room that can act as an immune system for my instance of Cobble ... I want a chair that enforces Git ... I want a better Cobble."
+
+A mature Cobble will create a market for these wishes.
 
 ## Governance. Walls, doors and windows
 
