@@ -535,11 +535,13 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             self.skipTest("Node.js required for interactive scroll tests")
         render = self.page[self.page.index("function renderTurns("):
                            self.page.index("function updateSend(")]
+        seats = self.page[self.page.index("function renderHumanSeats(){"):
+                          self.page.index("/* Danger highlighting", self.page.index("function renderHumanSeats(){"))]
         update = self.page[self.page.index("async function setVoice("):
                            self.page.index("$('meeting-state').onchange")]
         harness = r"""
 const scroll={scrollTop:240,scrollHeight:1800};
-const nodes={'chat-scroll':scroll,'thread':{replaceChildren(){scroll.scrollTop=0},append(){}},'question':{}};
+const nodes={'chat-scroll':scroll,'thread':{replaceChildren(){scroll.scrollTop=0},append(){}},'question':{},'human-seat-list':{replaceChildren(){},append(){}}};
 const $=id=>nodes[id];
 const make=()=>({});
 let turns=[],meetingInfo=null,currentRoomId='r1',operatorName='Joe';
@@ -570,7 +572,7 @@ async function check(){
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
 """
-        result = subprocess.run(["node", "-"], input=render + update + harness,
+        result = subprocess.run(["node", "-"], input=seats + render + update + harness,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 
