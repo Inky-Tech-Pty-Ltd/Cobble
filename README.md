@@ -80,7 +80,7 @@ The walls around a room are the membrane of the entity. A convenor can install d
 
 But of course you can't see what is on the table until you enter the room, and that code might be dangerous, viral. A convenor can install windows so that the intelligences outside have access to some types of information without entering the room. Windows are the place for reputational information.
 
-And of course, we imagine a brisk trade in windows, but Inky Tech has our own candidate, described in a sister-repo [Village Link](https://github.com/Inky-Tech-Pty-Ltd/VillageLink). Part of the project is a 'star credential' which (among other things) can be used to advertise referees. We are imagining a reversal of the 'www telescope' to create a 'close in web' of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. In other words, that the normal economic activity of a not-too-adventurous room is expected to be conducted within a close network of referees.
+And of course, we imagine a brisk trade in windows, but Inky Tech has our own candidate, described in a sister-repo [Village Link](https://github.com/Inky-Tech-Pty-Ltd/VillageLink). Part of that project is a 'star credential' which (among other things) can be used to advertise referees. We are imagining a reversal of the 'www telescope' to create a 'close in web' of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. In other words, that the normal economic activity of a not-too-adventurous room is expected to be conducted within a close network of referees.
 
 ## Value proposition
 
