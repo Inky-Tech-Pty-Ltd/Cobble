@@ -1,4 +1,4 @@
-Bob<p align="right">
+<p align="right">
   <img
     src="docs/assets/cobble-logo.png"
     alt="Cobble logo"
