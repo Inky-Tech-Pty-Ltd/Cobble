@@ -9,6 +9,7 @@ import argparse
 from datetime import datetime
 from email.message import EmailMessage
 import getpass
+import http.client
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ import re
 import smtplib
 import ssl
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -106,7 +108,89 @@ def load_config(path):
     return cfg
 
 
-def report_summary(report_path, today, forced_warning=None):
+def collect_local_health():
+    """Run a bounded read-only check, never forwarding SMTP/provider secrets."""
+    home = Path.home()
+    checkout = home / "Cobble"
+    result = {"corpus": None, "local_tunnel": "unavailable"}
+    try:
+        proc = subprocess.run(
+            ["/usr/bin/python3", "-c",
+             "import json; from pathlib import Path; "
+             "from cobble.corpus_access import corpus_status; "
+             "print(json.dumps(corpus_status(Path.home() / 'cobble-data')))"],
+            cwd=checkout, env={"HOME": str(home), "PATH": "/usr/bin:/bin",
+                               "PYTHONPATH": str(checkout / "src")},
+            capture_output=True, text=True, timeout=20, check=True,
+        )
+        if len(proc.stdout) <= 20000:
+            data = json.loads(proc.stdout)
+            if isinstance(data, dict):
+                result["corpus"] = data
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    conn = http.client.HTTPConnection("127.0.0.1", 8080, timeout=3)
+    try:
+        conn.request("GET", "/readyz")
+        response = conn.getresponse()
+        if response.status == 200 and response.read(32).strip() == b"ready":
+            result["local_tunnel"] = "ready"
+        else:
+            result["local_tunnel"] = "not_ready"
+    except (OSError, http.client.HTTPException):
+        pass
+    finally:
+        conn.close()
+    return result
+
+
+def local_health_summary(check):
+    """Render only allowlisted states and aggregate numbers, no private text."""
+    lines = ["", "Cobble local health (McKay):"]
+    alerts = []
+    if check.get("local_tunnel") == "ready":
+        lines.append("Local MCP tunnel readiness: ready (not a remote round trip)")
+    else:
+        alerts.append("Local MCP tunnel readiness failed")
+        lines.append("Local MCP tunnel readiness: not confirmed")
+    try:
+        corpus = check["corpus"]
+        if corpus["body"]["state"] != "local_store_reachable":
+            alerts.append("Local corpus store not reachable")
+        else:
+            free = corpus["body"]["disk_free_bytes"]
+            total = corpus["body"]["disk_total_bytes"]
+            if type(free) is not int or type(total) is not int or not 0 <= free <= total or total <= 0:
+                raise ValueError("Invalid capacity")
+            lines.append(f"Storage free: {free / total:.1%}")
+        if corpus["index"]["state"] != "readable":
+            alerts.append("Local search index not readable")
+        for source in ("chatgpt", "github", "inkytech", "villagelink"):
+            info = corpus["sources"][source]
+            count = info.get("indexed")
+            count_text = str(count) if type(count) is int and count >= 0 else "unknown"
+            fresh = info.get("freshness")
+            if fresh == "counts_and_mtimes_match":
+                label = "counts and modification times match (not digest verified)"
+            elif fresh == "not_checked":
+                label = "freshness not checked"
+            else:
+                label = "missing, stale, incomplete or unknown"
+                alerts.append(f"{source} corpus freshness not confirmed")
+            lines.append(f"{source}: {count_text} indexed; {label}")
+        if corpus["chatgpt_imports"]["state"] != "present":
+            alerts.append("ChatGPT import manifests not confirmed")
+    except (KeyError, TypeError, ValueError, AttributeError):
+        alerts.append("Local corpus health unavailable or malformed")
+    lines += [
+        "Remote MCP round trip, supplier brains, authorised room paths:",
+        "not tested by this local report.",
+        "Independent off-machine restore: not tested by this daily report.",
+    ]
+    return lines, alerts
+
+
+def report_summary(report_path, today, forced_warning=None, local_health=None):
     """Never include private corpus contents or SMTP credentials in email."""
     alerts = []
     state = "UNKNOWN"
@@ -138,6 +222,10 @@ def report_summary(report_path, today, forced_warning=None):
         alerts.append("Watchdog report missing, unreadable or malformed")
     if forced_warning:
         alerts.append("Watchdog process error or unexpected exit")
+    health_lines = []
+    if local_health is not None:
+        health_lines, health_alerts = local_health_summary(local_health)
+        alerts.extend(health_alerts)
     health = "WARNING" if alerts else "OK"
     subject = f"Cobble backup: {health} | {today}"
     lines = [
@@ -154,7 +242,8 @@ def report_summary(report_path, today, forced_warning=None):
     if alerts:
         lines += ["", "Warnings:", *(f"- {a}" for a in alerts)]
     else:
-        lines += ["", "No warnings from the local backup and iCloud provider checks."]
+        lines += ["", "No warnings from the checks performed."]
+    lines += health_lines
     lines += [
         "",
         "Missing a daily heartbeat is itself a reason to investigate.",
@@ -200,6 +289,29 @@ def self_test():
         assert report_summary(report, today)[0] == "WARNING"
         assert report_summary(report, "2026-11-28")[0] == "WARNING"
         assert report_summary(report, today, forced_warning=True)[0] == "WARNING"
+        report.write_text(json.dumps({
+            "status": "OK_LOCAL_AND_PROVIDER_SYNC",
+            "checked_at_local": today + "T07:00:00+11:00",
+            "alerts": [], "archives": [],
+        }), encoding="utf-8")
+        sources = {name: {"indexed": 1, "freshness": "counts_and_mtimes_match"}
+                   for name in ("chatgpt", "github")}
+        sources.update({name: {"indexed": 2, "freshness": "not_checked"}
+                        for name in ("inkytech", "villagelink")})
+        fixture = {"local_tunnel": "ready", "corpus": {
+            "body": {"state": "local_store_reachable",
+                     "disk_free_bytes": 75, "disk_total_bytes": 100},
+            "index": {"state": "readable"},
+            "sources": sources, "chatgpt_imports": {"state": "present"},
+            "private_text": "NOT FOR EMAIL"}}
+        health, _, body = report_summary(report, today, local_health=fixture)
+        assert health == "OK"
+        assert "not a remote round trip" in body and "not tested" in body
+        assert "NOT FOR EMAIL" not in body
+        fixture["corpus"]["sources"]["chatgpt"]["freshness"] = "possibly_stale_or_incomplete"
+        assert report_summary(report, today, local_health=fixture)[0] == "WARNING"
+        assert report_summary(report, today, local_health={
+            "local_tunnel": "unavailable", "corpus": None})[0] == "WARNING"
         report.unlink()
         assert report_summary(report, today)[0] == "WARNING"
     print("BACKUP EMAIL SELF-TEST PASS: healthy, warning, stale, forced error, missing")
@@ -238,7 +350,7 @@ def main():
             parser.error("--send requires --report")
         _, subject, body = report_summary(
             args.report, datetime.now().astimezone().date().isoformat(),
-            forced_warning=args.watchdog_error,
+            forced_warning=args.watchdog_error, local_health=collect_local_health(),
         )
     send_mail(cfg, subject, body)
 
