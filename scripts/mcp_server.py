@@ -30,6 +30,9 @@ from cobble.memory_access import (
     search_memory as find_memory,
 )
 
+from cobble import corpus_access
+import json
+
 mcp = FastMCP("Cobble Memory", instructions=(
     "Cobble memory and bounded Arena diagnostics. Village Links are "
     "assertions, not established facts. Remote shell execution is unavailable."
@@ -201,6 +204,25 @@ def puck_meeting_post(room_id: str, text: str) -> dict:
     disclose private chat or memories without the convenor's permission.
     """
     return meeting_post(store(), room_id, text)
+
+
+@mcp.tool()
+def corpus_status() -> str:
+    """Aggregate local corpus and habitat health, without private text or live calls."""
+    return json.dumps(corpus_access.corpus_status(store()))
+
+
+@mcp.tool()
+def search_corpus(query: str, source: str = "chatgpt", limit: int = 5) -> str:
+    """Search authorised indexed ChatGPT text. Requires local explicit opt-in."""
+    return json.dumps(corpus_access.search_corpus(store(), query, source, limit))
+
+
+@mcp.tool()
+def read_corpus(document_id: str, source: str = "chatgpt", offset: int = 0,
+                max_chars: int = 3000) -> str:
+    """Read one bounded page of authorised indexed ChatGPT text."""
+    return json.dumps(corpus_access.read_corpus(store(), document_id, source, offset, max_chars))
 
 
 if __name__ == "__main__":
