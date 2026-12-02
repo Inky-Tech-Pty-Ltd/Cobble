@@ -72,12 +72,15 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         for required in ("function syncDangerEditing()",
                          "currentScreen==='meeting-doors'",
                          "currentScreen==='membrane-doors'",
-                         "currentScreen==='membrane-windows'",
                          "row.dataset.roomId===currentRoomId",
                          ".meeting-nav-row.editing-danger .meeting-door-edge",
                          ".membrane-boundary.nav-item.editing-danger",
                          "#orders-dialog[open]{border-left:"):
             self.assertIn(required, self.html)
+        # Windows are reached through Furniture; they do not give the instance Door editing weight.
+        editor = self.html.split("function syncDangerEditing(){", 1)[1].split("\\nfunction storedMemoryMeetingIds", 1)[0]
+        self.assertIn("const editingInstance=currentScreen==='membrane-doors';", editor)
+        self.assertNotIn("membrane-windows", editor)
         self.assertIn("createWeightEdge(", self.html)
         self.assertIn("onClick:()=>selectSupplierFloor(p.id)", self.html)
         self.assertIn("setVoice(humanId,!hvoice)", self.html)
