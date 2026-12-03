@@ -5,7 +5,7 @@ set -Eeuo pipefail
 
 usage() {
   cat <<'HELP'
-Usage: bash scripts/sync_github_corpus.sh [--dry-run] [--org OWNER] [--store DIR] [--checkouts DIR]
+Usage: bash scripts/sync_github_corpus.sh [--dry-run] [--rebuild-index] [--org OWNER] [--store DIR] [--checkouts DIR]
 
 Synchronise all GitHub repositories visible to the authenticated gh account.
 Keep disposable source checkouts separate from working repositories, then run
@@ -17,6 +17,7 @@ Defaults:
   --checkouts ~/cobble-source-checkouts
 
 --dry-run lists repositories and planned operations, changing nothing locally.
+--rebuild-index refreshes the private search index after all imports succeed.
 Requires gh auth (including private-repository and Discussions read access),
 git, and python3. This script does not write to GitHub.
 HELP
@@ -26,10 +27,12 @@ org=Inky-Tech-Pty-Ltd
 store="$HOME/cobble-data"
 checkouts="$HOME/cobble-source-checkouts"
 dry_run=false
+rebuild_index=false
 
 while (($#)); do
   case "$1" in
     --dry-run) dry_run=true; shift ;;
+    --rebuild-index) rebuild_index=true; shift ;;
     --org|--store|--checkouts)
       option="$1"
       if (($# < 2)) || [[ -z "$2" ]]; then
@@ -86,6 +89,10 @@ if "$dry_run"; then
   exit 0
 fi
 
+if "$rebuild_index" && [[ ! -f "$script_dir/search_cobble.py" ]]; then
+  printf 'Missing local search builder.\n' >&2; exit 1
+fi
+
 current=setup
 trap 'code=$?; printf "Sync stopped during %s (exit %s, line %s). Earlier archived records remain.\n" "$current" "$code" "$LINENO" >&2' ERR
 mkdir -p -- "$checkouts" "$store"
@@ -134,6 +141,11 @@ for name in "${repo_names[@]}"; do
   new_versions_total=$((new_versions_total + added))
   printf 'New archived conversation versions: %s\n' "$added"
 done
+if "$rebuild_index"; then
+  current=index-refresh
+  printf '\nRefreshing private local search index.\n'
+  python3 "$script_dir/search_cobble.py" --store "$store" build
+fi
 current=complete
 printf '\nSync complete: %s repositories; %s new conversation versions.\n' "${#repo_names[@]}" "$new_versions_total"
 printf 'Source store: %s\n' "$store"
