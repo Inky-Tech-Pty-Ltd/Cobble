@@ -34,7 +34,7 @@ The room has a convenor, a chair, an agenda, and seats at the table. All the sea
 
 [See the whole meeting](docs/early-meeting-2026-11-25.md)
 
-Crucially, the room also has walls - a membrane. It can also have doors and windows, as discussed below.
+Crucially, the room also has walls - a membrane. It can have doors and windows, as discussed below.
 
 ## Modularity
 
