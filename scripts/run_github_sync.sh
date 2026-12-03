@@ -26,4 +26,4 @@ on_exit() {
 }
 trap on_exit EXIT
 
-bash "$script_dir/sync_github_corpus.sh" "$@"
+bash "$script_dir/sync_github_corpus.sh" --refresh-index "$@"
