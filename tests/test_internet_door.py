@@ -219,6 +219,63 @@ class InternetDoorTest(unittest.TestCase):
                                    {**peer_headers, "Content-Type": "application/json",
                                     "Transfer-Encoding": "chunked"})[0], 400)
 
+    def test_pilot_private_envelope_and_operator_flow(self):
+        from contextlib import redirect_stdout
+        import io
+        import sys
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location(
+            "pilot_utility", ROOT / "scripts/internet_door_pilot.py")
+        pilot = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pilot)
+        host = self.root / "cli-host"
+        guest = self.root / "cli-guest"
+
+        def command(store, *args):
+            with patch.object(pilot, "store_path", return_value=store), \\
+                    patch.object(sys, "argv", ["pilot", *args]), \\
+                    redirect_stdout(io.StringIO()) as output:
+                pilot.main()
+                return output.getvalue()
+
+        command(host, "init", "host")
+        command(guest, "init", "guest")
+        guest_id = json.loads((guest / "cobble-instance.json").read_text())["instance_id"]
+        app = WEB.create_server(host, host / "index/search.sqlite3", port=0, guest_port=0)
+        self.start(app)
+        self.start(app.guest_server)
+        gateway = self.bridge("gateway", app.guest_server.server_port,
+                              self.host_cert, self.guest_cert)
+        relay = self.bridge("relay", gateway.server_port, self.guest_cert, self.host_cert)
+        with patch.object(pilot, "HOST_PORT", app.server_port), \\
+                patch.object(pilot, "GUEST_PORT", app.guest_server.server_port):
+            output = command(host, "offer", guest_id)
+            private = host / pilot.FILE_NAME
+            self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+            envelope = json.loads(private.read_text())
+            token = envelope["invitation"]["guest_url"].split("#invite=")[1]
+            self.assertNotIn(token, output)
+            with self.assertRaises(FileExistsError):
+                command(host, "offer", guest_id)
+            # One-machine fixture only: the actual two-host pilot uses the
+            # same logical port on each host and copies the envelope unchanged.
+            envelope["invitation"]["guest_url"] = (
+                f"http://127.0.0.1:{relay.server_port}/#invite={token}")
+            dest = guest / pilot.FILE_NAME
+            dest.write_text(json.dumps(envelope))
+            dest.chmod(0o600)
+            command(guest, "import")
+            with self.assertRaises(PermissionError):
+                command(guest, "read")
+            self.assertIn("accepted", command(guest, "accept"))
+            self.assertIn("Synthetic agenda", command(guest, "read"))
+            command(guest, "post", "Synthetic CLI contribution")
+            self.assertIn("Synthetic CLI contribution", command(guest, "read"))
+            command(host, "revoke")
+            with self.assertRaises(PermissionError):
+                command(guest, "read")
+
 
 if __name__ == "__main__":
     unittest.main()
