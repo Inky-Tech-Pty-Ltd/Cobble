@@ -97,3 +97,121 @@ cross-room/expiry cases, direct invite delivery, replacement/recovery and
 costs before closing #100. No changes to existing instance identities or
 stores, no memory copying, no paid supplier calls, no firewall changes or
 deployment are part of this code increment.
+
+## Exact first two-host rehearsal (operator-supervised)
+
+Use the dedicated new store `~/cobble-internet-pilot-data` on each
+machine. The current identity implementation accepts a fixed pilot name
+list; use **Joe** (host fixture) and **Puck** (guest fixture) solely as
+synthetic role labels. Neither is the established entity or a claim of
+autonomous Puck participation. Never use Snug's real store, the VPS smoke
+store, or Rosalind's established store. No migration or changes to the
+existing workbench/tunnel. A fresh setup must refuse an existing pilot
+store rather than silently overwrite it.
+
+From the candidate worktree on each host:
+
+    cd ~/Cobble-internet-1
+    export PYTHONPATH=src:../VillageLink/prototype
+    umask 077
+
+On the VPS, initialise the host fixture and start its dedicated workbench
+in a separate terminal:
+
+    python3 scripts/internet_door_pilot.py init host
+    python3 scripts/snug_demo_web.py --store ~/cobble-internet-pilot-data --port 8891 --guest-port 8892
+
+On the client, initialise the guest fixture and retain its displayed
+non-secret instance ID:
+
+    python3 scripts/internet_door_pilot.py init guest
+
+Pair short-lived certificates. On **each** host, create a fresh private
+directory (refuse an existing directory; do not overwrite old keys):
+
+    mkdir -m 700 ~/.config/cobble-internet-pilot
+
+On the VPS (replace HOST_IP with its verified public IPv4 address):
+
+    openssl req -x509 -newkey rsa:2048 -nodes -days 7 \
+      -subj /CN=cobble-pilot-host -addext subjectAltName=IP:HOST_IP \
+      -keyout ~/.config/cobble-internet-pilot/host.key \
+      -out ~/.config/cobble-internet-pilot/host.pem
+
+On the client:
+
+    openssl req -x509 -newkey rsa:2048 -nodes -days 7 \
+      -subj /CN=cobble-pilot-guest \
+      -keyout ~/.config/cobble-internet-pilot/guest.key \
+      -out ~/.config/cobble-internet-pilot/guest.pem
+
+Both directories and private keys remain private (mode 700/600). Copy
+**only** host.pem and guest.pem across the already verified SSH
+administrative connection using scp, no agent forwarding or host-key
+verification bypass. Compare SHA-256 certificate fingerprints at origin and
+destination using:
+
+    openssl x509 -in CERTIFICATE.pem -noout -fingerprint -sha256
+
+Generate the invitation on the VPS, in another terminal, using the client
+fixture ID (not an existing instance ID):
+
+    python3 scripts/internet_door_pilot.py offer GUEST_FIXTURE_ID
+
+This writes a private envelope (mode 600) in the host pilot store.
+Transfer that one file by verified SSH/SCP to the guest pilot store
+(ensure destination absent; chmod 600). Do not show its contents or use a
+clipboard/chat. SSH is **only** the bootstrap/admin transport, never the
+actual meeting transport. On the client:
+
+    python3 scripts/internet_door_pilot.py import
+
+Pending import does not accept or fetch the meeting. Only one local
+process should operate this client pilot store; do not run a second
+workbench against it concurrently.
+
+Start the gateway locally first and verify listeners/credentials:
+
+    PYTHONPATH=src python3 -m cobble.internet_door gateway \
+      --listen 127.0.0.1 --port 9443 --target-port 8892 \
+      --cert ~/.config/cobble-internet-pilot/host.pem \
+      --key ~/.config/cobble-internet-pilot/host.key \
+      --peer-cert ~/.config/cobble-internet-pilot/guest.pem
+
+**Stop for review before exposure.** To conduct the real internet test,
+separately approve the specific port 9443, source IP restriction and
+short-lived synthetic test. Verify the client's actual egress IPv4 and
+choose the narrow firewall allow rule for that address only, not a broad
+rule. Restart the gateway on the VPS public interface, not the operator
+or raw guest listener. Record the exact firewall rule and removal command
+before adding it. No automatic startup or permanent service yet.
+
+On the client, using the same verified HOST_IP:
+
+    PYTHONPATH=src python3 -m cobble.internet_door relay \
+      --port 8892 --target-host HOST_IP --target-port 9443 \
+      --cert ~/.config/cobble-internet-pilot/guest.pem \
+      --key ~/.config/cobble-internet-pilot/guest.key \
+      --peer-cert ~/.config/cobble-internet-pilot/host.pem
+
+Run independent negative checks (unpaired TLS client, operator route,
+missing/wrong room token) before accepting. From a separate local client
+terminal in the candidate worktree:
+
+    python3 scripts/internet_door_pilot.py accept
+    python3 scripts/internet_door_pilot.py read
+    python3 scripts/internet_door_pilot.py post "Synthetic hello over the internet"
+    python3 scripts/internet_door_pilot.py read
+
+Host operator verifies guest attribution, then revokes using:
+
+    python3 scripts/internet_door_pilot.py revoke
+
+Client read and post must now refuse; verify no additional contribution
+was recorded. Stop gateway and relay and remove the exact temporary
+firewall rule. Verify only SSH remains open, and leave the synthetic
+stores for review. Do not automatically delete evidence or reuse a
+revoked invitation. Remove temporary private invitation copies and retire
+pilot keys by explicit operator decision. Record that this is a
+human-operated, asymmetric transport pilot, not automatic reciprocal
+invitation delivery or general public availability.
