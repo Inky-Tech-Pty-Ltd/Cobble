@@ -20,7 +20,9 @@ class SyncGithubCorpusTests(unittest.TestCase):
         scripts.mkdir(parents=True)
         self.sync = scripts / SOURCE.name
         shutil.copyfile(SOURCE, self.sync)
-        for name in ("import_git.py", "import_github_conversations.py"):
+        self.wrapper = scripts / "run_github_sync.sh"
+        shutil.copyfile(SOURCE.with_name(self.wrapper.name), self.wrapper)
+        for name in ("import_git.py", "import_github_conversations.py", "search_cobble.py"):
             (scripts / name).touch()
         tools = self.root / "bin"
         tools.mkdir()
@@ -42,6 +44,9 @@ printf 'git %s\n' "$*" >> "$MOCK_LOG"
         self.make_tool("python3", r'''#!/bin/sh
 printf 'python3 %s\n' "$*" >> "$MOCK_LOG"
 case "$1" in
+  */search_cobble.py)
+    if [ "${INDEX_FAIL:-}" = 1 ]; then exit 24; fi
+    ;;
   */import_github_conversations.py)
     owner="${2%/*}"
     name="${2#*/}"
@@ -56,6 +61,7 @@ esac
         self.env = dict(os.environ)
         self.env["PATH"] = f"{tools}:{os.environ['PATH']}"
         self.env["MOCK_LOG"] = str(self.log)
+        self.env["HOME"] = str(self.root)
 
     def make_tool(self, name, content):
         path = self.root / "bin" / name
@@ -69,6 +75,40 @@ esac
             "--store", str(self.store),
             "--checkouts", str(self.checkouts), *extra
         ], env=env, cwd=self.root, text=True, capture_output=True)
+
+    def run_scheduled(self, *extra, **env_overrides):
+        env = dict(self.env, **env_overrides)
+        return subprocess.run([
+            "bash", str(self.wrapper), "--store", str(self.store),
+            "--checkouts", str(self.checkouts), *extra
+        ], env=env, cwd=self.root, text=True, capture_output=True)
+
+    def test_scheduled_refresh_after_all_imports(self):
+        run = self.run_scheduled()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        commands = self.log.read_text().splitlines()
+        self.assertEqual(sum("search_cobble.py" in line for line in commands), 1)
+        self.assertTrue(commands[-1].endswith(f"search_cobble.py --store {self.store} build"))
+
+    def test_scheduled_refresh_failure_is_not_success(self):
+        run = self.run_scheduled(INDEX_FAIL="1")
+        self.assertEqual(run.returncode, 24)
+        self.assertTrue(self.store.exists())
+        logs = list((self.root / "cobble-data/logs/github-sync").glob("sync-*.log"))
+        self.assertEqual(len(logs), 1)
+        self.assertIn("index-refresh", logs[0].read_text())
+        self.assertIn("(exit=24)", logs[0].read_text())
+
+    def test_scheduled_dry_run_does_not_rebuild(self):
+        run = self.run_scheduled("--dry-run")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("python3", self.log.read_text())
+        self.assertFalse(self.store.exists())
+
+    def test_scheduled_import_failure_does_not_rebuild(self):
+        run = self.run_scheduled(GH_FAIL="1")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertNotIn("search_cobble.py", self.log.read_text())
 
     def test_dry_run_does_not_create_archive_or_checkouts(self):
         run = self.run_sync("--dry-run")
