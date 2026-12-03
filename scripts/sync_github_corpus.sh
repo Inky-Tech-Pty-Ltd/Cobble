@@ -5,7 +5,7 @@ set -Eeuo pipefail
 
 usage() {
   cat <<'HELP'
-Usage: bash scripts/sync_github_corpus.sh [--dry-run] [--org OWNER] [--store DIR] [--checkouts DIR]
+Usage: bash scripts/sync_github_corpus.sh [--dry-run] [--refresh-index] [--org OWNER] [--store DIR] [--checkouts DIR]
 
 Synchronise all GitHub repositories visible to the authenticated gh account.
 Keep disposable source checkouts separate from working repositories, then run
@@ -17,6 +17,7 @@ Defaults:
   --checkouts ~/cobble-source-checkouts
 
 --dry-run lists repositories and planned operations, changing nothing locally.
+--refresh-index rebuilds the private search index after successful ingestion.
 Requires gh auth (including private-repository and Discussions read access),
 git, and python3. This script does not write to GitHub.
 HELP
@@ -26,10 +27,12 @@ org=Inky-Tech-Pty-Ltd
 store="$HOME/cobble-data"
 checkouts="$HOME/cobble-source-checkouts"
 dry_run=false
+refresh_index=false
 
 while (($#)); do
   case "$1" in
     --dry-run) dry_run=true; shift ;;
+    --refresh-index) refresh_index=true; shift ;;
     --org|--store|--checkouts)
       option="$1"
       if (($# < 2)) || [[ -z "$2" ]]; then
@@ -137,3 +140,10 @@ done
 current=complete
 printf '\nSync complete: %s repositories; %s new conversation versions.\n' "${#repo_names[@]}" "$new_versions_total"
 printf 'Source store: %s\n' "$store"
+
+if "$refresh_index"; then
+  current=index-refresh
+  printf '\nRefreshing private search index.\n'
+  python3 "$script_dir/search_cobble.py" --store "$store" build
+  printf 'Index refresh complete.\n'
+fi
