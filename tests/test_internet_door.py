@@ -233,8 +233,8 @@ class InternetDoorTest(unittest.TestCase):
         guest = self.root / "cli-guest"
 
         def command(store, *args):
-            with patch.object(pilot, "store_path", return_value=store), \\
-                    patch.object(sys, "argv", ["pilot", *args]), \\
+            with patch.object(pilot, "store_path", return_value=store), \
+                    patch.object(sys, "argv", ["pilot", *args]), \
                     redirect_stdout(io.StringIO()) as output:
                 pilot.main()
                 return output.getvalue()
@@ -248,7 +248,7 @@ class InternetDoorTest(unittest.TestCase):
         gateway = self.bridge("gateway", app.guest_server.server_port,
                               self.host_cert, self.guest_cert)
         relay = self.bridge("relay", gateway.server_port, self.guest_cert, self.host_cert)
-        with patch.object(pilot, "HOST_PORT", app.server_port), \\
+        with patch.object(pilot, "HOST_PORT", app.server_port), \
                 patch.object(pilot, "GUEST_PORT", app.guest_server.server_port):
             output = command(host, "offer", guest_id)
             private = host / pilot.FILE_NAME
