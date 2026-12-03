@@ -12,7 +12,8 @@ from cobble.instance_identity import ID_PATTERN, load
 
 def permitted_seat(identity, speaker):
     """Snug may receive a Puck seat without relabelling its durable identity."""
-    return speaker == identity["name"] or (identity["name"] == "Snug" and speaker == "Puck")
+    return isinstance(speaker, str) and (speaker == identity.get("name") or
+                                         (identity.get("name") == "Snug" and speaker == "Puck"))
 from cobble.meeting_door import ROOM_ID, TOKEN
 
 MAX_RESPONSE = 2 * 1024 * 1024
