@@ -143,6 +143,82 @@ class InternetDoorTest(unittest.TestCase):
                                    {"Content-Type": "application/json",
                                     "X-Cobble-Room-Token": "a" * 43})[0], 403)
 
+    def test_room_scope_and_expiry(self):
+        self.operator("/api/live/post", {"room_id": "default", "text": "Public pilot agenda"})
+        created = self.operator("/api/live/rooms/create", {"title": "Unrelated private room"})
+        # Catalog returns the new room object (or a wrapper in newer versions).
+        room = created.get("room", created)
+        other = room.get("id", room.get("room_id"))
+        self.assertIsInstance(other, str)
+        self.operator("/api/live/post", {"room_id": other, "text": "PRIVATE-FIXTURE-OTHER-ROOM"})
+        issued = self.operator("/api/live/rooms/invite",
+                               {"room_id": "default", "speaker": "Sankarshan", "mode": "peer"})
+        token = issued["guest_url"].split("#invite=")[1]
+        port = self.relay.server_port
+        headers = {"X-Cobble-Room-Token": token}
+        status, snapshot = self.call(port, "/api/guest/session", headers=headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(snapshot["meeting"]["id"], "default")
+        self.assertNotIn("PRIVATE-FIXTURE-OTHER-ROOM", json.dumps(snapshot))
+        # No caller-controlled room selector may override the bearer scope.
+        self.assertEqual(self.call(port, "/api/guest/session?room_id=" + other,
+                                   headers=headers)[0], 404)
+        headers.update({"Origin": f"http://127.0.0.1:{port}",
+                        "Content-Type": "application/json"})
+        self.assertEqual(self.call(port, "/api/guest/post",
+                                   {"text": "FORGED-WRITE", "room_id": other}, headers)[0], 403)
+        invite = {k: issued[k] for k in ("room_id", "speaker", "host_instance_id",
+                                         "guest_url", "expires_utc")}
+        invite["guest_url"] = f"http://127.0.0.1:{port}/#invite={token}"
+        invite["room_id"] = other
+        inbox = InvitationInbox(self.guest)
+        inbox.receive({"recipient_id": self.guest_id["instance_id"], "host_name": "Rosalind",
+                       "title": "Tampered room", "invitation": invite})
+        with self.assertRaises(PermissionError):
+            inbox.decide(inbox.list()[0]["id"], True)
+        # Expire the synthetic host record without waiting seven days. No
+        # concurrent requests are running; the real guest guard rereads it.
+        registry = self.host / "snug/doors/invitations.json"
+        records = json.loads(registry.read_text())
+        for item in records.values():
+            item["expires_utc"] = "2000-01-01T00:00:00+00:00"
+        registry.write_text(json.dumps(records))
+        self.assertEqual(self.call(port, "/api/guest/session", headers=headers)[0], 403)
+        self.assertEqual(self.call(port, "/api/guest/post", {"text": "EXPIRED-WRITE"},
+                                   headers)[0], 403)
+
+    def test_pin_and_relay_boundary(self):
+        # A certificate can pass chain validation and still fail the pin.
+        ctx = tls_context("relay", *self.guest_cert, self.host_cert[0])
+        wrong = BridgeServer(("127.0.0.1", 0), mode="relay",
+                             target_host="127.0.0.1", target_port=self.gateway.server_port,
+                             context=ctx, pin=certificate_pin(self.other_cert[0]))
+        self.start(wrong)
+        peer_headers = {"X-Cobble-Peer": "pilot-5b"}
+        self.assertEqual(self.call(wrong.server_port, "/api/guest/identity",
+                                   headers=peer_headers)[0], 502)
+        ctx = tls_context("gateway", *self.host_cert, self.guest_cert[0])
+        wrong_gateway = BridgeServer(("127.0.0.1", 0), mode="gateway",
+                                     target_host="127.0.0.1",
+                                     target_port=self.app.guest_server.server_port,
+                                     context=ctx, pin=certificate_pin(self.other_cert[0]))
+        self.start(wrong_gateway)
+        good = tls_context("relay", *self.guest_cert, self.host_cert[0])
+        with self.assertRaises((OSError, http.client.HTTPException)):
+            self.call(wrong_gateway.server_port, "/api/guest/identity",
+                      headers=peer_headers, context=good)
+        port = self.relay.server_port
+        self.assertEqual(self.call(port, "/api/guest/identity",
+                                   headers={**peer_headers, "Host": "untrusted.example"})[0], 403)
+        self.assertEqual(self.call(port, "/api/guest/identity",
+                                   headers={**peer_headers, "Sec-Fetch-Site": "cross-site"})[0], 403)
+        self.assertEqual(self.call(port, "/api/guest/invitation", {},
+                                   {**peer_headers, "Content-Type": "application/json",
+                                    "Origin": "http://untrusted.example"})[0], 403)
+        self.assertEqual(self.call(port, "/api/guest/invitation", {},
+                                   {**peer_headers, "Content-Type": "application/json",
+                                    "Transfer-Encoding": "chunked"})[0], 400)
+
 
 if __name__ == "__main__":
     unittest.main()
