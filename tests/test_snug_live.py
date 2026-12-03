@@ -597,8 +597,8 @@ class LiveTests(unittest.TestCase):
                 thread.start()
 
             def call(port, route, body=None, token=None, guest=False,
-                     expected=200, origin=None):
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                     expected=200, origin=None, timeout=10):
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
                 headers = {"Content-Type": "application/json",
                            "Origin": origin or f"http://127.0.0.1:{port}"}
                 if guest:
@@ -757,7 +757,50 @@ class LiveTests(unittest.TestCase):
                     with self.assertRaises(PermissionError):
                         meeting_post(self.store, a, "Revoked")
                 self.assertEqual(call(guest_port, "/api/guest/session", guest=True, token=token)["speaker"], "Sankarshan")
-                call(operator_port, "/api/live/rooms/revoke", {"room_id": a})
+                # A stalled request body must not prevent the convenor from
+                # revoking the Door, and the resumed request must be denied.
+                from unittest.mock import patch
+                started, release = threading.Event(), threading.Event()
+                original_setup = guest_server.RequestHandlerClass.setup
+                class DelayedBody:
+                    def __init__(self, stream):
+                        self.stream = stream
+                    def __getattr__(self, name):
+                        return getattr(self.stream, name)
+                    def read(self, size):
+                        started.set()
+                        if not release.wait(5):
+                            raise OSError("test body read timed out")
+                        return self.stream.read(size)
+                def delayed_setup(handler):
+                    original_setup(handler)
+                    handler.rfile = DelayedBody(handler.rfile)
+                responses = []
+                def delayed_post():
+                    conn = http.client.HTTPConnection("127.0.0.1", guest_port, timeout=8)
+                    try:
+                        conn.request("POST", "/api/guest/post", body=json.dumps({"text": "late"}),
+                                     headers={"Content-Type": "application/json",
+                                              "Origin": f"http://127.0.0.1:{guest_port}",
+                                              "X-Cobble-Room-Token": token})
+                        response = conn.getresponse()
+                        responses.append(response.status)
+                        response.read()
+                    finally:
+                        conn.close()
+                with patch.object(guest_server.RequestHandlerClass, "setup", delayed_setup):
+                    worker = threading.Thread(target=delayed_post, daemon=True)
+                    worker.start()
+                    try:
+                        self.assertTrue(started.wait(3))
+                        call(operator_port, "/api/live/rooms/revoke", {"room_id": a}, timeout=2)
+                    finally:
+                        release.set()
+                        worker.join(timeout=8)
+                    self.assertFalse(worker.is_alive())
+                    self.assertEqual(responses, [403])
+                    turns = call(operator_port, "/api/live/session?room_id=" + a)["turns"]
+                    self.assertFalse(any(t["question"] == "late" for t in turns))
                 call(guest_port, "/api/guest/session", guest=True, token=token,
                      expected=403)
                 call(guest_port, "/api/guest/post",
