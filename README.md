@@ -40,7 +40,7 @@ Crucially, the room also has walls - a membrane. It can have doors and windows, 
 
 Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions, and produce minutes.
 
-When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the inputs of multiple intelligences into a single intelligent output. This means that a convenor can invite one room to take a seat in another room. In the second room, the first room is a kind of _expert system_.
+When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the inputs of multiple intelligences and generates a single intelligent output. Now we have _three_ types of intelligence - humans, AIs and rooms. We need to design the seats at the table to accommodate any type of intelligence. We want to be able to invite one room to take a seat in another. In the second room, the first room is a kind of _expert system_. It is in a position to represent the distilled knowledge of the first room, contributing that knowledge to the discussion in the second room.
 
 With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of layers of entities at many scales.
 
