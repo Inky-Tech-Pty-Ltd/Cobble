@@ -6,7 +6,7 @@ Provider sync metadata is not independent proof of recovery.
 #>
 [CmdletBinding()]
 param(
-    [string]$Config = (Join-Path $PSScriptRoot 'backup-watchdog-targets.json'),
+    [string]$Config,
     [string]$StatusDirectory = (Join-Path $env:LOCALAPPDATA 'Cobble\backup-watchdog'),
     [datetime]$AsOf = (Get-Date),
     [switch]$SelfTest,
@@ -263,6 +263,26 @@ function Invoke-CobbleSelfTest {
         $evidence = { param($t,$d,$l,$p) Get-CobbleEvidence $t $d $l $p }
         $r = Get-CobbleWatchdogReport $targets $now $reader $evidence
         if ($r.status -ne 'OK' -or @($r.targets | Where-Object status -ne 'OK').Count) { throw 'Clean fixture failed' }
+        # Exercise the installed wrapper's actual invocation: a fresh process,
+        # no -Config argument, with a config beside the copied script.
+        $child = Join-Path $root 'watchdog.ps1'
+        Copy-Item -LiteralPath $PSCommandPath -Destination $child
+        $childTarget = $targets[0] | ConvertTo-Json -Depth 5 | ConvertFrom-Json
+        $childTarget.local_days = 1
+        $childTarget.cloud_days = 1
+        [pscustomobject]@{
+            schema = 'cobble.backup-watchdog.config.v1'
+            targets = @($childTarget)
+        } | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath (Join-Path $root 'backup-watchdog-targets.json') -Encoding UTF8
+        $childReports = Join-Path $root 'child-reports'
+        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $child -StatusDirectory $childReports -AsOf '2026-12-05T07:00:00' -NoBalloon
+        if ($LASTEXITCODE -ne 0) { throw 'Default config invocation failed' }
+        $childReport = Get-Content -LiteralPath (Join-Path $childReports 'latest.json') -Raw | ConvertFrom-Json
+        if ($childReport.status -ne 'PENDING' -or $childReport.targets.Count -ne 1 -or
+            $childReport.targets[0].name -ne 'alpha' -or
+            $childReport.targets[0].archives[0].cloud_state -ne 'unknown-not-placeholder') {
+            throw 'Default config invocation produced unexpected report'
+        }
         foreach ($prefix in @('alpha','beta')) { $states["$prefix-2026-12-05-full.tar.gz.age"] = 'pending' }
         $r = Get-CobbleWatchdogReport $targets $now $reader $evidence
         if ($r.status -ne 'PENDING' -or @($r.targets | Where-Object status -ne 'PENDING').Count) { throw 'Symmetrical pending failed' }
@@ -297,6 +317,10 @@ function Invoke-CobbleSelfTest {
 if ($SelfTest) { Invoke-CobbleSelfTest; exit 0 }
 
 try {
+    # Windows PowerShell 5.1 may not populate PSScriptRoot during parameter binding.
+    if (-not $PSBoundParameters.ContainsKey('Config')) {
+        $Config = Join-Path $PSScriptRoot 'backup-watchdog-targets.json'
+    }
     $configuration = Get-Content -LiteralPath $Config -Raw | ConvertFrom-Json
     if ($configuration.schema -ne 'cobble.backup-watchdog.config.v1') { throw 'Unsupported configuration schema' }
     $reader = { param($path) Get-CobbleCloudState $path }
