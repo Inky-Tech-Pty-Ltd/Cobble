@@ -27,7 +27,12 @@ def _reference(key):
 
 class Seat:
     def __init__(self, store, name):
-        """Fail at start-up on an unknown seat or an unusable mapping."""
+        """Fail at start-up on an unknown seat or an unusable mapping.
+
+        Construction checks the configured mapping only, not the store's
+        established identity. An adapter must call ``require_habitat()``
+        before it advertises any tools.
+        """
         if not isinstance(name, str) or name not in SEAT_HABITATS:
             raise ValueError("Unknown seat")
         habitat = SEAT_HABITATS[name]
@@ -40,11 +45,16 @@ class Seat:
         self.opt_in = f"COBBLE_MCP_ALLOW_{name.upper()}_PEER_MEETINGS"
         self._folder_name = f"{name.lower()}-peer-delegations"
 
-    def _entry(self, key):
-        _reference(key)
+    def require_habitat(self):
+        """Confirm the store is the established habitat this seat is mapped to."""
         identity = load(self.store)
         if not identity or identity["name"] != self.habitat:
             raise PermissionError(f"Expected established {self.habitat} habitat")
+        return identity
+
+    def _entry(self, key):
+        _reference(key)
+        self.require_habitat()
         inbox = InvitationInbox(self.store)
         entry = inbox._entry(key, state="accepted")
         if entry["invitation"]["speaker"] != self.name:

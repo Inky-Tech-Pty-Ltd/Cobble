@@ -20,7 +20,7 @@ class PeerSeatTest(unittest.TestCase):
         (self.store / "snug/live").mkdir(parents=True)
         (self.store / "index").mkdir()
         (self.store / "index/search.sqlite3").touch()
-        identity = adopt_snug(self.store)
+        self.identity = identity = adopt_snug(self.store)
         self.inbox = InvitationInbox(self.store)
         self.inbox.receive({
             "recipient_id": identity["instance_id"],
@@ -94,10 +94,63 @@ class PeerSeatTest(unittest.TestCase):
                         bridge.read(self.store, self.key)
             self.assertFalse((self.store / "rosalind-peer-delegations").exists())
 
-    def test_habitat_is_checked(self):
+    def test_habitat_is_checked_separately_from_mapping(self):
+        self.assertEqual(Seat(self.store, "Puck").require_habitat()["name"], "Snug")
         with patch.dict(SEAT_HABITATS, {"Puck": "Joe"}):
+            seat = Seat(self.store, "Puck")  # mapping valid, store wrong: constructs
             with self.assertRaisesRegex(PermissionError, "Expected established Joe habitat"):
-                Seat(self.store, "Puck").read(self.key)
+                seat.require_habitat()
+            with self.assertRaisesRegex(PermissionError, "Expected established Joe habitat"):
+                seat.read(self.key)
+
+    def test_two_seats_delegate_independently(self):
+        with patch.dict(SEAT_HABITATS, {"Rosalind": "Snug"}):
+            self.inbox.receive({
+                "recipient_id": self.identity["instance_id"],
+                "host_name": "Joe",
+                "title": "Second synthetic meeting",
+                "invitation": {
+                    "speaker": "Rosalind",
+                    "host_instance_id": "b" * 32,
+                    "room_id": "default",
+                    "guest_url": "http://127.0.0.1:8893/#invite=" + "b" * 48,
+                    "expires_utc": "2099-01-01T00:00:00+00:00",
+                },
+            })
+            other = next(i["id"] for i in self.inbox.list() if i["id"] != self.key)
+            theirs = {**self.snapshot, "speaker": "Rosalind", "host_instance_id": "b" * 32}
+            rosalind = Seat(self.store, "Rosalind")
+            with patch.object(PeerDoor, "read", return_value=theirs):
+                self.inbox.decide(other, True)
+                rosalind.delegate(other)
+            with patch.object(PeerDoor, "read", return_value=self.snapshot):
+                bridge.delegate(self.store, self.key)
+            self.assertEqual(sorted(p.name for p in (self.store / "rosalind-peer-delegations").iterdir()),
+                             [other])
+            self.assertEqual(sorted(p.name for p in (self.store / "puck-peer-delegations").iterdir()),
+                             [self.key])
+            with patch.object(PeerDoor, "post", return_value={"ok": True}) as post:
+                self.assertEqual(rosalind.post(other, "From Rosalind"), {"ok": True})
+                self.assertEqual(bridge.post(self.store, self.key, "From Puck"), {"ok": True})
+                self.assertEqual(post.call_count, 2)
+                with self.assertRaisesRegex(PermissionError, "not a Rosalind seat"):
+                    rosalind.post(self.key, "Cross-seat")
+                with self.assertRaisesRegex(PermissionError, "not a Puck seat"):
+                    bridge.post(self.store, other, "Cross-seat")
+                with patch.dict(os.environ, {"COBBLE_MCP_ALLOW_ROSALIND_PEER_MEETINGS": "0"}):
+                    with self.assertRaisesRegex(PermissionError, "Rosalind participation disabled"):
+                        rosalind.post(other, "Disabled")
+                    bridge.post(self.store, self.key, "Puck unaffected")
+                with patch.dict(os.environ, {"COBBLE_MCP_ALLOW_PUCK_PEER_MEETINGS": "0"}):
+                    with self.assertRaisesRegex(PermissionError, "Puck participation disabled"):
+                        bridge.post(self.store, self.key, "Disabled")
+                    rosalind.post(other, "Rosalind unaffected")
+                self.assertEqual(post.call_count, 4)
+            rosalind.withdraw(other)
+            with self.assertRaisesRegex(PermissionError, "No local Rosalind delegation"):
+                rosalind.read(other)
+            with patch.object(PeerDoor, "read", return_value=self.snapshot):
+                self.assertEqual(bridge.read(self.store, self.key), self.snapshot)
 
 
 if __name__ == "__main__":
