@@ -1,0 +1,42 @@
+name: Shared Cobble backup watchdog (offline)
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/cobble_backup_watchdog.ps1'
+      - 'scripts/backup-watchdog-targets.example.json'
+      - 'scripts/send_mckay_backup_heartbeat.py'
+      - '.github/workflows/shared-backup-watchdog.yml'
+  push:
+    branches: [main, 'puck/shared-backup-watchdog']
+    paths:
+      - 'scripts/cobble_backup_watchdog.ps1'
+      - 'scripts/backup-watchdog-targets.example.json'
+      - 'scripts/send_mckay_backup_heartbeat.py'
+      - '.github/workflows/shared-backup-watchdog.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  observer:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Windows PowerShell 5.1 fixture checks
+        shell: powershell
+        run: |
+          & ./scripts/cobble_backup_watchdog.ps1 -SelfTest
+      - name: Validate example JSON
+        shell: powershell
+        run: |
+          $config = Get-Content ./scripts/backup-watchdog-targets.example.json -Raw | ConvertFrom-Json
+          if ($config.schema -ne 'cobble.backup-watchdog.config.v1' -or $config.targets.Count -ne 2) { throw 'Invalid config example' }
+  sender:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline sender checks
+        run: python3 scripts/send_mckay_backup_heartbeat.py --self-test
