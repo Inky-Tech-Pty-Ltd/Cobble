@@ -299,9 +299,9 @@ if ($SelfTest) { Invoke-CobbleSelfTest; exit 0 }
 try {
     $configuration = Get-Content -LiteralPath $Config -Raw | ConvertFrom-Json
     if ($configuration.schema -ne 'cobble.backup-watchdog.config.v1') { throw 'Unsupported configuration schema' }
-    $report = Get-CobbleWatchdogReport $configuration.targets $AsOf 
-        { param($path) Get-CobbleCloudState $path } `
-        { param($t,$d,$l,$p) Get-CobbleEvidence $t $d $l $p }
+    $reader = { param($path) Get-CobbleCloudState $path }
+    $evidence = { param($t,$d,$l,$p) Get-CobbleEvidence $t $d $l $p }
+    $report = Get-CobbleWatchdogReport $configuration.targets $AsOf $reader $evidence
 } catch {
     $report = [pscustomobject]@{
         schema = 'cobble.backup-watchdog.v1'
