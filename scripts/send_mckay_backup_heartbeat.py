@@ -190,6 +190,84 @@ def local_health_summary(check):
     return lines, alerts
 
 
+def shared_report_summary(report, today, forced_warning=None, local_health=None):
+    """Render the generic observer schema without inventing recovery assurance."""
+    warnings = []
+    labels = []
+    lines = ["Cobble nightly backup heartbeat", f"Date: {today}"]
+    states = []
+    checked = report.get("checked_at_local")
+    if not isinstance(checked, str) or checked[:10] != today:
+        warnings.append("Watchdog report is missing or stale for today's check")
+    targets = report.get("targets")
+    if not isinstance(targets, list) or not 1 <= len(targets) <= 32:
+        warnings.append("No valid watchdog target reports")
+        targets = []
+    names = set()
+
+    def messages(values):
+        if not isinstance(values, list) or any(not isinstance(x, str) for x in values):
+            raise ValueError("Invalid watchdog messages")
+        return [x.replace("\r", " ").replace("\n", " ")[:150] for x in values[:40]]
+
+    for target in targets:
+        if not isinstance(target, dict):
+            raise ValueError("Invalid watchdog target")
+        name, state = target.get("name"), target.get("status")
+        if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}", name)
+                or name.casefold() in names or state not in ("OK", "PENDING", "WARNING")):
+            raise ValueError("Invalid watchdog target identity or state")
+        names.add(name.casefold())
+        alerts = messages(target.get("alerts"))
+        pending = messages(target.get("pending"))
+        archives = target.get("archives")
+        if not isinstance(archives, list) or any(not isinstance(a, dict) for a in archives):
+            raise ValueError("Invalid watchdog archive records")
+        if ((state == "OK" and (alerts or pending)) or
+                (state == "PENDING" and (alerts or not pending)) or
+                (state == "WARNING" and not alerts) or
+                (state != "WARNING" and not archives)):
+            warnings.append(f"{name}: watchdog status contradicts its evidence")
+            state = "WARNING"
+        states.append(state)
+        labels.append(f"{name} {state}")
+        lines += ["", f"{name}: {state}", f"Archive records inspected: {len(archives)}"]
+        for alert in alerts:
+            lines.append(f"WARNING: {alert}")
+        for item in pending:
+            lines.append(f"PENDING: {item}")
+        if any(a.get("success_evidence") == "historical-not-available" for a in archives):
+            lines.append("Historical task success evidence is unavailable; file presence is not proof of generation success.")
+        if any(a.get("cloud_length_matches") is None for a in archives):
+            lines.append("Some archive lengths could not be compared with a local copy.")
+    aggregate = ("WARNING" if "WARNING" in states or not states else
+                 "PENDING" if "PENDING" in states else "OK")
+    top_alerts = messages(report.get("alerts"))
+    if report.get("status") != aggregate or (aggregate != "WARNING" and top_alerts):
+        warnings.append("Overall watchdog status contradicts the target reports")
+    if not targets:
+        warnings.extend(top_alerts)
+    if forced_warning:
+        warnings.append("Watchdog process error or unexpected exit")
+    health_lines = []
+    if local_health is not None:
+        health_lines, health_alerts = local_health_summary(local_health)
+        warnings.extend(health_alerts)
+    health = "WARNING" if warnings else aggregate
+    if warnings:
+        lines += ["", "Additional warnings:", *(f"- {a}" for a in warnings)]
+    lines += health_lines
+    lines += ["", "Windows sync-provider state is NOT independent verification of off-machine retrieval,",
+              "decryption or restoration.", "Missing a daily heartbeat is itself a reason to investigate.",
+              "This message contains no corpus contents or credentials."]
+    # Preserve the existing inbox-filter prefix; list the target states explicitly.
+    title = " | ".join(labels[:8]) or "WARNING"
+    if warnings and labels:
+        title = "WARNING | " + title
+    subject = f"Cobble backup: {title} | {today}"
+    return health, subject, "\n".join(lines) + "\n"
+
+
 def report_summary(report_path, today, forced_warning=None, local_health=None):
     """Never include private corpus contents or SMTP credentials in email."""
     alerts = []
@@ -200,6 +278,10 @@ def report_summary(report_path, today, forced_warning=None, local_health=None):
         report = json.loads(Path(report_path).read_text(encoding="utf-8-sig"))
         if not isinstance(report, dict):
             raise ValueError("Unexpected report format")
+        if report.get("schema") == "cobble.backup-watchdog.v1":
+            return shared_report_summary(report, today, forced_warning, local_health)
+        if "schema" in report:
+            raise ValueError("Unsupported watchdog report schema")
         state = report.get("status", "UNKNOWN")
         checked = report.get("checked_at_local", "not available")
         if not isinstance(checked, str) or checked[:10] != today:
@@ -312,6 +394,36 @@ def self_test():
         assert report_summary(report, today, local_health=fixture)[0] == "WARNING"
         assert report_summary(report, today, local_health={
             "local_tunnel": "unavailable", "corpus": None})[0] == "WARNING"
+        # The generic watchdog supports any named target, not just these two.
+        def target(name, state):
+            return {"name": name, "status": state,
+                    "alerts": ["Missing local backup"] if state == "WARNING" else [],
+                    "pending": ["Cloud delivery unconfirmed"] if state == "PENDING" else [],
+                    "archives": [{"cloud_length_matches": True}]}
+        generic = {"schema": "cobble.backup-watchdog.v1", "status": "PENDING",
+                   "checked_at_local": today + "T07:00:00+11:00", "alerts": [],
+                   "targets": [target("Alpha", "PENDING"), target("Beta", "PENDING")]}
+        report.write_text(json.dumps(generic), encoding="utf-8")
+        health, subject, body = report_summary(report, today)
+        assert health == "PENDING" and "Alpha PENDING | Beta PENDING" in subject
+        assert "PENDING: Cloud delivery unconfirmed" in body
+        assert report_summary(report, "2026-11-28")[0] == "WARNING"
+        assert report_summary(report, today, forced_warning=True)[0] == "WARNING"
+        generic["targets"][0] = target("Alpha", "WARNING")
+        generic["status"] = "WARNING"
+        generic["alerts"] = ["Alpha: Missing local backup"]
+        report.write_text(json.dumps(generic), encoding="utf-8")
+        assert report_summary(report, today)[0] == "WARNING"
+        generic["targets"] = [target("Alpha", "OK"), target("Beta", "OK")]
+        generic["status"], generic["alerts"] = "OK", []
+        report.write_text(json.dumps(generic), encoding="utf-8")
+        assert report_summary(report, today)[0] == "OK"
+        generic["targets"][1]["pending"] = ["unexpected pending"]
+        report.write_text(json.dumps(generic), encoding="utf-8")
+        assert report_summary(report, today)[0] == "WARNING"
+        generic["targets"] = []
+        report.write_text(json.dumps(generic), encoding="utf-8")
+        assert report_summary(report, today)[0] == "WARNING"
         report.unlink()
         assert report_summary(report, today)[0] == "WARNING"
     print("BACKUP EMAIL SELF-TEST PASS: healthy, warning, stale, forced error, missing")
