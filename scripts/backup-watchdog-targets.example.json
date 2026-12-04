@@ -1,0 +1,37 @@
+{
+  "schema": "cobble.backup-watchdog.config.v1",
+  "targets": [
+    {
+      "name": "Example local habitat",
+      "archive_prefix": "cobble",
+      "local_directory": "\\\\wsl.localhost\\Ubuntu\\home\\operator\\cobble-data-backups",
+      "cloud_directory": "%USERPROFILE%\\iCloudDrive\\CobbleBackups",
+      "first_expected_date": "2026-01-01",
+      "nominal_hour": 1,
+      "grace_hours": 24,
+      "local_days": 3,
+      "cloud_days": 30,
+      "cloud_provider": "windows_cloud_files",
+      "evidence": {
+        "kind": "success_log",
+        "directory": "logs"
+      }
+    },
+    {
+      "name": "Example retrieved habitat",
+      "archive_prefix": "peer",
+      "local_directory": "\\\\wsl.localhost\\Ubuntu\\home\\operator\\peer-backups",
+      "cloud_directory": "%USERPROFILE%\\iCloudDrive\\CobbleBackups\\Peer",
+      "first_expected_date": "2026-01-01",
+      "nominal_hour": 3,
+      "grace_hours": 24,
+      "local_days": 3,
+      "cloud_days": 30,
+      "cloud_provider": "windows_cloud_files",
+      "evidence": {
+        "kind": "scheduled_task",
+        "task_name": "Example peer backup retrieval"
+      }
+    }
+  ]
+}
