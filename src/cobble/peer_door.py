@@ -10,10 +10,16 @@ from urllib.parse import urlsplit, parse_qs
 from cobble.instance_identity import ID_PATTERN, load
 
 
+# Operator-controlled: the established habitat that may hold each hosted seat.
+# Changed only in code, never through MCP or an invitation.
+SEAT_HABITATS = {"Puck": "Snug"}
+
+
 def permitted_seat(identity, speaker):
-    """Snug may receive a Puck seat without relabelling its durable identity."""
-    return isinstance(speaker, str) and (speaker == identity.get("name") or
-                                         (identity.get("name") == "Snug" and speaker == "Puck"))
+    """A habitat may take its own seat, or a seat it hosts, without relabelling its identity."""
+    name = identity.get("name")
+    return (isinstance(speaker, str) and isinstance(name, str)
+            and (speaker == name or SEAT_HABITATS.get(speaker) == name))
 from cobble.meeting_door import ROOM_ID, TOKEN
 
 MAX_RESPONSE = 2 * 1024 * 1024
