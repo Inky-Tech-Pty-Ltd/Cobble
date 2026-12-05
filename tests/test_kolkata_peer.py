@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from cobble.instance_identity import adopt_snug
 from cobble.invitation_inbox import InvitationInbox
-from cobble.peer_door import PeerDoor, permitted_seat
+from cobble.peer_door import PeerDoor, PeerPostOutcomeUnknown, permitted_seat
 from cobble import puck_peer_bridge as bridge
 
 
@@ -69,6 +69,20 @@ class KolkataPeerTest(unittest.TestCase):
             bridge.withdraw(self.store, self.key)
             with self.assertRaises(PermissionError):
                 bridge.read(self.store, self.key)
+
+    def test_unknown_post_outcome_reaches_puck_unchanged_and_unretried(self):
+        opened = {**self.snapshot, "meeting": {**self.snapshot["meeting"],
+                                                "convenor_started": True}}
+        with patch.object(PeerDoor, "read", return_value=opened):
+            self.inbox.decide(self.key, True)
+            bridge.delegate(self.store, self.key)
+            with patch.object(PeerDoor, "_request",
+                              side_effect=PeerPostOutcomeUnknown("HTTP 502")) as request:
+                with self.assertRaises(PeerPostOutcomeUnknown) as caught:
+                    bridge.post(self.store, self.key, "Judgement")
+                request.assert_called_once()
+        self.assertNotIsInstance(caught.exception, PermissionError)
+        self.assertIn("do not retry", str(caught.exception))
 
 
 if __name__ == "__main__":
