@@ -69,27 +69,32 @@ At the smallest scale, the project is interested in the class of mathematical fu
 
 ## Code. The market for code
 
-The Cobble app includes a conventional left sidebar with menus and submenus. In the near future our intention is that all of the objects in these folders will be rooms. Right now, many of these are nearly-empty 'wishlist' items, for example: 
+The Cobble app includes a conventional left sidebar with folders and subfolders. In the future our intention is that the folders, the sidebar, and indeed instances of Cobble will be rooms. Right now, many of the folders contain nearly-empty 'wishlist' items, for example: 
 
-"Please, somebody ...  I want a room that ingests 'sensory' information across email, databases, social media and the web, and digests it into memories that are salient to the problem at hand ... I want a room that can process natural language ... I want a room that can act as an immune system for my instance of Cobble ... I want a chair that enforces Git ... I want a Cobble with my own name and logo."
+"Please, somebody ...  I want a room that ingests 'sensory' information across email, databases, social media and the web, and digests it into memories that are salient to the problem at hand ... I want a room that can process natural language ... I want a room that can act as an immune system for my instance of Cobble ... I want a room with a repo on the table and a chair that enforces Git ... I want a Cobble with my own name and logo."
 
-A mature Cobble will create a market for these wishes. The market will determine the connections and weights.
+A mature Cobble would create a market for these wishes.
 
 In the project, we make a distinction between the 'fixtures' and the 'furniture' of a room. We have a goal to ship a Cobble with zero fixtures. _Everything_ should be modular and tradeable in the market. Cobble aims for no central infrastructure at all. 
 
+The market would determine the connections and weights.
+
 ## Governance. Walls, doors and windows
 
-The walls around a room are the membrane of the entity. A convenor can install doors for the rather perilous process of admitting other entities. The doors are also code, and we imagine a brisk trade in effective doors as the centrepieces of the management of opportunity and risk. The rules at the door can, of course, include payment. An invited expert system might ask to be paid at the door. Customers who want to see what is on the table might expect to pay.
+The walls around a room are the membrane of the entity. A convenor can install doors that govern the process of admitting other entities. Doors are a big deal. They have the role of maximising opportunity and minimising risk for the entity. The doors are also code. We imagine a brisk trade in effective doors as the centrepieces of the management of opportunity and risk. The rules at the door can, of course, include payment. The existing prototype displays outbound payment estimates to Anthropic, OpenAI and Mistral. A mature Cobble would also record inbound payments. A room can have suppliers and customers.
 
-But of course you can't see what is on the table until you enter the room, and that code might be dangerous, viral. A convenor can install windows so that the intelligences outside have access to some types of information without entering the room. Windows are the place for reputational information.
+But of course a customer cannot see what is on the table until it enters a room, and that material might be dangerous, viral. A room convenor can install windows so that the intelligences outside have access to some types of information without entering the room. Windows are the place for reputational information.
 
-And of course, we imagine a brisk trade in windows, but Inky Tech has our own candidate, described in a sister-repo [Village Link](https://github.com/Inky-Tech-Pty-Ltd/VillageLink). Part of that project is a 'star credential' which (among other things) can be used to advertise referees. We are imagining a reversal of the 'www telescope' to create a 'close in web' of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. In other words, that the normal economic activity of a not-too-adventurous room is expected to be conducted within a close network of referees.
+And of course, we imagine a brisk trade in windows, but Inky Tech has its own candidate, described in a sister-repo [Village Link](https://github.com/Inky-Tech-Pty-Ltd/VillageLink). Part of that project is a 'star credential' which (among other things) can be used to advertise referees. If you think of the World Wide Web as a telescope that allows a view of a huge object, we are imagining the reversal of that telescope. We are imagining a _Close In Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in that relatively safe, highly refereed, institutionally constrained environment. This is a place where reputation matters ... and specifically reputation measured against the expectations of neighbours, of referees. 
+
+Reputation would determine the connections and weights.
 
 ## Value proposition
 
 1. Intelligence sovereignty. Reduced vulnerability to the loss of any single intelligence, AI or human.
-1. Data sovereignty. Context, ownership, memory. Layered stores of information on the table in the user's rooms.
+1. Data sovereignty. Context, ownership, (membrane), memory.
 1. Reciprocal care, networked care. _Entity A_ can run health checks to see that _Entity B_ is up, running, and properly backed-up ... and take steps if not. 
 1. Learning. An entity capable of continual learning through real-world encounters.
 1. Evolvability, modularity, code management.
+1. Trade.
 1. Reputation and governance.
