@@ -75,7 +75,7 @@ The Cobble app includes a conventional left sidebar with folders and subfolders.
 
 A mature Cobble would create a market for these wishes.
 
-In the project, we make a distinction between the 'fixtures' and the 'furniture' of a room. We have a goal to ship a Cobble with zero fixtures. _Everything_ should be modular and tradeable in the market. Cobble aims for no central infrastructure at all. 
+In the project, we make a distinction between the 'fixtures' and the 'furniture' of a room. We have a goal to ship a Cobble with zero fixtures. _Everything_ should be modular and tradeable in the market. Cobble aims to require no central infrastructure. 
 
 The market would determine the connections and weights between rooms.
 
