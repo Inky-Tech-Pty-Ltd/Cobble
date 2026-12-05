@@ -51,14 +51,25 @@ class PeerSeatTest(unittest.TestCase):
         self.assertEqual(seat._folder(), self.store / "puck-peer-delegations")
 
     def test_unknown_or_invalid_seat_fails_at_startup(self):
-        for name in ("Rosalind", "Snug", "../Puck", "puck", None, ["Puck"]):
+        for name in ("Sankarshan", "Snug", "../Puck", "puck", None, ["Puck"]):
             with self.assertRaises(ValueError):
                 Seat(self.store, name)
-        for mapping in ({"Rosalind": "Nowhere"}, {"Rosalind": "Rosalind"},
-                        {"Stranger": "Snug"}):
+        for mapping in ({"Rosalind": "Nowhere"}, {"Stranger": "Snug"},
+                        {"Rosalind": "rosalind"}):
             with patch.dict(SEAT_HABITATS, mapping, clear=True):
                 with self.assertRaises(ValueError):
                     Seat(self.store, next(iter(mapping)))
+
+    def test_a_habitat_may_take_its_own_seat(self):
+        seat = Seat(self.store, "Rosalind")
+        self.assertEqual(seat.habitat, "Rosalind")
+        self.assertEqual(seat.opt_in, "COBBLE_MCP_ALLOW_ROSALIND_PEER_MEETINGS")
+        self.assertEqual(seat._folder(), self.store / "rosalind-peer-delegations")
+        with self.assertRaisesRegex(PermissionError, "Expected established Rosalind habitat"):
+            seat.require_habitat()  # this test store is Snug's
+        with patch.dict(SEAT_HABITATS, {}, clear=True):
+            with self.assertRaises(ValueError):
+                Seat(self.store, "Rosalind")
 
     def test_permitted_seat_follows_mapping(self):
         self.assertTrue(permitted_seat({"name": "Snug"}, "Puck"))
