@@ -18,7 +18,7 @@ class WorkbenchTests(unittest.TestCase):
     def test_distance_navigation_membrane_and_room_list_remain_functional(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         expected = ('data-screen="town-square"', 'data-screen="intelligences"',
-                    'data-screen="meetings"', 'data-screen="senses"',
+                    'data-screen="meetings"', 'data-screen="senses"', 'data-screen="licences"',
                     'data-screen="membrane-doors"', 'data-screen="furniture"',
                     'id="my-meetings-toggle"', 'data-screen="memories"')
         positions = [spine.index(marker) for marker in expected]
@@ -52,6 +52,20 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn('class="membrane-cue"', self.page)
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
+
+    def test_licences_window_is_immediately_outside_membrane(self):
+        spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertRegex(spine, r'(?s)id="licences-menu".*?data-screen="licences".*?id="licence-memes".*?</details>\s*<div class="membrane-nav-group"')
+        self.assertIn("licences:'Licences'", self.page)
+        self.assertIn("'senses','licences','licence-memes','memories'", self.page)
+        screen = self.page.split('id="screen-licences"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("Draft licence rooms", screen)
+        self.assertIn("License: Memes are self-sovereign.", spine)
+        self.assertIn("$('licence-memes').onclick=()=>setScreen('licence-memes')", self.page)
+        room = self.page.split('id="screen-licence-memes"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("Memes are self-sovereign.", room)
+        self.assertIn("Legal terms have not yet been adopted", room)
+        self.assertIn("neither publishes private material nor grants new rights", screen)
 
     def test_membrane_door_and_furniture_current_windows_navigation(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
