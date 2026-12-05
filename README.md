@@ -43,7 +43,7 @@ Rooms can have _standing orders_, which govern the range of behaviour of the par
 
 When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the inputs of multiple intelligences and generates a single intelligent output. Now we have _three_ types of intelligence - humans, AIs and rooms. We need to design the seats at the table to accommodate any type of intelligence. We want to be able to invite one room to take a seat in another. In the second room, the first room is a kind of _expert system_. It is in a position to represent the distilled knowledge of the first room, contributing that knowledge to the discussion in the second room.
 
-With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of organisations that work with layers of entities at many scales.
+With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of organisations and other entities at many scales.
 
 <figure>
   <img
