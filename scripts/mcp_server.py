@@ -24,6 +24,7 @@ from cobble.remote_ops import (
 from cobble.puck_github_writer import submit_write as dispatch_puck_write
 from cobble.github_discussion_writer import post_discussion_comment as post_puck_discussion
 from cobble.puck_meeting_bridge import meeting_read, meeting_post
+from cobble import puck_peer_bridge
 from cobble.memory_access import (
     get_trace as read_trace,
     inspect_star as read_star,
@@ -204,6 +205,21 @@ def puck_meeting_post(room_id: str, text: str) -> dict:
     disclose private chat or memories without the convenor's permission.
     """
     return meeting_post(store(), room_id, text)
+
+
+@mcp.tool()
+def puck_peer_meeting_read(invitation_id: str) -> dict:
+    """Read a remotely hosted meeting explicitly delegated to Puck locally.
+
+    The reference is an inbox ID, never a bearer or URL.
+    """
+    return puck_peer_bridge.read(store(), invitation_id)
+
+
+@mcp.tool()
+def puck_peer_meeting_post(invitation_id: str, text: str) -> dict:
+    """Table deliberate text in a delegated peer meeting; do not retry writes."""
+    return puck_peer_bridge.post(store(), invitation_id, text)
 
 
 @mcp.tool()
