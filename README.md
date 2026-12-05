@@ -98,7 +98,7 @@ This is a place where reputation matters ... and specifically reputation measure
 ## Value proposition
 
 1. Intelligence sovereignty. Reduced vulnerability to the loss of any single intelligence, AI or human.
-1. Data sovereignty. Context, ownership, (membrane), memory.
+1. Data sovereignty. Context, ownership, (membrane,) memory.
 1. Reciprocal care, networked care. _Entity A_ can run checks to see that _Entity B_ is up, running, and healthy ... and take steps if not. 
 1. Learning. An entity capable of continual learning through real-world encounters.
 1. Evolvability, modularity, code management.
