@@ -125,6 +125,22 @@ instance boundary.
 
 ### Workspace navigation
 
+#### Licences
+
+The **Licences** entry sits immediately outside the Membrane, below Senses.
+A licence is conceived as a Window onto the terms under which an artefact
+(room, furniture, or the app itself) is offered. Licences may be competing
+rooms with their own provenance and versions, rather than a universal
+licensing policy prescribed by Cobble.
+
+The initial commercial design intends to permit redistribution, including
+at zero price, and modification and resale at independently chosen prices,
+subject to the actual applicable licence and third-party rights. This is a
+design intention, not a new legal licence. It does not convey private
+memories or rights to other people's material. The prototype navigation is
+an honest empty state: no licence registry, publishing endpoint, or payment
+mechanism is installed by opening it.
+
 #### Membrane
 
 **Furniture is the catalogue; Membrane is the installation.** The Membrane

@@ -18,7 +18,7 @@ class WorkbenchTests(unittest.TestCase):
     def test_distance_navigation_membrane_and_room_list_remain_functional(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         expected = ('data-screen="town-square"', 'data-screen="intelligences"',
-                    'data-screen="meetings"', 'data-screen="senses"',
+                    'data-screen="meetings"', 'data-screen="senses"', 'data-screen="licences"',
                     'data-screen="membrane-doors"', 'data-screen="furniture"',
                     'id="my-meetings-toggle"', 'data-screen="memories"')
         positions = [spine.index(marker) for marker in expected]
@@ -52,6 +52,15 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn('class="membrane-cue"', self.page)
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
+
+    def test_licences_window_is_immediately_outside_membrane(self):
+        spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertRegex(spine, r'data-screen="licences"[^\n]*>Licences</span></button>\s*<div class="membrane-nav-group"')
+        self.assertIn("licences:'Licences'", self.page)
+        self.assertIn("'senses','licences','memories'", self.page)
+        screen = self.page.split('id="screen-licences"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("No licence rooms registered", screen)
+        self.assertIn("neither publishes private material nor grants new rights", screen)
 
     def test_membrane_door_and_furniture_current_windows_navigation(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
