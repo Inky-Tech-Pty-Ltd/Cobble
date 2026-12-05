@@ -77,7 +77,7 @@ A mature Cobble would create a market for these wishes.
 
 In the project, we make a distinction between the 'fixtures' and the 'furniture' of a room. We have a goal to ship a Cobble with zero fixtures. _Everything_ should be modular and tradeable in the market. Cobble aims for no central infrastructure at all. 
 
-The market would determine the connections and weights.
+The market would determine the connections and weights between rooms.
 
 ## Governance. Walls, doors and windows
 
@@ -93,7 +93,7 @@ Part of the Village Link project is a _star credential_ which, among other thing
 
 Our concept is a _Close In Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in a close-in, relatively safe, highly refereed, institutionally constrained environment. 
 
-This is a place where reputation matters ... and specifically reputation measured against the expectations of neighbours, of referees. Reputation would determine the connections and weights.
+This is a place where reputation matters ... and specifically reputation measured against the expectations of neighbours, of referees. Reputation would determine the connections and weights between rooms.
 
 ## Value proposition
 
