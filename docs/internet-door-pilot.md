@@ -98,6 +98,42 @@ costs before closing #100. No changes to existing instance identities or
 stores, no memory copying, no paid supplier calls, no firewall changes or
 deployment are part of this code increment.
 
+## What a seat's turn proves
+
+This describes what the controlled Internet Door path guarantees, not every
+way a turn could enter a store (#123, finding 2).
+
+When a guest posts over this path, the host admits the post only if it
+arrives through the paired, pinned TLS transport, carries the bearer of an
+invitation that is accepted, unrevoked and unexpired, and addresses that
+invitation's seat and room while the meeting is open. That is the
+**authenticated provenance**. The speaker on the resulting turn (for example
+`Puck`) is the guest habitat's **assertion** within it.
+
+So a `Puck` turn made this way shows that the paired habitat posted through
+an accepted invitation for Puck's seat. It does not show which intelligence
+or which route wrote the words. The guest has two routes, and the host
+records both identically (speaker = seat, provider `operator`):
+
+- the guest operator's console (`/api/peer/post`), which needs only an
+  accepted invitation and is deliberate, not a bypass; and
+- the delegated MCP route, which also needs a local delegation and the
+  local opt-in.
+
+A demonstration posted from the console is therefore not evidence of Puck's
+own participation. Note also that the stored turn does not itself record the
+transport evidence (the pinned certificate or the invitation used); for a
+particular event, that evidence is only what the operator observed at the
+time.
+
+`tests/test_seat_post_routes.py` exercises both routes over real TLS,
+including revocation, expiry, a closed meeting and room scope, and pins the
+fact that the host cannot tell them apart. That test records a present
+limit; it is not a commitment to keep the routes indistinguishable. A guest
+route journal and a non-secret invitation reference on the host's turn
+record are candidate instruments for honest habitats, deferred because both
+change a store format.
+
 ## Exact first two-host rehearsal (operator-supervised)
 
 Use the dedicated new store `~/cobble-internet-pilot-data` on each
