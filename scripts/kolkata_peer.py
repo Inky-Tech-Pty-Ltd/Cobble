@@ -6,12 +6,14 @@ import stat
 from pathlib import Path
 
 from cobble.invitation_inbox import InvitationInbox
-from cobble.puck_peer_bridge import delegate, withdraw
+from cobble.peer_seat import Seat
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store", type=Path, default=Path.home() / "cobble-data")
+    parser.add_argument("--seat", default="Puck",
+                        help="seat to delegate to or withdraw from (default: Puck)")
     sub = parser.add_subparsers(dest="action", required=True)
     imp = sub.add_parser("import")
     imp.add_argument("file", type=Path)
@@ -33,10 +35,12 @@ def main():
     elif args.action == "accept":
         print(inbox.decide(args.id, True))
     elif args.action == "delegate":
-        delegate(args.store, args.id)
-        print("Delegated to Puck.")
+        seat = Seat(args.store, args.seat)
+        seat.require_habitat()
+        seat.delegate(args.id)
+        print(f"Delegated to {seat.name}.")
     else:
-        withdraw(args.store, args.id)
+        Seat(args.store, args.seat).withdraw(args.id)
         print("Local delegation withdrawn.")
 
 
