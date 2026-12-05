@@ -17,6 +17,15 @@ def permitted_seat(identity, speaker):
 from cobble.meeting_door import ROOM_ID, TOKEN
 
 MAX_RESPONSE = 2 * 1024 * 1024
+TIMEOUT = 5
+
+
+class PeerPostOutcomeUnknown(RuntimeError):
+    """A contribution may have been tabled in the host room; do not retry."""
+    def __init__(self, reason):
+        super().__init__(f"Unverified post outcome ({reason}). It may have been recorded: "
+                         "read the meeting before deciding; do not retry automatically.")
+        self.reason = reason
 
 
 class PeerDoor:
@@ -46,7 +55,14 @@ class PeerDoor:
         self._speaker = invitation["speaker"]
 
     def _request(self, path, text=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        """GET is read-only, so any failure is a refusal or a plain error.
+
+        A POST that does not come back as a verified 200 may still have been
+        recorded: the host can fail after its durable write (and answer 403),
+        and the gateway or relay answer 502 after an upstream failure. So every
+        such POST outcome is reported as unknown, never as a refusal.
+        """
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=TIMEOUT)
         headers = {"X-Cobble-Room-Token": self._token}
         try:
             if text is None:
@@ -56,14 +72,26 @@ class PeerDoor:
                                 "Content-Type": "application/json"})
                 conn.request("POST", path, json.dumps({"text": text}), headers)
             response = conn.getresponse()
-            if response.status != 200:
-                raise PermissionError("Peer Door refused the request")
+            status = response.status
             raw = response.read(MAX_RESPONSE + 1)
+        except (OSError, http.client.HTTPException) as error:
+            if text is None:
+                raise
+            raise PeerPostOutcomeUnknown("no response") from error
+        finally:
+            conn.close()
+        if status != 200:
+            if text is None:
+                raise PermissionError("Peer Door refused the request")
+            raise PeerPostOutcomeUnknown(f"HTTP {status}")
+        try:
             if len(raw) > MAX_RESPONSE:
                 raise ValueError("Peer response exceeds pilot limit")
             return json.loads(raw)
-        finally:
-            conn.close()
+        except ValueError:
+            if text is None:
+                raise
+            raise PeerPostOutcomeUnknown("unreadable response") from None
 
     def read(self):
         data = self._request("/api/guest/session")
@@ -76,8 +104,15 @@ class PeerDoor:
     def post(self, text):
         if not isinstance(text, str) or not 0 < len(text.strip()) <= 2000:
             raise ValueError("Contribution must be 1–2000 characters")
-        self.read()  # Verify the invited seat before a deliberate write.
+        # Verify the invited seat before a deliberate write. Refusals the
+        # read-only snapshot can show are definite; once the POST is sent,
+        # anything short of a verified 200 is an unknown outcome.
+        meeting = self.read().get("meeting", {})
+        if meeting.get("state") == "closed":
+            raise PermissionError("This meeting is closed")
+        if not meeting.get("convenor_started"):
+            raise PermissionError("Waiting for convenor's opening agenda")
         result = self._request("/api/guest/post", text)
-        if result.get("speaker") != self._speaker:
-            raise RuntimeError("Unverified post outcome; do not retry automatically")
+        if not isinstance(result, dict) or result.get("speaker") != self._speaker:
+            raise PeerPostOutcomeUnknown("unexpected response")
         return result
