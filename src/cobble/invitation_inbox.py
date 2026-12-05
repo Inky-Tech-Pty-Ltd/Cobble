@@ -15,7 +15,7 @@ import threading
 from datetime import datetime, timezone
 
 from cobble.instance_identity import ID_PATTERN, PILOT_NAMES, load
-from cobble.peer_door import PeerDoor
+from cobble.peer_door import PeerDoor, permitted_seat
 
 MAX_INVITATIONS = 64
 MAX_ENVELOPE = 4096
@@ -42,7 +42,7 @@ def local_request(port, path, data=None):
 
 def recipient(port, speaker):
     info = local_request(port, "/api/guest/identity")
-    if (not isinstance(info, dict) or info.get("name") != speaker
+    if (not isinstance(info, dict) or not permitted_seat(info, speaker)
             or not isinstance(info.get("instance_id"), str)
             or not ID_PATTERN.fullmatch(info["instance_id"])):
         raise PermissionError("Recipient identity does not match the requested seat")
