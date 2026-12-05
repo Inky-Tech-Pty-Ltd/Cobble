@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from cobble.instance_identity import adopt_snug, provision
 from cobble.invitation_inbox import InvitationInbox
-from cobble.peer_door import PeerDoor
+from cobble.peer_door import PeerDoor, PeerPostOutcomeUnknown
 from cobble.seat_adapter import FIELD_CHARS, MAX_LIMIT, PAGE_CHARS, SeatAdapter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,7 +135,8 @@ class SeatAdapterTest(unittest.TestCase):
             self.assertEqual(self.adapter.meeting_post(self.key, "Judgement"),
                              {"status": "posted", "speaker": "Rosalind", "turn_id": "t9"})
             post.assert_called_once_with("Judgement")
-        for failure in (RuntimeError("unverified"), TimeoutError(), OSError("reset")):
+        for failure in (PeerPostOutcomeUnknown("HTTP 403"), PeerPostOutcomeUnknown("no response"),
+                        RuntimeError("unverified"), TimeoutError(), OSError("reset")):
             with patch.object(PeerDoor, "read", return_value=self.snapshot), \
                     patch.object(PeerDoor, "post", side_effect=failure) as post:
                 outcome = self.adapter.meeting_post(self.key, "Judgement")
