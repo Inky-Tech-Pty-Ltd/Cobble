@@ -67,7 +67,7 @@ At the smallest scale, the project is interested in the class of mathematical fu
   />
 </figure>
 
-## Code
+## Code. The market for code
 
 The Cobble app includes a conventional left sidebar with menus and submenus. In the near future our intention is that all of the objects in these folders will be rooms. Right now, many of these are nearly-empty 'wishlist' items, for example: 
 
