@@ -37,7 +37,7 @@ class Seat:
             raise ValueError("Unknown seat")
         habitat = SEAT_HABITATS[name]
         if (not SEAT_NAME.fullmatch(name) or name not in PILOT_NAMES
-                or habitat not in PILOT_NAMES or habitat == name):
+                or habitat not in PILOT_NAMES):
             raise ValueError("Invalid seat mapping")
         self.store = store
         self.name = name

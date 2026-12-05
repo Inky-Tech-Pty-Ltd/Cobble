@@ -12,7 +12,10 @@ from cobble.instance_identity import ID_PATTERN, load
 
 # Operator-controlled: the established habitat that may hold each hosted seat.
 # Changed only in code, never through MCP or an invitation.
-SEAT_HABITATS = {"Puck": "Snug"}
+# Operator-controlled: which established habitat may take which seat.
+# A habitat may take its own seat (Rosalind in Rosalind's habitat), or host
+# another named seat (Puck in Snug, the legacy name of Puck in the Wild).
+SEAT_HABITATS = {"Puck": "Snug", "Rosalind": "Rosalind"}
 
 
 def permitted_seat(identity, speaker):
