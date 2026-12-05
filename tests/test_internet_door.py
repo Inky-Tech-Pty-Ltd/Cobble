@@ -8,7 +8,13 @@ import ssl
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
+from unittest.mock import patch
+
+from cobble import peer_door
+from cobble.peer_door import PeerPostOutcomeUnknown
+from cobble.snug_live import LiveChatService
 
 from cobble.instance_identity import provision
 from cobble.internet_door import BridgeServer, certificate_pin, tls_context
@@ -118,6 +124,68 @@ class InternetDoorTest(unittest.TestCase):
             inbox.session(key)
         with self.assertRaises(PermissionError):
             inbox.post(key, "Must be denied")
+
+    def accepted_inbox(self):
+        self.operator("/api/live/post", {"room_id": "default", "text": "Synthetic agenda"})
+        issued = self.operator("/api/live/rooms/invite",
+                               {"room_id": "default", "speaker": "Sankarshan", "mode": "peer"})
+        token = issued["guest_url"].split("#invite=")[1]
+        invite = {k: issued[k] for k in ("room_id", "speaker", "host_instance_id",
+                                         "guest_url", "expires_utc")}
+        invite["guest_url"] = f"http://127.0.0.1:{self.relay.server_port}/#invite={token}"
+        inbox = InvitationInbox(self.guest)
+        inbox.receive({"recipient_id": self.guest_id["instance_id"], "host_name": "Rosalind",
+                       "title": "Synthetic meeting", "invitation": invite})
+        key = inbox.list()[0]["id"]
+        inbox.decide(key, True)
+        return inbox, key
+
+    def assert_tabled_once(self, inbox, key, text):
+        turns = inbox.session(key)["turns"]
+        self.assertEqual(json.dumps(turns).count(text), 1)
+
+    def test_host_failure_after_write_is_unknown_not_refused(self):
+        # The host answers 403 when anything raises after its durable write
+        # (directory fsync, temp cleanup, re-reading turns). That 403 must not
+        # reach the guest as a refusal, or a retry would duplicate the post.
+        inbox, key = self.accepted_inbox()
+        original = LiveChatService.post_operator
+
+        def fail_after_write(service, **kwargs):
+            original(service, **kwargs)
+            raise OSError("Synthetic failure after the durable write")
+
+        with patch.object(LiveChatService, "post_operator", fail_after_write):
+            with self.assertRaises(PeerPostOutcomeUnknown) as caught:
+                inbox.post(key, "TABLED-DESPITE-403")
+        self.assertNotIsInstance(caught.exception, PermissionError)
+        self.assertEqual(caught.exception.reason, "HTTP 403")
+        self.assert_tabled_once(inbox, key, "TABLED-DESPITE-403")
+
+    def test_lost_post_response_is_unknown_not_refused(self):
+        inbox, key = self.accepted_inbox()
+        original = LiveChatService.post_operator
+
+        def slow_after_write(service, **kwargs):
+            result = original(service, **kwargs)
+            time.sleep(2)
+            return result
+
+        with patch.object(LiveChatService, "post_operator", slow_after_write), \
+                patch.object(peer_door, "TIMEOUT", 1):
+            with self.assertRaises(PeerPostOutcomeUnknown) as caught:
+                inbox.post(key, "TABLED-RESPONSE-LOST")
+        self.assertEqual(caught.exception.reason, "no response")
+        time.sleep(1.5)  # Let the delayed host request finish before reading.
+        self.assert_tabled_once(inbox, key, "TABLED-RESPONSE-LOST")
+
+    def test_refusals_before_any_write_stay_refusals(self):
+        # Revocation is caught by the read-only preflight, so it remains a
+        # definite PermissionError rather than an unknown outcome.
+        inbox, key = self.accepted_inbox()
+        self.operator("/api/live/rooms/revoke", {"room_id": "default", "speaker": "Sankarshan"})
+        with self.assertRaises(PermissionError):
+            inbox.post(key, "NEVER-SENT")
 
     def test_route_token_and_certificate_denials(self):
         port = self.relay.server_port
