@@ -138,8 +138,15 @@ at zero price, and modification and resale at independently chosen prices,
 subject to the actual applicable licence and third-party rights. This is a
 design intention, not a new legal licence. It does not convey private
 memories or rights to other people's material. The prototype navigation is
-an honest empty state: no licence registry, publishing endpoint, or payment
+a navigable prototype: no licence registry, publishing endpoint, or payment
 mechanism is installed by opening it.
+
+##### License: Memes are self-sovereign.
+
+The first child room is named **License: Memes are self-sovereign.** It
+contains the principle only, not an operative legal instrument. This
+sidebar hierarchy is a presentation prototype, not yet a persisted room
+serialization or a filesystem-backed room registry.
 
 #### Membrane
 
