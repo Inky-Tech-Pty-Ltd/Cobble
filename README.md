@@ -32,7 +32,8 @@ The room has a convenor, a chair, an agenda, and seats at the table. The seats c
   />
 </figure>
 
-[See the whole meeting](docs/early-meeting-2026-11-25.md)
+* [See the whole meeting](docs/early-meeting-2026-11-25.md)
+* [See the first over-the-internet meeting](https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/first-three-way-meeting-2026-12-05.md)
 
 Crucially, the room also has walls - a membrane. It can have doors and windows, as discussed below.
 
