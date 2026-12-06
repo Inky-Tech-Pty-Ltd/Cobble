@@ -8,6 +8,18 @@ import json
 from urllib.parse import urlsplit, parse_qs
 
 from cobble.instance_identity import ID_PATTERN, load
+
+
+# Operator-controlled: the established habitat that may hold each hosted seat.
+# Changed only in code, never through MCP or an invitation.
+SEAT_HABITATS = {"Puck": "Snug"}
+
+
+def permitted_seat(identity, speaker):
+    """A habitat may take its own seat, or a seat it hosts, without relabelling its identity."""
+    name = identity.get("name")
+    return (isinstance(speaker, str) and isinstance(name, str)
+            and (speaker == name or SEAT_HABITATS.get(speaker) == name))
 from cobble.meeting_door import ROOM_ID, TOKEN
 
 MAX_RESPONSE = 2 * 1024 * 1024
@@ -19,7 +31,7 @@ class PeerDoor:
         if not local:
             raise PermissionError("Provision a named local instance first")
         if (not isinstance(invitation, dict)
-                or invitation.get("speaker") != local["name"]
+                or not permitted_seat(local, invitation.get("speaker"))
                 or not isinstance(invitation.get("host_instance_id"), str)
                 or not ID_PATTERN.fullmatch(invitation["host_instance_id"])
                 or invitation["host_instance_id"] == local["instance_id"]
@@ -37,7 +49,7 @@ class PeerDoor:
         self._token = tokens["invite"][0]
         self._host_id = invitation["host_instance_id"]
         self._room_id = invitation["room_id"]
-        self._speaker = local["name"]
+        self._speaker = invitation["speaker"]
 
     def _request(self, path, text=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
