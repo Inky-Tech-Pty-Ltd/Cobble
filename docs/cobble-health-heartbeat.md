@@ -6,7 +6,12 @@ Change only the heartbeat trigger from 09:00 to 07:00 Sydney local time.
 A missing heartbeat is still not detectable by McKay if McKay fails.
 
 The sender appends aggregate local corpus status, disk capacity, and a bounded
-localhost tunnel readiness probe to the existing email. A failed local probe
+localhost tunnel readiness and control-plane probes to the existing email. The
+control-plane check reports `ok` only when its status is `ok` and its
+consecutive-failure count is zero; malformed or incomplete responses remain
+unknown. An unconfirmed control plane produces a warning even if readiness is
+green. An `ok` reflects the endpoint's self-report, not independent proof of
+control-plane connectivity or a remote round trip. A failed local probe
 or stale/missing corpus becomes a WARNING; untested paths are explicitly named.
 No private text, paid calls, automatic restart, remote probe, or credential
 changes. The fixed child process uses the current ~/Cobble checkout and a

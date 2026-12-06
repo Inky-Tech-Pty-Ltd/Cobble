@@ -26,6 +26,39 @@ DEFAULT_CONFIG = Path.home() / ".config" / "cobble" / "backup-heartbeat.json"
 EMAIL_RE = re.compile(r"^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$")
 
 
+def control_plane_health():
+    """Observe only the local tunnel control plane, not remote reachability."""
+    conn = http.client.HTTPConnection("127.0.0.1", 8080, timeout=3)
+    try:
+        conn.request("GET", "/health/control-plane")
+        response = conn.getresponse()
+        if response.status != 200:
+            return "unavailable"
+        raw = response.read(16385)
+        if len(raw) > 16384:
+            return "unknown"
+        data = json.loads(raw)
+        if not isinstance(data, dict) or not isinstance(data.get("status"), str):
+            return "unknown"
+        if data["status"] != "ok":
+            return "not_ok"
+        details = data.get("details")
+        if not isinstance(details, dict):
+            return "unknown"
+        failures = details.get("consecutive_failures")
+        if type(failures) is not int or failures < 0:
+            return "unknown"
+        if failures:
+            return "not_ok"
+        return "ok"
+    except (ValueError, UnicodeError):
+        return "unknown"
+    except (OSError, http.client.HTTPException):
+        return "unavailable"
+    finally:
+        conn.close()
+
+
 def _require_email(value):
     if not isinstance(value, str) or not EMAIL_RE.fullmatch(value):
         raise ValueError("Invalid email address")
@@ -141,6 +174,7 @@ def collect_local_health():
         pass
     finally:
         conn.close()
+    result["control_plane"] = control_plane_health()
     return result
 
 
@@ -153,6 +187,13 @@ def local_health_summary(check):
     else:
         alerts.append("Local MCP tunnel readiness failed")
         lines.append("Local MCP tunnel readiness: not confirmed")
+    control = check.get("control_plane")
+    if control == "ok":
+        lines.append("Local tunnel control plane reports ok (not a remote round trip)")
+    else:
+        label = control if control in ("not_ok", "unavailable", "unknown") else "unknown"
+        alerts.append("Local tunnel control plane not confirmed")
+        lines.append(f"Local tunnel control plane: {label}")
     try:
         corpus = check["corpus"]
         if corpus["body"]["state"] != "local_store_reachable":
@@ -314,6 +355,7 @@ def report_summary(report_path, today, forced_warning=None, local_health=None):
         "Cobble nightly backup heartbeat",
         f"Date: {today}",
         f"Health: {health}",
+        "Health reflects only checks performed; see untested paths below.",
         f"Windows watchdog status: {state}",
         f"Watchdog checked: {checked}",
         f"Archive records inspected: {total}",
@@ -380,7 +422,7 @@ def self_test():
                    for name in ("chatgpt", "github")}
         sources.update({name: {"indexed": 2, "freshness": "not_checked"}
                         for name in ("inkytech", "villagelink")})
-        fixture = {"local_tunnel": "ready", "corpus": {
+        fixture = {"local_tunnel": "ready", "control_plane": "ok", "corpus": {
             "body": {"state": "local_store_reachable",
                      "disk_free_bytes": 75, "disk_total_bytes": 100},
             "index": {"state": "readable"},
