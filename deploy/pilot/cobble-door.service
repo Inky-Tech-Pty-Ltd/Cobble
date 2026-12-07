@@ -1,0 +1,24 @@
+# TEMPLATE — Internet Door gateway for the pilot (Loch).
+# Reconstructed from Puck's handover of 8 Dec 2026; reconcile against the
+# live unit (`systemctl cat cobble-door`) before using. See README.md.
+# Replace @CHECKOUT@ with the reviewed Cobble checkout.
+[Unit]
+Description=Cobble Internet Door gateway (pilot)
+Requires=cobble-room.service
+After=cobble-room.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cobbler
+WorkingDirectory=@CHECKOUT@
+EnvironmentFile=/etc/cobble/door.env
+ExecStart=/usr/bin/python3 -m cobble.internet_door gateway --listen ${DOOR_LISTEN} --port ${DOOR_PORT} --target-port ${DOOR_TARGET_PORT} --cert ${DOOR_CERT} --key ${DOOR_KEY} --peer-cert ${DOOR_PEER_CERT}
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
