@@ -1,7 +1,7 @@
 # ADR-006: Cobble is a room furnished with rooms
 
 **Date:** 6 December 2026 (Sydney)  
-**Status:** Proposed for review (room model agreed in #120; default composition and participant/service distinction agreed by Joe and Puck on 6 December)  
+**Status:** Proposed for review (room model agreed in #120; default composition revised by Joe on 8 December; participant/service distinction reviewed by Rosalind)  
 **Project:** Cobble  
 **Related:** [#117 — portable rooms](https://github.com/Inky-Tech-Pty-Ltd/Cobble/issues/117), [#120 — room wrapper and composition](https://github.com/Inky-Tech-Pty-Ltd/Cobble/issues/120), [ADR-002](002-memory-native-membrane-and-social-economy.md), [ADR-004](004-cobble-as-intelligence-supplier.md)
 
@@ -22,7 +22,8 @@ The earlier discussion in #120 established agreement between Joe, Puck and
 Rosalind on the recursive room model, replaceable defaults, explicit
 admission and allowed contents, and zero fixtures as a design challenge.
 The following refinements arose from Joe and Puck's inspection of the
-fresh instance; Rosalind's review of these refinements is invited.
+fresh instance, Rosalind's review in #133, and Joe's revised five-room
+sketch of 8 December.
 
 ## Decision
 
@@ -38,39 +39,41 @@ other rooms. A file need not be a room. A menu's navigation to an object does
 not imply ownership, containment or authority over that object. The portable
 .room representation is an open design question under #117; this decision
 does not select a serialization or require a particular filesystem layout.
+Git is one possible pluggable room protocol, not the universal room format;
+Git refs and path filters are not access controls.
 
 ### 2. Our initial interface is a composition of five rooms
 
-The default Inky Tech Cobble instance has five immediate interface rooms:
+The initial Inky Tech Cobble interface can be composed of five immediate
+rooms, corresponding to the five regions marked in Joe's 8 December sketch:
 
 ```text
 Cobble (enclosing room)
-├── Logo
-├── Name
-├── Left sidebar
+├── Identity (logo and name)
+├── Left sidebar (navigation)
 ├── Main workspace
-└── Right sidebar
+├── Composer (contributions)
+└── Right sidebar (participants and services)
 ```
 
-```text
-+-----------------------------------------------+
-| +----------+ +-----------------+ +----------+ |
-| | Logo     | |                 | |          | |
-| +----------+ |                 | |          | |
-| +----------+ |                 | |          | |
-| | Name     | | Main workspace  | | Right    | |
-| +----------+ |                 | | sidebar  | |
-| +----------+ |                 | |          | |
-| | Left     | |                 | |          | |
-| | sidebar  | |                 | |          | |
-| +----------+ +-----------------+ +----------+ |
-+-----------------------------------------------+
-```
+![Cobble's current interface with five regions outlined in blue: identity, navigation, main workspace, composer, and intelligences](../assets/cobble-app-in-five-rooms.png)
+
+*Cobble app in five rooms — a working sketch of the intended decomposition
+of the current interface, not a claim that the five rooms are already
+independently implemented.*
+
+The logo and name now share an identity presentation room; neither is a
+proof of identity. The composer is a room in its own right, distinct from
+the workspace in which contributions are displayed. The enclosing room
+coordinates them; a contribution is subject to the receiving room's
+standing orders and authority, not the composer's presentation.
 
 Setup and Help belong under Furniture in our default left sidebar rather
 than occupying privileged application-level positions. Help itself is
-replaceable; the initial Help can refer to the repository. Logo and Name
-are independently replaceable rooms, not proofs of identity.
+replaceable; the initial Help can refer to the repository. An authorised
+operator must nevertheless have a recovery route to Setup independent of
+any replaceable sidebar, so that a broken or hostile sidebar cannot
+prevent restoration of the default.
 
 The five are immediate children of the **default interface composition**,
 not an exhaustive list of the entity's memories, meetings, resources or
@@ -128,7 +131,10 @@ The same intelligence may be a participant in one room and a service
 in another, or change its relationship with a room without changing
 its identity. The convenor's admission decision, not inferred
 consciousness, substrate, autonomy or sophistication, determines the
-relationship. Locally known connection types may inform defaults, but
+relationship. A participant may see the authorised projection of the table
+under the standing orders; a service receives only the inputs it is
+explicitly called with. Who may call a service, and what it may spend,
+are governed separately. Locally known connection types may inform defaults, but
 a remote Door need not reveal the nature of the intelligence behind it.
 
 ### 5. Presentation is not authority
@@ -192,6 +198,10 @@ or dynamically installed sidebars.
    acquire room-voice, execution or disclosure rights by changing the UI?
 6. Can an independent implementation read or operate on portable rooms
    without requiring Inky Tech's central infrastructure?
+7. After an authorised operator installs a left sidebar that is broken or
+   suppresses Setup, can an authorised operator (and only an authorised
+   operator) still reach Setup and restore the default without editing
+   files by hand?
 
 ## Open decisions
 
