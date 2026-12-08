@@ -148,6 +148,12 @@ contains the principle only, not an operative legal instrument. This
 sidebar hierarchy is a presentation prototype, not yet a persisted room
 serialization or a filesystem-backed room registry.
 
+#### Calendar
+
+**Calendar** sits below Furniture and immediately above My meetings, inside the
+Membrane. It opens an empty prototype room; no scheduling, external calendar
+connection or event storage is implemented yet.
+
 #### Reject and Delete
 
 **Reject** sits immediately outside the Membrane, below Licences; **Delete**

@@ -527,6 +527,7 @@ button{color:inherit}
             </details>
           </div>
         </details>
+        <button class="nav-item" data-screen="calendar"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Calendar</span></button>
         <div class="tree" id="my-meetings-menu">
           <div class="tree-heading my-meetings-row">
             <button class="nav-item" type="button" id="my-meetings-toggle" aria-expanded="true" aria-controls="meeting-list" title="Show or hide my meetings"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">My meetings</span></button>
@@ -631,6 +632,11 @@ button{color:inherit}
           <p class="pane-intro">Draft licence room · principle only</p>
           <h2 class="section-title">Memes are self-sovereign.</h2>
           <p>Legal terms have not yet been adopted. This prototype room does not grant or alter any rights.</p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-calendar" aria-label="Calendar">
+        <div class="content-pane"><div class="reading">
+          <p class="pane-intro">Empty prototype room. Calendar and scheduling operations are not implemented yet.</p>
         </div></div>
       </section>
       <section class="screen" id="screen-reject" aria-label="Reject">
@@ -995,7 +1001,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','licences','licence-memes','reject','delete','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
+ if(!['senses','licences','licence-memes','reject','delete','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','calendar','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
  currentScreen=name;
  syncDangerEditing();
  renderPeerMeetingList();
@@ -1006,7 +1012,7 @@ function setScreen(name){
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
  if(name==='licence-memes'){$('licences-menu').open=true;$('licence-memes').setAttribute('aria-current','true');}else $('licence-memes').removeAttribute('aria-current');
- const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence-memes':'License: Memes are self-sovereign.',reject:'Reject',delete:'Delete',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence-memes':'License: Memes are self-sovereign.',reject:'Reject',delete:'Delete',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }

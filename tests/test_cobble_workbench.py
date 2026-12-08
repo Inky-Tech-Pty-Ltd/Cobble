@@ -20,7 +20,7 @@ class WorkbenchTests(unittest.TestCase):
         expected = ('data-screen="town-square"', 'data-screen="intelligences"',
                     'data-screen="meetings"', 'data-screen="senses"', 'data-screen="licences"',
                     'data-screen="reject"',
-                    'data-screen="membrane-doors"', 'data-screen="furniture"',
+                    'data-screen="membrane-doors"', 'data-screen="furniture"', 'data-screen="calendar"',
                     'id="my-meetings-toggle"', 'data-screen="memories"', 'data-screen="delete"')
         positions = [spine.index(marker) for marker in expected]
         self.assertEqual(positions, sorted(positions))
@@ -67,6 +67,17 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Memes are self-sovereign.", room)
         self.assertIn("Legal terms have not yet been adopted", room)
         self.assertIn("neither publishes private material nor grants new rights", screen)
+
+    def test_calendar_is_a_navigable_placeholder(self):
+        spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertRegex(spine, r'(?s)data-screen="calendar".*?</button>\s*<div class="tree" id="my-meetings-menu"')
+        self.assertIn("calendar:'Calendar'", self.page)
+        self.assertIn("'furniture','calendar','setup'", self.page)
+        self.assertEqual(self.page.count('id="screen-calendar"'), 1)
+        screen = self.page.split('id="screen-calendar"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("Empty prototype room", screen)
+        self.assertNotIn("<button", screen)
+        self.assertNotIn("<form", screen)
 
     def test_disposal_rooms_are_navigable_placeholders(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
