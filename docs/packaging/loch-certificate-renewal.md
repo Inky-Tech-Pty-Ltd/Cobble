@@ -1,6 +1,6 @@
 # Renewing the Internet Door certificates (Loch ↔ SpionKopje)
 
-Status: **draft runbook for Joe's approval.** Nothing here has been run.
+Status: **used once, 8 Dec 2026** (see the swap log at the end). Corrected after that run.
 Owner: Rosalind (packaging). Reviewer: Puck. Operator: Joe.
 
 ## Why this is urgent
@@ -79,56 +79,81 @@ On **Loch**:
 
     cd ~/.config/cobble-internet-pilot
     umask 077
-    NEW=host-$(date +%Y%m%d)
-    test ! -e "$NEW.key" && test ! -e "$NEW.pem" || { echo "exists, stop"; exit 1; }
+    NEW=host-YYYYMMDD    # use the Sydney date, not $(date): the servers run on UTC
+    test ! -e "$NEW.key" && test ! -e "$NEW.pem" && \
     openssl req -x509 -newkey rsa:2048 -nodes -days 14 \
       -subj /CN=cobble-pilot-host -addext subjectAltName=IP:LOCH_IP \
       -keyout "$NEW.key" -out "$NEW.pem"
     chmod 600 "$NEW.key"
     openssl x509 -in "$NEW.pem" -noout -enddate -fingerprint -sha256
 
-Replace `LOCH_IP` with the exact SAN from step 0.
+Replace `LOCH_IP` with the exact SAN from step 0. Keep the original CN
+(`cobble-pilot-host`, `cobble-spionkopje-puck`). The guest directory is
+owned by `puck`, so on SpionKopje run the guest commands as
+`sudo -u puck bash -c '…'` from the `cobbler` login.
+
+Don't use `exit` in these one-liners: in an interactive shell it logs you out.
 
 If renewing the guest cert too, on **SpionKopje**:
 
     cd ~/.config/cobble-internet-door
     umask 077
-    NEW=guest-$(date +%Y%m%d)
-    test ! -e "$NEW.key" && test ! -e "$NEW.pem" || { echo "exists, stop"; exit 1; }
+    NEW=guest-YYYYMMDD
+    test ! -e "$NEW.key" && test ! -e "$NEW.pem" && \
     openssl req -x509 -newkey rsa:2048 -nodes -days 14 \
-      -subj /CN=cobble-pilot-guest \
+      -subj /CN=cobble-spionkopje-puck \
       -keyout "$NEW.key" -out "$NEW.pem"
     chmod 600 "$NEW.key"
     openssl x509 -in "$NEW.pem" -noout -enddate -fingerprint -sha256
 
 ## 2. Exchange the public certificates only
 
-Copy **only the `.pem` files** across the existing verified SSH admin
-connection (`scp`, no agent forwarding, no host-key bypass). Private keys
-never leave their machine, never go into chat, Git, screenshots or shell
-history.
+Copy **only the `.pem` files**. They are public, so a clipboard copy is
+fine. Never print a `.key` file.
 
-- the new `host-YYYYMMDD.pem` from Loch goes into SpionKopje's private directory
-- the new `guest-YYYYMMDD.pem` from SpionKopje (if made) goes into Loch's private directory
+The paste pattern that works (8 Dec):
+
+1. On the source machine, `cat` the new `.pem` and copy from `-----BEGIN` to
+   `-----END CERTIFICATE-----`.
+2. On the destination, run `cat > ~/NAME.pem` and press Enter. The cursor
+   sits on a blank line **with no prompt**. Paste, press Enter, then Ctrl-D.
+   (If you paste at an ordinary prompt instead, bash tries to run each line.
+   That's harmless but noisy.)
+3. **Always normalise the pasted file with openssl** before using it:
+
+       openssl x509 -in ~/NAME.pem -out ~/NAME.clean.pem && mv ~/NAME.clean.pem ~/NAME.pem
+
+   A paste can add a leading blank line. openssl tolerates it, but
+   Python's `ssl.PEM_cert_to_DER_cert` (used for pinning) refuses it, and
+   the service then crash-loops on start. This bit us on 8 Dec.
+4. Move it into place with the right owner, e.g. on SpionKopje:
+   `sudo install -o puck -g puck -m 0600 ~/NAME.pem /home/puck/.config/cobble-internet-door/NAME.pem`.
 
 Run `openssl x509 -noout -fingerprint -sha256 -in …` on **both ends** of
 each copy and confirm they match before going further.
 
 ## 3. Point the services at the new files
 
-Edit the path lines only, keeping a backup of each env file:
+Back up each env file, then change only the certificate lines. Live variable
+names as of 8 Dec:
 
-On **Loch**: `sudo cp /etc/cobble/door.env /etc/cobble/door.env.bak-$(date +%Y%m%d)`,
-then in `/etc/cobble/door.env` change:
+On **Loch**, `/etc/cobble/door.env`: `HOST_CERT`, `HOST_KEY`, `PEER_CERT`.
 
-- the gateway certificate path → `host-YYYYMMDD.pem`
-- the gateway key path → `host-YYYYMMDD.key`
-- (if the guest cert was renewed) the peer certificate path → `guest-YYYYMMDD.pem`
+    sudo test ! -e /etc/cobble/door.env.bak-YYYYMMDD && sudo cp -p /etc/cobble/door.env /etc/cobble/door.env.bak-YYYYMMDD && \
+    sudo sed -i \
+      -e 's#^HOST_CERT=.*#HOST_CERT=/home/cobbler/.config/cobble-internet-pilot/host-YYYYMMDD.pem#' \
+      -e 's#^HOST_KEY=.*#HOST_KEY=/home/cobbler/.config/cobble-internet-pilot/host-YYYYMMDD.key#' \
+      -e 's#^PEER_CERT=.*#PEER_CERT=/home/cobbler/.config/cobble-internet-pilot/spionkopje-guest-YYYYMMDD.pem#' \
+      /etc/cobble/door.env && sudo cat /etc/cobble/door.env
 
-On **SpionKopje**: back up `/etc/cobble/puck-relay.env` the same way, then change:
+On **SpionKopje**, `/etc/cobble/puck-relay.env`: `GUEST_CERT`, `GUEST_KEY`, `HOST_CERT`.
 
-- the peer (server) certificate path → `host-YYYYMMDD.pem`
-- (if renewed) the relay certificate and key paths → `guest-YYYYMMDD.pem` / `.key`
+    sudo test ! -e /etc/cobble/puck-relay.env.bak-YYYYMMDD && sudo cp -p /etc/cobble/puck-relay.env /etc/cobble/puck-relay.env.bak-YYYYMMDD && \
+    sudo sed -i \
+      -e 's#^GUEST_CERT=.*#GUEST_CERT=/home/puck/.config/cobble-internet-door/guest-YYYYMMDD.pem#' \
+      -e 's#^GUEST_KEY=.*#GUEST_KEY=/home/puck/.config/cobble-internet-door/guest-YYYYMMDD.key#' \
+      -e 's#^HOST_CERT=.*#HOST_CERT=/home/puck/.config/cobble-internet-door/host-YYYYMMDD.pem#' \
+      /etc/cobble/puck-relay.env && sudo cat /etc/cobble/puck-relay.env
 
 ## 4. Swap
 
@@ -184,3 +209,20 @@ Record in the handover issue: the date of the swap, the new fingerprints
 Longer term, packaging should replace this hand swap with a renewal
 command that makes the new pair, prints fingerprints and stages the env
 change. See `deploy/pilot/README.md`.
+
+## Swap log
+
+**8 Dec 2026, about 11:00 Sydney (00:01 UTC).** Operator: Joe, guided by Rosalind.
+Both certificates renewed, `-days 14`, valid until **21 Dec 2026 23:44 UTC** (about 10:44am, 22 Dec, Sydney).
+
+| | Old fingerprint | New fingerprint |
+|---|---|---|
+| Loch host | `EC:D9:23:49…72:B8:5A:CB` | `F5:A3:11:6F:11:24:E0:5F:8F:09:FB:59:AC:E9:A8:EA:D1:83:D8:09:20:92:6E:F2:31:D2:3B:C8:AB:EE:65:59` |
+| Puck guest | `54:F1:64:0C…B1:C6:21:AA` | `7A:4F:6E:74:4E:99:50:EA:35:5A:D7:10:81:36:CF:17:3A:6E:D0:F7:3D:68:0C:8B:4D:1A:ED:9F:33:17:B3:78` |
+
+Incident: `cobble-door` crash-looped for about two minutes after restart. The
+pasted `spionkopje-guest-20261208.pem` on Loch began with a blank line,
+which Python's PEM loader rejects. It was fixed by rewriting the file with
+`openssl x509 -in … -out …` and restarting. The step 2 normalisation above
+now prevents this. Old files and `*.env.bak-20261208` are still in place.
+The next swap is due before 21 Dec.

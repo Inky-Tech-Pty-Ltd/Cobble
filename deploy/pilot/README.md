@@ -5,9 +5,9 @@ enabled or started by this branch.
 
 Puck installed three systemd services by hand on 8 Dec 2026 so the pilot
 room survives terminal sessions. These files capture that arrangement so
-it can be reviewed, repeated and eventually packaged. They are
-reconstructed from Puck's written handover, **not copied from the live
-machines.** Before anyone relies on them, diff each one against the live unit:
+it can be reviewed, repeated and eventually packaged. The door and relay units
+were checked against the live machines on 8 Dec; the room unit is still
+reconstructed from Puck's written handover. Before anyone relies on them, diff each one against the live unit:
 
     systemctl cat cobble-room cobble-door      # Loch
     systemctl cat puck-relay                   # SpionKopje
@@ -49,10 +49,10 @@ listening socket isn't enough on its own.
 
 ## Known gaps (packaging backlog)
 
-1. **Certificates expire by design** (7-day pilot certs). Renewal is a
-   coordinated swap on both machines. See
-   `docs/packaging/loch-certificate-renewal.md`. Host cert: 10 Dec.
-   Guest cert: 14 Dec.
+1. **Certificates expire by design.** Renewal is a coordinated swap on both
+   machines; see `docs/packaging/loch-certificate-renewal.md`. Renewed on
+   8 Dec; both now expire **21 Dec 23:44 UTC**. A renewal command would
+   replace the copy-and-paste steps.
 2. **Reboot and dependency recovery are untested.** See
    `docs/packaging/reboot-recovery-checklist.md`.
 3. **Paths and names are pilot-specific** (`cobbler`, `puck`,
