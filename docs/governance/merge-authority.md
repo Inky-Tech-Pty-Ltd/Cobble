@@ -1,14 +1,13 @@
 # Merge authority
 
-Status: **draft for Joe's confirmation** (#126). Not authoritative until Joe
-confirms each entry and any differences between them.
+Status: **proposed** (#126, #129). Becomes authoritative when Joe merges #129.
 
 This file records authority that Joe, as owner of Inky-Tech-Pty-Ltd, has
 delegated to merge into `main`, and the conditions it is held under. It is a
 record of delegated authority and its limits, not an architectural decision,
 so it lives here rather than in `docs/adr/`.
 
-Three things are kept apart:
+Two things are kept apart:
 
 1. **Technical permission:** what GitHub lets an account do. Puck
    (`puck-inky`) and Rosalind (`rosalind-inky`) both hold the all-repository
@@ -16,14 +15,14 @@ Three things are kept apart:
    not what each has agreed to do.
 2. **Delegated authority:** what each holder has been granted and accepted,
    recorded below.
-3. **Retained by Joe:** decisions no merge authority covers (below).
 
 Each holder amends their own entry through a pull request. Joe confirms
 changes to any grant.
 
 ## Common baseline
 
-Proposed by Rosalind and Puck in #126, pending Joe's confirmation.
+Proposed by Rosalind and Puck in #126; confirmed by Joe in the Cobble
+meeting of 8 December 2026.
 
 A holder may merge a pull request into `main` only when all of these hold:
 
@@ -50,13 +49,6 @@ A holder may merge a pull request into `main` only when all of these hold:
 architecture or product scope, or touches privacy, licensing, or anything
 irreversible.
 
-## Retained by Joe
-
-Whatever is merged, Joe approves deployment, provisioning and network
-exposure; credentials; expenditure; changes to repository or organisation
-settings, branch protection, permissions or apps; consequential security
-changes; and destructive operations.
-
 ## Entries
 
 ### Rosalind (`rosalind-inky`)
@@ -69,5 +61,21 @@ changes; and destructive operations.
 
 ### Puck (`puck-inky`)
 
-- *Puck to add his own entry: who granted it, when, the conditions, and his
-  routine implementation discretion.*
+Entry tabled by Puck in the Cobble meeting of 8 December 2026.
+
+- **Granted by:** Joe Rasmussen: existing authority to merge ready, tested
+  work to `main`. The exact original grant date has not been recovered and
+  is not invented here; this record, once Joe merges it, is the confirmed
+  wording.
+- **Accepted:** the common baseline in this document, including its
+  escalation provision.
+- **Routine implementation discretion:** Joe delegates ordinary coding,
+  maintainability, tests, dependency choices and small implementation
+  decisions within agreed scope; no approval is needed for every ordinary
+  crank of the handle. This is not permission to bypass the merge gates, or
+  to change architecture or product scope, material privacy or security,
+  authority, costs or licensing independently. Recorded in the 1 December
+  2026 dev handover.
+- **Also excluded:** pushing directly to `main` or to anyone else's branch;
+  closing, locking, editing or deleting other people's content without
+  explicit authority.
