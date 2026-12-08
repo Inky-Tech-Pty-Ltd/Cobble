@@ -115,4 +115,4 @@ This is a place where reputation matters ... and specifically reputation measure
 > 
 > Another kind of room is `🞵vomit`. A convenor might invite 🞵vomit into a room, where it sits unnoticed for 99.9% of the time ... but in that remaining 0.1% its role is to destroy the room and all its contents. The code on 🞵vomit's table might be very sophisticated, even though its occasional output is brutally simple.
 > 
-> Note also that `🞵Joe` (the human person) is _already_ a room, and his outward presentation, his executive function, is already the chair of that room. No 'Cobble' infrastructure was required to achieve this state of affairs.
+> Note also that `🞵Joe` (the human person) is _already_ a room. His outward presentation, his executive function, is the chair of that room. No 'Cobble' infrastructure was required to achieve this state of affairs.
