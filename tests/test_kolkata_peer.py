@@ -1,4 +1,5 @@
 """Offline regression tests for the Kolkata delegation boundary."""
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -11,6 +12,13 @@ from cobble.peer_door import PeerDoor, PeerPostOutcomeUnknown, permitted_seat
 from cobble import puck_peer_bridge as bridge
 
 
+def bind_seats(store, bindings):
+    """Operator step on a legacy store: bind hosted seats explicitly (#137)."""
+    fd = os.open(Path(store) / "seat-habitats.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as stream:
+        json.dump(bindings, stream)
+
+
 class KolkataPeerTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -20,6 +28,7 @@ class KolkataPeerTest(unittest.TestCase):
         (self.store / "index").mkdir()
         (self.store / "index/search.sqlite3").touch()
         identity = adopt_snug(self.store)
+        bind_seats(self.store, {"Puck": "Snug"})  # legacy McKay arrangement
         self.inbox = InvitationInbox(self.store)
         self.offer = {
             "recipient_id": identity["instance_id"],

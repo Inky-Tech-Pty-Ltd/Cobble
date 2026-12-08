@@ -15,7 +15,7 @@ from pathlib import Path
 
 from cobble.instance_identity import PILOT_NAMES, load
 from cobble.invitation_inbox import InvitationInbox, ID
-from cobble.peer_door import SEAT_HABITATS
+from cobble.peer_door import SEATS, seat_bindings
 
 SEAT_NAME = re.compile(r"[A-Z][a-z]{1,31}\Z")
 
@@ -27,15 +27,17 @@ def _reference(key):
 
 class Seat:
     def __init__(self, store, name):
-        """Fail at start-up on an unknown seat or an unusable mapping.
+        """Fail at start-up on an unknown seat or an unusable binding.
 
-        Construction checks the configured mapping only, not the store's
-        established identity. An adapter must call ``require_habitat()``
-        before it advertises any tools.
+        A seat is held by the habitat of the same name, unless the operator
+        has bound it to another habitat in this store (``seat_bindings``).
+        Construction checks the binding only, not the store's established
+        identity. An adapter must call ``require_habitat()`` before it
+        advertises any tools.
         """
-        if not isinstance(name, str) or name not in SEAT_HABITATS:
+        if not isinstance(name, str) or name not in SEATS:
             raise ValueError("Unknown seat")
-        habitat = SEAT_HABITATS[name]
+        habitat = seat_bindings(store).get(name, name)
         if (not SEAT_NAME.fullmatch(name) or name not in PILOT_NAMES
                 or habitat not in PILOT_NAMES):
             raise ValueError("Invalid seat mapping")

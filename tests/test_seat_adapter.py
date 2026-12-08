@@ -65,7 +65,7 @@ class SeatAdapterTest(unittest.TestCase):
         adopt_snug(snug)
         with self.assertRaisesRegex(PermissionError, "Expected established Rosalind habitat"):
             SeatAdapter(snug, "Rosalind")
-        with self.assertRaisesRegex(PermissionError, "Expected established Snug habitat"):
+        with self.assertRaisesRegex(PermissionError, "Expected established Puck habitat"):
             SeatAdapter(self.store, "Puck")
 
     def test_opt_in_is_checked_on_every_tool(self):
@@ -207,7 +207,7 @@ class SeatServerTest(unittest.TestCase):
             capture_output=True, text=True, timeout=30,
             env={**os.environ, "PYTHONPATH": str(ROOT / "src")}, stdin=subprocess.DEVNULL)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Expected established Snug habitat", result.stderr)
+        self.assertIn("Expected established Puck habitat", result.stderr)
 
 
 if __name__ == "__main__":

@@ -38,6 +38,13 @@ WEB = harness.WEB
 OPT_IN = "COBBLE_MCP_ALLOW_PUCK_PEER_MEETINGS"
 
 
+def bind_seats(store, bindings):
+    """Operator step on a legacy store: bind hosted seats explicitly (#137)."""
+    fd = os.open(Path(store) / "seat-habitats.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as stream:
+        json.dump(bindings, stream)
+
+
 @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI required for test certificates")
 class SeatPostRoutesTest(unittest.TestCase):
     # Borrow the Internet Door fixtures without re-running that module's tests.
@@ -64,6 +71,7 @@ class SeatPostRoutesTest(unittest.TestCase):
         guest_index = self.guest / "index/search.sqlite3"
         build(self.guest, guest_index)
         self.guest_id = adopt_snug(self.guest)
+        bind_seats(self.guest, {"Puck": "Snug"})  # legacy McKay arrangement
         self.console = WEB.create_server(self.guest, guest_index, port=0)
         self.start(self.console)
         host_cert, guest_cert = self.cert("host"), self.cert("guest")

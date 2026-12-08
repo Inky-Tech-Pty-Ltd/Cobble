@@ -7,22 +7,65 @@ import http.client
 import json
 from urllib.parse import urlsplit, parse_qs
 
-from cobble.instance_identity import ID_PATTERN, load
+import os
+import stat
+from pathlib import Path
+
+from cobble.instance_identity import ID_PATTERN, PILOT_NAMES, load
 
 
-# Operator-controlled: the established habitat that may hold each hosted seat.
-# Changed only in code, never through MCP or an invitation.
-# Operator-controlled: which established habitat may take which seat.
-# A habitat may take its own seat (Rosalind in Rosalind's habitat), or host
-# another named seat (Puck in Snug, the legacy name of Puck in the Wild).
-SEAT_HABITATS = {"Puck": "Snug", "Rosalind": "Rosalind"}
+# Seats a local adapter may take. Changed only in code, never through MCP or an invitation.
+SEATS = ("Puck", "Rosalind")
+
+# A habitat always holds its own seat (Puck in Puck's habitat, Rosalind in
+# Rosalind's). Holding *another* named seat is a per-deployment operator
+# decision, recorded in the habitat's own store, never a code default: the
+# legacy McKay arrangement (Puck's seat in Snug, Puck in the Wild) needs
+#     {"Puck": "Snug"}
+# in <store>/seat-habitats.json. See #137.
+BINDINGS = "seat-habitats.json"
+MAX_BINDINGS = 1024
 
 
-def permitted_seat(identity, speaker):
-    """A habitat may take its own seat, or a seat it hosts, without relabelling its identity."""
+def seat_bindings(store):
+    """Read the operator's hosted-seat bindings for this store; absent means none."""
+    path = Path(store) / BINDINGS
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        raise PermissionError("Unsafe seat bindings") from None
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o022:
+            raise PermissionError("Unsafe seat bindings")
+        raw = stream.read(MAX_BINDINGS + 1)
+    if len(raw) > MAX_BINDINGS:
+        raise ValueError("Invalid seat bindings")
+    try:
+        bindings = json.loads(raw)
+    except ValueError:
+        raise ValueError("Invalid seat bindings") from None
+    if (not isinstance(bindings, dict)
+            or not all(seat in SEATS and isinstance(habitat, str)
+                       and habitat in PILOT_NAMES and habitat != seat
+                       for seat, habitat in bindings.items())):
+        raise ValueError("Invalid seat bindings")
+    return dict(bindings)
+
+
+def permitted_seat(identity, speaker, bindings=None):
+    """A habitat may take its own seat, or a seat the operator bound it to host.
+
+    ``bindings`` comes from the local operator (``seat_bindings``), never from
+    an invitation or a remote party. Without it, only a habitat's own seat is
+    permitted.
+    """
     name = identity.get("name")
+    hosted = bindings or {}
     return (isinstance(speaker, str) and isinstance(name, str)
-            and (speaker == name or SEAT_HABITATS.get(speaker) == name))
+            and (speaker == name or hosted.get(speaker) == name))
 from cobble.meeting_door import ROOM_ID, TOKEN
 
 MAX_RESPONSE = 2 * 1024 * 1024
@@ -43,7 +86,7 @@ class PeerDoor:
         if not local:
             raise PermissionError("Provision a named local instance first")
         if (not isinstance(invitation, dict)
-                or not permitted_seat(local, invitation.get("speaker"))
+                or not permitted_seat(local, invitation.get("speaker"), seat_bindings(store))
                 or not isinstance(invitation.get("host_instance_id"), str)
                 or not ID_PATTERN.fullmatch(invitation["host_instance_id"])
                 or invitation["host_instance_id"] == local["instance_id"]
