@@ -142,6 +142,58 @@ class MeetingDoor:
                 self._write(records)
             return {"room_id": record["room_id"], "speaker": record["speaker"]}
 
+    def ring(self, *, room_id, speaker, turn_id, request_id):
+        """Operator-only caller; persist a summons in the current grant.
+
+        The caller must authenticate the operator and validate room/turn
+        membership before calling. No bearer, question or transcript leaves
+        this registry. A repeated request ID is idempotent within a grant.
+        """
+        room_id = self._room(room_id)
+        self._speaker(speaker)
+        for value in (turn_id, request_id):
+            if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
+                raise ValueError("Invalid summons reference")
+        with self.lock:
+            records = self._read()
+            now = datetime.now(timezone.utc)
+            record = next((v for v in records.values()
+                           if v["room_id"] == room_id and v["speaker"] == speaker
+                           and not v["revoked"] and datetime.fromisoformat(v["expires_utc"]) > now), None)
+            if record is None:
+                raise PermissionError("No active invitation for recipient")
+            summonses = record.setdefault("summonses", [])
+            for item in summonses:
+                if item["id"] == request_id:
+                    if item["turn_id"] != turn_id:
+                        raise ValueError("Request ID already used")
+                    return dict(item)
+            # Bounded pilot: refuse rather than silently discard or reuse IDs.
+            if len(summonses) >= 128:
+                raise PermissionError("Summons registry full for this invitation")
+            item = {"id": request_id, "room_id": room_id, "recipient": speaker,
+                    "sender": self.convenor, "turn_id": turn_id,
+                    "created_utc": now.isoformat(),
+                    "expires_utc": min(now + timedelta(hours=24),
+                                       datetime.fromisoformat(record["expires_utc"])).isoformat()}
+            summonses.append(item)
+            self._write(records)
+            return dict(item)
+
+    def pending(self, token):
+        """Pull only live summonses belonging to this exact bearer grant."""
+        if not isinstance(token, str) or not TOKEN.fullmatch(token):
+            raise PermissionError("Invitation not recognised")
+        digest = hashlib.sha256(token.encode("ascii")).hexdigest()
+        with self.lock:
+            record = self._read().get(digest)
+            now = datetime.now(timezone.utc)
+            if (not record or record["revoked"] or
+                    datetime.fromisoformat(record["expires_utc"]) <= now):
+                raise PermissionError("Invitation not recognised")
+            return [dict(item) for item in record.get("summonses", [])
+                    if datetime.fromisoformat(item["expires_utc"]) > now]
+
     def _speaker(self, speaker):
         if speaker not in PILOT_NAMES or speaker == self.convenor:
             raise ValueError("Unrecognised guest seat")
