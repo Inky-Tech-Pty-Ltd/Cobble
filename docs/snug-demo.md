@@ -127,7 +127,7 @@ instance boundary.
 
 #### Licences
 
-The **Licences** entry sits immediately outside the Membrane, below Senses.
+The **Licences** entry sits below Senses and above Reject, outside the Membrane.
 A licence is conceived as a Window onto the terms under which an artefact
 (room, furniture, or the app itself) is offered. Licences may be competing
 rooms with their own provenance and versions, rather than a universal
@@ -147,6 +147,17 @@ The first child room is named **License: Memes are self-sovereign.** It
 contains the principle only, not an operative legal instrument. This
 sidebar hierarchy is a presentation prototype, not yet a persisted room
 serialization or a filesystem-backed room registry.
+
+#### Reject and Delete
+
+**Reject** sits immediately outside the Membrane, below Licences; **Delete**
+is the last entry in the ordered sidebar, below Memories. They are verbs:
+Reject is for objects not admitted across this membrane, and Delete is for
+objects previously admitted. The initial rooms are empty navigable prototypes,
+not disposal controls. Future Reject piles and Bins may have distinct standing
+orders for retention, restoration and eventual destruction. Drag and drop,
+validation of admission state, restoration, policy persistence and purge
+remain open in #139. Opening either room does not change any stored data.
 
 #### Membrane
 

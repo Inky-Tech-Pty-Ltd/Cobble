@@ -507,6 +507,7 @@ button{color:inherit}
             <button type="button" class="town-leaf" id="licence-memes" data-screen="licence-memes">License: Memes are self-sovereign.</button>
           </div>
         </details>
+        <button class="nav-item" data-screen="reject"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Reject</span></button>
         <div class="membrane-nav-group" id="membrane-nav-group">
           <button class="nav-item membrane-boundary" data-screen="membrane-doors" aria-label="Membrane — current Doors of this Cobble instance" title="Current instance Doors">
             <span class="membrane-door-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4.8C6 4 6.6 3.4 7.4 3.4h9.2c.8 0 1.4.6 1.4 1.4V21"/><path d="M4.4 21h15.2"/><circle cx="15" cy="12.3" r="1" fill="currentColor" stroke="none"/></svg></span><span class="membrane-title">Membrane</span>
@@ -534,6 +535,7 @@ button{color:inherit}
           <div id="meeting-list" aria-label="My meetings"></div>
         </div>
         <button id="memories-drop-target" class="nav-item" data-screen="memories" title="Drop a meeting here to file it in Memories"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Memories</span></button>
+        <button class="nav-item" data-screen="delete"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Delete</span></button>
       </nav>
       <nav class="utility-nav" aria-label="Workspace utilities">
         <button class="nav-item" data-screen="setup"><span aria-hidden="true">⚙</span><span class="nav-label">Setup</span></button>
@@ -629,6 +631,18 @@ button{color:inherit}
           <p class="pane-intro">Draft licence room · principle only</p>
           <h2 class="section-title">Memes are self-sovereign.</h2>
           <p>Legal terms have not yet been adopted. This prototype room does not grant or alter any rights.</p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-reject" aria-label="Reject">
+        <div class="content-pane"><div class="reading">
+          <p class="pane-intro">Objects not admitted across this membrane. Reject piles may eventually have their own retention and restoration policies.</p>
+          <p class="pane-intro">Empty prototype room. No move, restore, retention or deletion operations are implemented.</p>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-delete" aria-label="Delete">
+        <div class="content-pane"><div class="reading">
+          <p class="pane-intro">Objects previously admitted across this membrane. Bins may eventually have their own retention and restoration policies.</p>
+          <p class="pane-intro">Empty prototype room. No move, restore, retention or deletion operations are implemented.</p>
         </div></div>
       </section>
       <section class="screen" id="screen-membrane" aria-label="This Cobble instance's membrane">
@@ -981,7 +995,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','licences','licence-memes','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
+ if(!['senses','licences','licence-memes','reject','delete','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
  currentScreen=name;
  syncDangerEditing();
  renderPeerMeetingList();
@@ -992,7 +1006,7 @@ function setScreen(name){
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
  if(name==='licence-memes'){$('licences-menu').open=true;$('licence-memes').setAttribute('aria-current','true');}else $('licence-memes').removeAttribute('aria-current');
- const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence-memes':'License: Memes are self-sovereign.',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence-memes':'License: Memes are self-sovereign.',reject:'Reject',delete:'Delete',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }

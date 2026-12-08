@@ -564,11 +564,13 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= MAX_BYTES:
                     raise ValueError("Invalid guest message size")
+                # Never hold the governance lock while waiting for client input.
+                # Recheck the invitation under the lock after the body arrives.
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict) or set(data) != {"text"}:
+                    raise ValueError("Only a meeting contribution may be posted")
                 with governance_lock:
                     admit = self.guard()
-                    data = json.loads(self.rfile.read(size))
-                    if not isinstance(data, dict) or set(data) != {"text"}:
-                        raise ValueError("Only a meeting contribution may be posted")
                     room_id = catalog.require(admit["room_id"])
                     meeting = next(r for r in catalog.list() if r["id"] == room_id)
                     if meeting.get("state") == "closed":

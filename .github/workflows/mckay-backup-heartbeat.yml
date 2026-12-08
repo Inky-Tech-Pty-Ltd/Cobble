@@ -5,11 +5,13 @@ on:
     paths:
       - 'scripts/send_mckay_backup_heartbeat.py'
       - 'scripts/run_mckay_backup_heartbeat.ps1'
+      - 'tests/test_backup_heartbeat_health.py'
       - '.github/workflows/mckay-backup-heartbeat.yml'
   push:
     paths:
       - 'scripts/send_mckay_backup_heartbeat.py'
       - 'scripts/run_mckay_backup_heartbeat.ps1'
+      - 'tests/test_backup_heartbeat_health.py'
       - '.github/workflows/mckay-backup-heartbeat.yml'
 
 permissions:
@@ -22,6 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Offline mail templating self-test
         run: python3 scripts/send_mckay_backup_heartbeat.py --self-test
+      - name: Control-plane reporting regression
+        run: python3 -m unittest discover -s tests -p 'test_backup_heartbeat_health.py' -v
   wrapper-self-test:
     runs-on: windows-latest
     steps:

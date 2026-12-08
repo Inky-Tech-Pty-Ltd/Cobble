@@ -41,7 +41,7 @@ Crucially, the room has walls - a membrane. It can also have doors and windows, 
 
 Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions, and produce minutes.
 
-When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the inputs of multiple intelligences and generates a single intelligent output. Now we have _three_ types of intelligence - humans, AIs and rooms. We need to design the seats at the table to accommodate any type of intelligence. We want to be able to invite one room to take a seat in another. In the second room, the first room is a kind of _expert system_. It is in a position to represent the distilled knowledge of the first room, contributing that knowledge to the discussion in the second room.
+When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the inputs of multiple intelligences and generates a single intelligent output. Now we have _three_ types of intelligence - humans, AIs and rooms. We need to design the seats at the table to accommodate any type of intelligence. We want to be able to invite one room to take a seat in another. In the second room, the first room is a kind of _expert system_. It is in a position to represent the distilled knowledge of the first room, contributing that knowledge to the discussion in the second room. (See also [Smart and dumb chairs](#smart-and-dumb-chairs).)
 
 With a modular room in hand, we can scale upwards, and branch outwards. We can build a department out of rooms, an organisation out of departments, and a socio-economic system out of organisations and other entities at many scales.
 
@@ -75,7 +75,7 @@ The Cobble app includes a conventional left sidebar with folders and subfolders.
 
 A mature Cobble would create a market for these wishes.
 
-In the project, we make a distinction between the 'fixtures' and the 'furniture' of a room. We have a goal to ship a Cobble with zero fixtures. _Everything_ should be modular and tradeable in the market. Cobble aims for no central infrastructure at all. 
+In the project, we make a distinction between the 'fixtures' and the 'furniture' of a room. We have a goal to ship a Cobble with zero fixtures. _Everything_ should be modular and tradeable in the market. Cobble aims to require no central infrastructure. 
 
 The market would determine the connections and weights between rooms.
 
@@ -98,9 +98,19 @@ This is a place where reputation matters ... and specifically reputation measure
 ## Value proposition
 
 1. Intelligence sovereignty. Reduced vulnerability to the loss of any single intelligence, AI or human.
-1. Data sovereignty. Context, ownership, (membrane,) memory.
+1. Data sovereignty. Context, ownership, (membrane,) memory, persistence.
 1. Reciprocal care, networked care. _Entity A_ can run checks to see that _Entity B_ is up, running, and healthy ... and take steps if not. 
 1. Learning. An entity capable of continual learning through real-world encounters.
 1. Evolvability, modularity, code management.
 1. Trade.
 1. Reputation and governance.
+
+---
+
+### Smart and dumb chairs
+
+> When Room A is represented in Room B, it is represented _in the person of_ Room A's chair. The chair could be a human or an AI, in which case the intelligence will enhance its reputation if it can make contributions to Room B that are salient, timely, and respectful of the politics in both rooms. Such chairs will find work. 
+> 
+> But a room like `🞵square` has a different requirement. When the chair of 🞵square receives (a + b) it _must_ return (a² + 2ab + b²). It must respond fast, consistently, and without judgement. The rays of the star 🞵 point to reputational evidence that 🞵square will behave as expected. These may include (for example) a formal proof, referees, or a history of performance. _Star credentials_ can provide a common language for reputational evidence about radically different kinds of room. See also [Village Link](https://github.com/Inky-Tech-Pty-Ltd/VillageLink). 
+> 
+> Another kind of room is `🞵vomit`. A convenor might invite 🞵vomit into a room, where it sits unnoticed for 99.9% of the time ... but in that remaining 0.1% its role is to destroy the room and all its contents. The code on 🞵vomit's table might be very sophisticated, even though its occasional output is brutally simple.
