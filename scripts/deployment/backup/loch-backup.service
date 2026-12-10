@@ -1,0 +1,6 @@
+[Unit]
+Description=Loch encrypted nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/loch-backup-create

@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+ACTIVE=$(ps -eo user:32,pid,comm | awk '
+    ($1 == "cobbler" || $1 == "rosalind") &&
+    $3 != "systemd" &&
+    $3 != "(sd-pam)" { print }
+')
+
+if [ -n "$ACTIVE" ]; then
+    echo "Backup refused: cobbler has active processes" >&2
+    printf '%s\n' "$ACTIVE" >&2
+    exit 1
+fi
