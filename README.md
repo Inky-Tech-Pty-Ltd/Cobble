@@ -18,7 +18,7 @@ Intelligence is paint._
 
 ## The application
 
-Cobble is an app designed to cobble together an entity from information sources and intelligence sources. One of its aims is sovereignty, so that the information is held and backed up in locations that are controlled by the user. The sources of intelligence are modular and pluggable, reducing dependency on any single supplier. (This is _Cobble_, the app as distinct from _🞵cobble_, the _idea_; see also [The idea behind Cobble](#the-idea-behind-cobble).)
+Cobble is an app designed to cobble together an entity from information sources and intelligence sources. One of its aims is sovereignty, so that the information is held and backed up in locations that are controlled by the user. The sources of intelligence are modular and pluggable, reducing dependency on any single supplier. (This is _Cobble_, the application as distinct from `🞵cobble`, the _idea_; see also [The idea behind Cobble](#the-idea-behind-cobble).)
 
 The centrepiece of the app is a 'room', which draws its inspiration, and much of its language, from a meeting room. 
 
