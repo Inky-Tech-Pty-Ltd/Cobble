@@ -18,7 +18,7 @@ Intelligence is paint._
 
 ## The application
 
-Cobble is an app designed to cobble together an entity from information sources and intelligence sources. One of its aims is sovereignty, so that the information is held and backed up in locations that are controlled by the user. The sources of intelligence are modular and pluggable, reducing dependency on any single supplier.
+Cobble is an app designed to cobble together an entity from information sources and intelligence sources. One of its aims is sovereignty, so that the information is held and backed up in locations that are controlled by the user. The sources of intelligence are modular and pluggable, reducing dependency on any single supplier. (This is _Cobble_, the app as distinct from _🞵cobble_, the _idea_; see also [The idea behind Cobble](#the-idea-behind-cobble).)
 
 The centrepiece of the app is a 'room', which draws its inspiration, and much of its language, from a meeting room. 
 
@@ -39,7 +39,7 @@ Crucially, the room has walls - a membrane. It can also have doors and windows, 
 
 ## Modularity
 
-Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words the room can make decisions, and produce minutes.
+Rooms can have _standing orders_, which govern the range of behaviour of the participants, and can code for different types of room - auditorium, classroom, parliament, town square, market. The standing orders can also specify a process by which a room can 'speak with one voice'. In other words, the room can make decisions, and produce minutes.
 
 When a room 'speaks with one voice,' it is effectively an intelligence. It coordinates the inputs of multiple intelligences and generates a single intelligent output. Now we have _three_ types of intelligence - humans, AIs and rooms. We need to design the seats at the table to accommodate any type of intelligence. We want to be able to invite one room to take a seat in another. In the second room, the first room is a kind of _expert system_. It is in a position to represent the distilled knowledge of the first room, contributing that knowledge to the discussion in the second room. (See also [Smart and dumb chairs](#smart-and-dumb-chairs).)
 
@@ -91,7 +91,7 @@ We also imagine a brisk trade in windows. Inky Tech has its own candidate in thi
 
 Part of the Village Link project is a _star credential_ which, among other things, can be used to advertise referees. If you think of the World Wide Web as a telescope that allows a view of a huge object, we are imagining the reversal of that telescope. 
 
-Our concept is a _Close In Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent, it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in a close-in, relatively safe, highly refereed, institutionally constrained environment. 
+Our concept is a _In-Close Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent; it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in an in-close, relatively safe, highly refereed, institutionally constrained environment. 
 
 This is a place where reputation matters ... and specifically reputation measured against the expectations of neighbours, of referees. Reputation would determine the connections and weights between rooms.
 
@@ -105,7 +105,26 @@ This is a place where reputation matters ... and specifically reputation measure
 1. Trade.
 1. Reputation and governance.
 
----
+## Footnotes
+
+### The idea behind Cobble
+
+> Cobble, the application, is one attempt at an implementation of 🞵cobble, the _idea_. 
+> 
+> **🞵Cobble:** Memes are cobbled together from memes.
+>
+> _Big memes have little memes,_   
+> _We blush at their fecundity;_  
+> _And little memes have lesser memes,_  
+> _And so on to heredity._ 
+>
+> 🞵Cobble gives us a language for talking about memes. For example, if we take memes like 🞵JoeRasmussen, 🞵COVID19, 🞵Linux, 🞵MaryHadALittleLamb and 🞵file, it seems useful to be able to talk about their membranes, code and fitness landscapes. 
+>
+> The language is also open-ended. The application, Cobble, already has 🞵room, 🞵table, 🞵agenda, 🞵agenda ... but there's nothing to stop the future addition of 🞵whiteboard, 🞵microphone, 🞵camera.
+>
+> The language is also _written in_ memes - making it self-referential and potentially non-falsifiable in ways where a conversation with Bertrand Russell, Kurt Gödel, and Karl Popper might be quite handy.
+> 
+> They won't take our calls.
 
 ### Smart and dumb chairs
 
