@@ -91,7 +91,7 @@ We also imagine a brisk trade in windows. Inky Tech has its own candidate in thi
 
 Part of the Village Link project is a _star credential_ which, among other things, can be used to advertise referees. If you think of the World Wide Web as a telescope that allows a view of a huge object, we are imagining the reversal of that telescope. 
 
-Our concept is a _In-Close Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent; it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in an in-close, relatively safe, highly refereed, institutionally constrained environment. 
+Our concept is an _In-Close Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent; it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in an in-close, relatively safe, highly refereed, institutionally constrained environment. 
 
 This is a place where reputation matters ... and specifically reputation measured against the expectations of neighbours, of referees. Reputation would determine the connections and weights between rooms.
 
@@ -120,7 +120,7 @@ This is a place where reputation matters ... and specifically reputation measure
 >
 > 🞵Cobble gives us a language for talking about memes. For example, if we take memes like 🞵JoeRasmussen, 🞵COVID19, 🞵Linux, 🞵MaryHadALittleLamb and 🞵file, it seems useful to be able to talk about their membranes, code and fitness landscapes. 
 >
-> The language is also open-ended. The application, Cobble, already has 🞵room, 🞵table, 🞵agenda, 🞵agenda ... but there's nothing to stop the future addition of 🞵whiteboard, 🞵microphone, 🞵camera.
+> The language is also open-ended. The application, Cobble, already has 🞵room, 🞵table, 🞵chair, 🞵agenda ... but there's nothing to stop the future addition of 🞵whiteboard, 🞵microphone, 🞵camera.
 >
 > The language is also _written in_ memes - making it self-referential and potentially non-falsifiable in ways where a conversation with Bertrand Russell, Kurt Gödel, and Karl Popper might be quite handy.
 > 
