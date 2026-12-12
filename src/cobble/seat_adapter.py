@@ -73,24 +73,36 @@ class SeatAdapter:
         self._check(invitation_id)
         data = self.seat.read(invitation_id)
         turns = data.get("turns") or []
+
+        def shape(turn):
+            shaped = {k: turn.get(k) for k in ("turn_id", "created_utc", "status", "speaker",
+                                              "provider", "authorised_voice")}
+            shaped["question"] = _clip(turn.get("question"), FIELD_CHARS)
+            shaped["answer"] = _clip(turn.get("answer"), FIELD_CHARS)
+            return shaped, len(shaped["question"] or "") + len(shaped["answer"] or "")
+
+        page, used = [], 0
         if after is None:
-            start = max(0, len(turns) - limit)      # newest page first
+            # Newest page first: fill backwards from the newest turn, so text
+            # pressure drops the oldest turns of the page, never the newest.
+            for turn in reversed(turns[max(0, len(turns) - limit):]):
+                shaped, size = shape(turn)
+                if page and used + size > PAGE_CHARS:
+                    break
+                page.insert(0, shaped)
+                used += size
+            start = len(turns) - len(page)
         else:
             ids = [t.get("turn_id") for t in turns]
             if after not in ids:
                 raise ValueError("Unknown cursor")
             start = ids.index(after) + 1
-        page, used = [], 0
-        for turn in turns[start:start + limit]:
-            shaped = {k: turn.get(k) for k in ("turn_id", "created_utc", "status", "speaker",
-                                              "provider", "authorised_voice")}
-            shaped["question"] = _clip(turn.get("question"), FIELD_CHARS)
-            shaped["answer"] = _clip(turn.get("answer"), FIELD_CHARS)
-            size = len(shaped["question"] or "") + len(shaped["answer"] or "")
-            if page and used + size > PAGE_CHARS:
-                break
-            page.append(shaped)
-            used += size
+            for turn in turns[start:start + limit]:
+                shaped, size = shape(turn)
+                if page and used + size > PAGE_CHARS:
+                    break
+                page.append(shaped)
+                used += size
         end = start + len(page)
         meeting = dict(data.get("meeting") or {})
         meeting["standing_orders"] = _clip(meeting.get("standing_orders"), FIELD_CHARS)

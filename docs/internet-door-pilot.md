@@ -103,16 +103,27 @@ deployment are part of this code increment.
 This describes what the controlled Internet Door path guarantees, not every
 way a turn could enter a store (#123, finding 2).
 
-When a guest posts over this path, the host admits the post only if it
-arrives through the paired, pinned TLS transport, carries the bearer of an
-invitation that is accepted, unrevoked and unexpired, and addresses that
-invitation's seat and room while the meeting is open. That is the
-**authenticated provenance**. The speaker on the resulting turn (for example
-`Puck`) is the guest habitat's **assertion** within it.
+What the host itself checks, in `MeetingDoor.require`, is the **bearer**: its
+digest must match an invitation that is unrevoked and unexpired (and, where
+configured, first arrival), for that invitation's seat and room, while the
+meeting is open. The host keeps **no record of the guest's acceptance or
+delegation**. Those are local gates on the guest's side, applied by its two
+routes (below) before a request leaves. The paired, pinned TLS evidence lives
+at the **gateway** (`cobble-door`), not in the host's turn record. On the host
+machine the raw loopback guest service (127.0.0.1, guest port) is also
+reachable by local processes without passing through TLS.
 
-So a `Puck` turn made this way shows that the paired habitat posted through
-an accepted invitation for Puck's seat. It does not show which intelligence
-or which route wrote the words. The guest has two routes, and the host
+So the controlled TLS path, when an operator observes it, establishes **a
+paired transport and a valid, scoped bearer**. It does not establish that the
+guest accepted the invitation, who or what wrote the words (human or model,
+and which one), or any stored attestation. The speaker on the resulting turn
+(for example `Puck`) is the guest habitat's **assertion** within that bearer's
+scope.
+
+So a `Puck` turn made this way shows that someone holding the bearer for
+Puck's seat in that room posted while it was valid; via the gateway, that was
+the paired habitat. It does not show which intelligence or which route wrote
+the words. The guest has two routes, and the host
 records both identically (speaker = seat, provider `operator`):
 
 - the guest operator's console (`/api/peer/post`), which needs only an

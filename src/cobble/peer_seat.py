@@ -48,7 +48,15 @@ class Seat:
         self._folder_name = f"{name.lower()}-peer-delegations"
 
     def require_habitat(self):
-        """Confirm the store is the established habitat this seat is mapped to."""
+        """Confirm the store is the established habitat this seat is mapped to.
+
+        Re-reads the operator's bindings on every call. If they no longer map
+        this seat to the habitat it started with, the running adapter refuses
+        and must be restarted; it never carries on under a stale mapping.
+        """
+        current = seat_bindings(self.store).get(self.name, self.name)
+        if current != self.habitat:
+            raise PermissionError("Seat binding changed since start-up; restart the adapter")
         identity = load(self.store)
         if not identity or identity["name"] != self.habitat:
             raise PermissionError(f"Expected established {self.habitat} habitat")

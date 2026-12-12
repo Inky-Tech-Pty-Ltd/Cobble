@@ -56,16 +56,28 @@ def seat_bindings(store):
 
 
 def permitted_seat(identity, speaker, bindings=None):
-    """A habitat may take its own seat, or a seat the operator bound it to host.
+    """Which habitat may take a seat, under this store's operator bindings.
+
+    An explicit binding is authoritative for its seat: ``{"Puck": "Snug"}``
+    means only the Snug habitat holds Puck's seat in this store, and a habitat
+    named Puck does not, even though the names match. A seat with no binding is
+    held only by the habitat of the same name. This keeps ``Seat`` and
+    ``PeerDoor`` on one rule, and a binding can only ever narrow who holds a
+    seat, never add a second holder.
 
     ``bindings`` comes from the local operator (``seat_bindings``), never from
-    an invitation or a remote party. Without it, only a habitat's own seat is
-    permitted.
+    an invitation or a remote party. Callers that pass no bindings (the remote
+    recipient discovery check in ``invitation_inbox.recipient``) get the
+    own-seat rule only, by design: a host never learns or trusts a remote
+    store's bindings.
     """
     name = identity.get("name")
     hosted = bindings or {}
-    return (isinstance(speaker, str) and isinstance(name, str)
-            and (speaker == name or hosted.get(speaker) == name))
+    if not isinstance(speaker, str) or not isinstance(name, str):
+        return False
+    if speaker in hosted:
+        return hosted[speaker] == name
+    return speaker == name
 from cobble.meeting_door import ROOM_ID, TOKEN
 
 MAX_RESPONSE = 2 * 1024 * 1024

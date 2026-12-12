@@ -13,6 +13,12 @@ The host cannot tell the routes apart. ``test_host_records_both_routes_alike``
 pins that evidence limit so that adding route attribution later is a
 deliberate change, not an accident. It is not a promise to keep the routes
 indistinguishable.
+
+What these tests can and can't show: a post over the controlled TLS path
+establishes a paired transport and a valid, scoped bearer. The host checks the
+bearer (digest, expiry, revocation), not the guest's acceptance or delegation,
+which are guest-side gates. So nothing here proves local acceptance, unique
+human or model authorship, or a stored attestation.
 """
 import importlib.util
 import json

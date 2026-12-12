@@ -101,6 +101,38 @@ class PeerSeatTest(unittest.TestCase):
         self.assertFalse(permitted_seat({"name": "Puck"}, "Rosalind"))
         self.assertTrue(permitted_seat({"name": "Snug"}, "Rosalind", {"Rosalind": "Snug"}))
 
+    def test_an_explicit_binding_overrides_the_own_name_rule(self):
+        # {"Puck": "Snug"} means only Snug holds Puck's seat in this store.
+        bound = {"Puck": "Snug"}
+        self.assertFalse(permitted_seat({"name": "Puck"}, "Puck", bound))
+        self.assertTrue(permitted_seat({"name": "Snug"}, "Puck", bound))
+        self.assertTrue(permitted_seat({"name": "Rosalind"}, "Rosalind", bound))
+
+    def test_seat_and_peer_door_agree_under_a_binding(self):
+        store = self.tmp / "puck-bound-away"
+        identity = provision(store, "Puck")
+        bind_seats(store, {"Puck": "Snug"})
+        with self.assertRaisesRegex(PermissionError, "Expected established Snug habitat"):
+            Seat(store, "Puck").require_habitat()
+        with self.assertRaises(PermissionError):
+            PeerDoor(store, {"speaker": "Puck", "host_instance_id": "a" * 32,
+                             "room_id": "default",
+                             "guest_url": "http://127.0.0.1:8892/#invite=" + "a" * 48})
+        self.assertNotEqual(identity["name"], "Snug")
+
+    def test_running_adapter_refuses_after_a_binding_change(self):
+        store, _ = legacy_snug_store(self.tmp / "rebound")
+        bind_seats(store, {"Puck": "Snug"})
+        seat = Seat(store, "Puck")
+        self.assertEqual(seat.require_habitat()["name"], "Snug")
+        (store / "seat-habitats.json").unlink()
+        with self.assertRaisesRegex(PermissionError, "binding changed since start-up"):
+            seat.require_habitat()
+        with self.assertRaisesRegex(PermissionError, "binding changed since start-up"):
+            seat.read("a" * 64)
+        bind_seats(store, {"Puck": "Snug"})
+        self.assertEqual(seat.require_habitat()["name"], "Snug")
+
     def test_independent_puck_habitat_takes_its_own_seat(self):
         # #137: SpionKopje's established identity is Puck, not Snug.
         store = self.tmp / "puck-habitat"

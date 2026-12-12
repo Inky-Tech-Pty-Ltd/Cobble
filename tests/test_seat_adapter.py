@@ -128,6 +128,18 @@ class SeatAdapterTest(unittest.TestCase):
         self.assertIsNotNone(page["first"])
         self.assertLess(len(json.dumps(page)), 64000)
 
+    def test_newest_page_keeps_the_newest_turns_under_text_pressure(self):
+        # Puck's #143 follow-up: the default page must end at the newest turn.
+        long = {**self.snapshot, "turns": turns(30, answer="x" * (FIELD_CHARS * 3))}
+        page = self.read(long, limit=MAX_LIMIT)
+        self.assertEqual(page["turns"][-1]["turn_id"], "t29")
+        self.assertIsNone(page["next"])
+        self.assertTrue(page["earlier_available"])
+        ids = [t["turn_id"] for t in page["turns"]]
+        self.assertEqual(ids, [f"t{i}" for i in range(30 - len(ids), 30)])
+        back = self.read(long, after=f"t{29 - len(ids)}", limit=MAX_LIMIT)
+        self.assertEqual(back["turns"][0]["turn_id"], f"t{30 - len(ids)}")
+
     def test_post_reports_unknown_outcomes_and_never_retries(self):
         with patch.object(PeerDoor, "read", return_value=self.snapshot), \
                 patch.object(PeerDoor, "post", return_value={"speaker": "Rosalind",

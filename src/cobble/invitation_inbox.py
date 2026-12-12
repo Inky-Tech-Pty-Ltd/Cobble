@@ -41,6 +41,13 @@ def local_request(port, path, data=None):
 
 
 def recipient(port, speaker):
+    """Check a remote recipient's advertised identity against the seat.
+
+    Own-seat only: this passes no bindings, so a recipient habitat named Puck
+    matches the Puck seat and nothing else. Remote stores' hosted-seat
+    bindings are never learned or trusted here; a hosted seat (the legacy
+    Snug arrangement) is set up by its own operator importing the invitation.
+    """
     info = local_request(port, "/api/guest/identity")
     if (not isinstance(info, dict) or not permitted_seat(info, speaker)
             or not isinstance(info.get("instance_id"), str)
