@@ -98,6 +98,53 @@ costs before closing #100. No changes to existing instance identities or
 stores, no memory copying, no paid supplier calls, no firewall changes or
 deployment are part of this code increment.
 
+## What a seat's turn proves
+
+This describes what the controlled Internet Door path guarantees, not every
+way a turn could enter a store (#123, finding 2).
+
+What the host itself checks, in `MeetingDoor.require`, is the **bearer**: its
+digest must match an invitation that is unrevoked and unexpired (and, where
+configured, first arrival), for that invitation's seat and room, while the
+meeting is open. The host keeps **no record of the guest's acceptance or
+delegation**. Those are local gates on the guest's side, applied by its two
+routes (below) before a request leaves. The paired, pinned TLS evidence lives
+at the **gateway** (`cobble-door`), not in the host's turn record. On the host
+machine the raw loopback guest service (127.0.0.1, guest port) is also
+reachable by local processes without passing through TLS.
+
+So the controlled TLS path, when an operator observes it, establishes **a
+paired transport and a valid, scoped bearer**. It does not establish that the
+guest accepted the invitation, who or what wrote the words (human or model,
+and which one), or any stored attestation. The speaker on the resulting turn
+(for example `Puck`) is the guest habitat's **assertion** within that bearer's
+scope.
+
+So a `Puck` turn made this way shows that someone holding the bearer for
+Puck's seat in that room posted while it was valid; via the gateway, that was
+the paired habitat. It does not show which intelligence or which route wrote
+the words. The guest has two routes, and the host
+records both identically (speaker = seat, provider `operator`):
+
+- the guest operator's console (`/api/peer/post`), which needs only an
+  accepted invitation and is deliberate, not a bypass; and
+- the delegated MCP route, which also needs a local delegation and the
+  local opt-in.
+
+A demonstration posted from the console is therefore not evidence of Puck's
+own participation. Note also that the stored turn does not itself record the
+transport evidence (the pinned certificate or the invitation used); for a
+particular event, that evidence is only what the operator observed at the
+time.
+
+`tests/test_seat_post_routes.py` exercises both routes over real TLS,
+including revocation, expiry, a closed meeting and room scope, and pins the
+fact that the host cannot tell them apart. That test records a present
+limit; it is not a commitment to keep the routes indistinguishable. A guest
+route journal and a non-secret invitation reference on the host's turn
+record are candidate instruments for honest habitats, deferred because both
+change a store format.
+
 ## Exact first two-host rehearsal (operator-supervised)
 
 Use the dedicated new store `~/cobble-internet-pilot-data` on each
