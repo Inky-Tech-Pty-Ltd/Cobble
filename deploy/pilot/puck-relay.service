@@ -1,0 +1,25 @@
+# TEMPLATE — Internet Door relay for a guest habitat (SpionKopje for Puck).
+# Checked against the live unit (`systemctl cat puck-relay`) on 8 Dec 2026.
+# Replace @CHECKOUT@ with the seat's Cobble checkout, e.g. /home/puck/Cobble-seat,
+# and @USER@ with the seat's Unix user, e.g. puck.
+[Unit]
+Description=Puck Internet Door relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@CHECKOUT@
+Environment=PYTHONPATH=@CHECKOUT@/src
+EnvironmentFile=/etc/cobble/puck-relay.env
+ExecStart=/usr/bin/python3 -m cobble.internet_door relay --port ${RELAY_PORT} --target-host ${TARGET_HOST} --target-port ${TARGET_PORT} --cert ${GUEST_CERT} --key ${GUEST_KEY} --peer-cert ${HOST_CERT}
+Restart=on-failure
+RestartSec=5
+# Proposed hardening, not yet in the live unit:
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

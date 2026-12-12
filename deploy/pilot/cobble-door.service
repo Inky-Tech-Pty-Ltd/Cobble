@@ -1,0 +1,25 @@
+# TEMPLATE — Internet Door gateway for the pilot (Loch).
+# ExecStart and variable names checked against the live unit on 8 Dec 2026.
+# The [Unit] dependencies come from Puck's handover; confirm with `systemctl cat cobble-door`.
+# Replace @CHECKOUT@ with the reviewed Cobble checkout, e.g. /home/cobbler/Cobble-kolkata-1.
+[Unit]
+Description=Cobble Internet Door
+Requires=cobble-room.service
+After=cobble-room.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cobbler
+WorkingDirectory=@CHECKOUT@
+EnvironmentFile=/etc/cobble/door.env
+ExecStart=/usr/bin/python3 -m cobble.internet_door gateway --listen ${DOOR_ADDRESS} --port ${DOOR_PORT} --target-port ${GUEST_PORT} --cert ${HOST_CERT} --key ${HOST_KEY} --peer-cert ${PEER_CERT}
+Restart=on-failure
+RestartSec=5
+# Proposed hardening, not yet in the live unit:
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
