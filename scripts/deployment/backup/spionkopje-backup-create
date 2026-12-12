@@ -1,0 +1,90 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+DIR=/var/lib/spionkopje-backups
+
+exec 9>"$DIR/.backup.lock"
+flock -n 9
+
+TEMP=$(mktemp "$DIR/.partial-XXXXXX")
+META=$(mktemp -d)
+RUNNING=()
+
+cleanup() {
+    STATUS=$?
+    trap - EXIT
+    rm -f "$TEMP"
+    rm -rf "$META"
+
+    for SERVICE in "${RUNNING[@]}"; do
+        systemctl start "$SERVICE" || STATUS=1
+    done
+
+    exit "$STATUS"
+}
+
+trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+
+for SERVICE in puck-relay.service puck-tunnel.service puck-web.service; do
+    if systemctl is-active --quiet "$SERVICE"; then
+        RUNNING+=("$SERVICE")
+    fi
+done
+
+if ((${#RUNNING[@]})); then
+    systemctl stop "${RUNNING[@]}"
+fi
+
+ACTIVE=$(ps -eo user:32,pid,comm | awk '
+    ($1 == "cobbler" || $1 == "puck") &&
+    $3 != "systemd" &&
+    $3 != "(sd-pam)" { print }
+')
+
+if [ -n "$ACTIVE" ]; then
+    echo "Backup refused: active habitat processes" >&2
+    printf '%s\n' "$ACTIVE" >&2
+    exit 1
+fi
+
+mkdir "$META/backup-metadata"
+
+date -u --iso-8601=seconds > "$META/backup-metadata/created-utc.txt"
+hostname > "$META/backup-metadata/hostname.txt"
+apt-mark showmanual > "$META/backup-metadata/packages.txt"
+sshd -T > "$META/backup-metadata/ssh-config.txt"
+ufw status verbose > "$META/backup-metadata/firewall.txt"
+getent passwd cobbler puck spionkopje-backup > "$META/backup-metadata/accounts.txt"
+
+tar -czf - \
+  --exclude=home/cobbler/.cache \
+  --exclude=home/puck/.cache \
+  -C / \
+  home/cobbler \
+  home/puck \
+  etc/os-release \
+  etc/hostname \
+  etc/hosts \
+  etc/ssh \
+  etc/ufw \
+  etc/default/ufw \
+  etc/netplan \
+  etc/systemd/system \
+  etc/cobble \
+  etc/spionkopje-backup-recipient.txt \
+  usr/local/sbin/spionkopje-backup-create \
+  usr/local/sbin/spionkopje-backup-fetch \
+  var/lib/spionkopje-backup-reader \
+  -C "$META" backup-metadata \
+  | age -R /etc/spionkopje-backup-recipient.txt > "$TEMP"
+
+test -s "$TEMP"
+chown root:spionkopje-backup "$TEMP"
+chmod 640 "$TEMP"
+mv -f "$TEMP" "$DIR/latest.tar.gz.age"
+
+echo "SUCCESS: SpionKopje encrypted archive created"
+ls -lh "$DIR/latest.tar.gz.age"
