@@ -8,6 +8,7 @@ on:
       - 'scripts/mail_mcp.py'
       - 'scripts/mail_admin_access.py'
       - 'scripts/mail_health.py'
+      - 'scripts/mail_policy_install.py'
       - 'tests/test_mail_adapter.py'
       - '.github/workflows/mail-adapter.yml'
   push:
@@ -19,6 +20,7 @@ on:
       - 'scripts/mail_mcp.py'
       - 'scripts/mail_admin_access.py'
       - 'scripts/mail_health.py'
+      - 'scripts/mail_policy_install.py'
       - 'tests/test_mail_adapter.py'
       - '.github/workflows/mail-adapter.yml'
 jobs:

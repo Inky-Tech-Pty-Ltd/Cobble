@@ -480,6 +480,127 @@ class AdapterTests(Fixture):
         self.assertIn("store_failed", self.reasons("error"))
 
 
+COMMON = {
+    "version": 2,
+    "reply_domains": ["inky.tech", "village.link", "sydney.edu.au"],
+    "reply_addresses": ["sankarshan@example.org"],
+    "initiate_domains": ["inky.tech"],
+    "initiate_addresses": ["bernie@example.com", "sankarshan@example.org"],
+    "per_correspondent_hours": 8, "max_words": 2000, "max_attachments": 5,
+    "max_attachment_bytes": 2097152, "max_total_bytes": 5242880, "bcc": False,
+}
+LOCAL = {"signature": "Rosalind is an AI.", "health": {"addresses": [PUCK], "per_day": 3}}
+
+
+class CommonPolicyTests(Fixture):
+    """Version 2: one common policy for Inky Tech, local identity per habitat."""
+
+    def setUp(self):
+        super().setUp()
+        self.write("policy.json", COMMON)
+        self.write("local.json", LOCAL)
+
+    def test_initiate_to_any_inky_address_and_named_externals(self):
+        adapter = self.adapter()
+        for to in ("hugo@inky.tech", "bernie@example.com", "sankarshan@example.org"):
+            self.assertEqual(adapter.mail_send(to, "Hello", "Hi")["status"], "sent", to)
+        for to in ("x@sub.inky.tech", "prof@sydney.edu.au", "stranger@example.com"):
+            self.assertEqual(adapter.mail_send(to, "Hello", "Hi")["reason"],
+                             "recipient_not_allowed", to)
+        self.assertEqual(adapter.mail_send(ROS, "Hello", "Hi")["reason"],
+                         "recipient_not_allowed")          # never to itself
+
+    def test_status_reports_the_common_policy_fingerprint(self):
+        import hashlib
+        status = self.adapter().mail_status()
+        raw = (self.store / "mail" / "policy.json").read_bytes()
+        self.assertEqual(status["policy_version"], 2)
+        self.assertEqual(status["policy_sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertIn("@inky.tech", status["may_start_conversations_with"])
+
+    def test_two_habitats_share_one_common_file(self):
+        import hashlib
+        other = make_store(Path(self.tmp.name) / "puck",
+                           creds={**CREDS, "username": PUCK, "address": PUCK}, policy=COMMON)
+        (other / "mail" / "local.json").write_text(json.dumps(
+            {"signature": "Puck is an AI.", "health": {"addresses": [ROS], "per_day": 3}}))
+        os.chmod(other / "mail" / "local.json", 0o600)
+        puck = MailAdapter(other, mailbox_factory=lambda: FakeMailbox(new_world()),
+                           sender_factory=lambda: FakeSender(new_world()))
+        self.assertEqual(puck.mail_status()["policy_sha256"],
+                         self.adapter().mail_status()["policy_sha256"])
+        self.assertEqual(puck.policy.signature, "Puck is an AI.")
+
+    def test_local_file_cannot_change_corporate_rules(self):
+        self.write("local.json", {**LOCAL, "initiate_domains": ["evil.example"]})
+        with self.assertRaisesRegex(PolicyError, "may only set signature and health"):
+            self.adapter()
+
+    def test_common_file_cannot_carry_identity(self):
+        self.write("policy.json", {**COMMON, "signature": "x"})
+        with self.assertRaisesRegex(PolicyError, "Unknown common policy keys"):
+            self.adapter()
+
+    def test_version_2_needs_local_and_version_1_refuses_it(self):
+        (self.store / "mail" / "local.json").unlink()
+        with self.assertRaisesRegex(PolicyError, "needs the habitat's local.json"):
+            self.adapter()
+        self.write("policy.json", POLICY)
+        self.write("local.json", LOCAL)
+        with self.assertRaisesRegex(PolicyError, "only used with a version 2"):
+            self.adapter()
+
+    def test_changing_local_configuration_trips_and_latches(self):
+        adapter = self.adapter()
+        adapter.mail_status()
+        self.write("local.json", {**LOCAL, "signature": "Something else."})
+        with self.assertRaises(ConfigChanged):
+            adapter.mail_send("hugo@inky.tech", "s", "t")
+        self.assertEqual(self.reasons("tripwire"), ["policy_changed"])
+
+    def run_install(self, policy_file, digest):
+        import subprocess
+        import sys
+        script = Path(__file__).resolve().parents[1] / "scripts" / "mail_policy_install.py"
+        return subprocess.run(
+            [sys.executable, str(script), "--store", str(self.store), "--policy",
+             str(policy_file), "--expect-sha256", digest],
+            capture_output=True, text=True,
+            env={**os.environ, "PYTHONPATH": str(script.parents[1] / "src")})
+
+    def test_install_script_checks_hash_shape_and_local(self):
+        import hashlib
+        new = {**COMMON, "initiate_addresses": ["bernie@example.com"]}
+        candidate = Path(self.tmp.name) / "candidate.json"
+        candidate.write_bytes(json.dumps(new, indent=2).encode())
+        digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        before = (self.store / "mail" / "policy.json").read_bytes()
+
+        refused = self.run_install(candidate, "0" * 64)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("REFUSED: sha256", refused.stderr)
+        self.assertEqual((self.store / "mail" / "policy.json").read_bytes(), before)
+
+        bad = Path(self.tmp.name) / "bad.json"
+        bad.write_bytes(json.dumps({**new, "signature": "x"}).encode())
+        refused = self.run_install(bad, hashlib.sha256(bad.read_bytes()).hexdigest())
+        self.assertIn("Unknown common policy keys", refused.stderr)
+
+        ok = self.run_install(candidate, digest)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        installed = self.store / "mail" / "policy.json"
+        self.assertEqual(installed.read_bytes(), candidate.read_bytes())
+        self.assertEqual(os.stat(installed).st_mode & 0o777, 0o600)
+
+    def test_policy_unit_rules(self):
+        policy = MailPolicy(COMMON, LOCAL)
+        self.assertTrue(policy.recipient_allowed("hugo@inky.tech", INITIATE))
+        self.assertTrue(policy.recipient_allowed("hugo@inky.tech", REPLY))
+        self.assertFalse(policy.recipient_allowed("a@b.inky.tech", INITIATE))
+        with self.assertRaises(PolicyError):
+            MailPolicy({**COMMON, "initiate_domains": ["not a domain"]}, LOCAL)
+
+
 class ReplyAllTests(Fixture):
     def test_bailo_with_joe_in_cc_gets_both(self):
         self.world["msgs"][1] = message("Prof Bailo <prof@sydney.edu.au>",
