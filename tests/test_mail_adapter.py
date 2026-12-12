@@ -1,53 +1,65 @@
 """Offline tests for the restricted mail adapter, its policy and its audit.
 
-No network: IMAP and SMTP are replaced by in-memory fakes. These tests do not
-claim the real Crazy Domains server behaves like the fakes; the first live
-round trip is a separate, recorded step (docs/mail-adapter.md).
+No network: IMAP and SMTP are replaced by fakes, at two levels. The adapter
+tests use an in-memory mailbox; the transport tests drive the real
+ImapMailbox and SmtpSender wrappers against fake imaplib/smtplib connections.
+These tests do not claim the real mail.inky.tech server behaves like the
+fakes; the first live round trip is a separate, recorded step
+(docs/mail-adapter.md).
 """
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+import imaplib
 import json
 import os
 from pathlib import Path
 import smtplib
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
 from cobble import mail_adapter
-from cobble.mail_adapter import MailAdapter, MailUnavailable, parse_fetch_meta
-from cobble.mail_audit import AuditError, MailAudit
-from cobble.mail_policy import HEALTH, INITIATE, REPLY, MailPolicy, PolicyError
+from cobble.mail_adapter import (ConfigChanged, ImapMailbox, MailAdapter, MailUnavailable,
+                                 SendRejected, SmtpSender, parse_fetch_meta)
+from cobble.mail_audit import AuditError, MailAudit, safe_domain
+from cobble.mail_policy import HEALTH, INITIATE, REPLY, MailPolicy, PolicyError, normalise_address
 
 T0 = datetime(2026, 12, 13, 0, 0, tzinfo=timezone.utc)
+ROS, PUCK = "rosalind@inky.tech", "puck@inky.tech"
 
 POLICY = {
     "version": 1,
     "reply_domains": ["inky.tech", "village.link", "sydney.edu.au"],
     "reply_addresses": ["sankarshan@example.org"],
-    "initiate_addresses": ["joe@inky.tech", "puck@inky.tech"],
-    "health": {"addresses": ["puck@inky.tech"], "subject_prefix": "[cobble-health]",
-               "per_day": 2},
+    "initiate_addresses": ["joe@inky.tech", PUCK],
+    "health": {"addresses": [PUCK], "per_day": 2},
     "signature": "Rosalind is an AI. Her mail is processed by her model suppliers.",
 }
-CREDS = {"imap_host": "mail.example", "imap_port": 993, "smtp_host": "mail.example",
-         "smtp_port": 465, "username": "rosalind@inky.tech",
-         "password": "correct horse battery staple", "address": "rosalind@inky.tech",
-         "display_name": "Rosalind"}
+CREDS = {"imap_host": "mail.inky.tech", "imap_port": 993, "smtp_host": "mail.inky.tech",
+         "smtp_port": 465, "username": ROS, "password": "correct horse battery staple",
+         "address": ROS, "display_name": "Rosalind"}
 
 
-def message(uid_from, subject="Hello", body="Hi Ros", reply_to=None, msgid=None):
+def message(sender, subject="Hello", body="Hi Ros", reply_to=None, msgid="<m1@example>",
+            extra_from=None):
     msg = EmailMessage()
-    msg["From"] = uid_from
-    msg["To"] = "rosalind@inky.tech"
+    msg["From"] = sender
+    msg["To"] = ROS
     msg["Subject"] = subject
     msg["Date"] = "Sat, 12 Dec 2026 10:00:00 +1100"
-    msg["Message-ID"] = msgid or "<m1@example>"
+    msg["Message-ID"] = msgid
     if reply_to:
         msg["Reply-To"] = reply_to
     msg.set_content(body)
-    return msg.as_bytes()
+    raw = msg.as_bytes()
+    if extra_from:                    # a second From header, which EmailMessage won't build
+        raw = f"From: {extra_from}\n".encode() + raw
+    return raw
 
+
+# ---- adapter-level fakes ------------------------------------------------
 
 class FakeMailbox:
     def __init__(self, world):
@@ -61,67 +73,109 @@ class FakeMailbox:
     def __exit__(self, *exc):
         return False
 
-    def uidvalidity(self):
+    def select(self, readonly):
+        self.world.setdefault("selects", []).append(readonly)
         return self.world["validity"]
 
     def messages(self, limit):
         out = []
         for uid in sorted(self.world["msgs"])[-limit:]:
             raw = self.world["msgs"][uid]
-            header = raw.split(b"\n\n", 1)[0]
             out.append({"uid": uid, "flags": set(self.world["flags"].get(uid, ())),
-                        "size": len(raw), "header": header})
+                        "size": len(raw), "header": raw.split(b"\n\n", 1)[0] + b"\n\n"})
         return out
 
+    def size(self, uid):
+        raw = self.world["msgs"].get(uid)
+        return None if raw is None else self.world.get("sizes", {}).get(uid, len(raw))
+
     def fetch(self, uid):
+        self.world.setdefault("full_fetches", []).append(uid)
         return self.world["msgs"].get(uid)
 
+    def fetch_header(self, uid):
+        raw = self.world["msgs"].get(uid)
+        return None if raw is None else raw.split(b"\n\n", 1)[0] + b"\n\n"
+
     def mark_seen(self, uid):
+        if self.world.get("store_no"):
+            raise MailUnavailable("IMAP server refused an operation")
         self.world["flags"].setdefault(uid, set()).add("\\Seen")
 
     def append_sent(self, raw):
+        if self.world.get("append_no"):
+            raise MailUnavailable("IMAP server refused an operation")
         self.world["sent_folder"].append(raw)
 
 
 class FakeSender:
-    def __init__(self, world):
-        self.world = world
+    def __init__(self, world, routes=None):
+        self.world, self.routes = world, routes or {}
 
-    def send(self, msg):
+    def send(self, msg, recipient):
         outcome = self.world.get("smtp", "sent")
-        if outcome == "fail":
-            raise MailUnavailable("SMTP server rejected the message")
-        self.world["outbox"].append(msg)
+        if self.world.get("smtp_delay"):
+            time.sleep(self.world["smtp_delay"])
+        if outcome == "reject":
+            raise SendRejected("SMTP server rejected the message")
+        if outcome == "crash":
+            raise KeyboardInterrupt  # process death after SMTP accepted it
+        if outcome == "boom":
+            raise RuntimeError("unexpected local failure")
+        self.world["outbox"].append((recipient, msg))
+        target = self.routes.get(recipient)
+        if target is not None:
+            uid = max(target["msgs"], default=0) + 1
+            target["msgs"][uid] = msg.as_bytes()
         return outcome
+
+
+def new_world(validity=7):
+    return {"validity": validity, "msgs": {}, "flags": {}, "outbox": [], "sent_folder": []}
+
+
+def make_store(root, creds=CREDS, policy=POLICY):
+    store = Path(root)
+    mail = store / "mail"
+    mail.mkdir(mode=0o700, parents=True)
+    os.chmod(mail, 0o700)
+    for name, data in (("credentials.json", creds), ("policy.json", policy)):
+        path = mail / name
+        path.write_text(json.dumps(data))
+        os.chmod(path, 0o600)
+    return store
 
 
 class Fixture(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.store = Path(self.tmp.name)
-        (self.store / "mail").mkdir()
-        self.write_creds(CREDS)
-        (self.store / "mail" / "policy.json").write_text(json.dumps(POLICY))
+        self.store = make_store(self.tmp.name)
         self.now = T0
-        self.world = {"validity": 7, "msgs": {}, "flags": {}, "outbox": [],
-                      "sent_folder": []}
+        self.world = new_world()
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def write_creds(self, creds, mode=0o600):
-        path = self.store / "mail" / "credentials.json"
-        path.write_text(json.dumps(creds))
+    def write(self, name, data, mode=0o600):
+        path = self.store / "mail" / name
+        path.write_text(json.dumps(data))
         os.chmod(path, mode)
 
-    def adapter(self):
-        return MailAdapter(self.store, mailbox_factory=lambda: FakeMailbox(self.world),
-                           sender_factory=lambda: FakeSender(self.world),
+    def adapter(self, store=None, world=None, routes=None):
+        world = world or self.world
+        return MailAdapter(store or self.store,
+                           mailbox_factory=lambda: FakeMailbox(world),
+                           sender_factory=lambda: FakeSender(world, routes),
                            clock=lambda: self.now)
 
-    def audit(self):
-        return MailAudit(self.store / "mail" / "audit.jsonl").entries()
+    def audit(self, store=None):
+        return MailAudit((store or self.store) / "mail" / "audit.jsonl").entries()
 
+    def reasons(self, event, store=None):
+        return [e.get("reason") for e in self.audit(store) if e["event"] == event]
+
+
+# ---- policy -------------------------------------------------------------
 
 class PolicyTests(unittest.TestCase):
     def setUp(self):
@@ -144,21 +198,23 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(self.check(kind=INITIATE).reason, "recipient_not_allowed")
         self.assertTrue(self.check(kind=INITIATE, to=["joe@inky.tech"]).allowed)
 
-    def test_bcc_refused(self):
+    def test_any_bcc_refused(self):
         self.assertEqual(self.check(bcc=["joe@inky.tech"]).reason, "bcc_disabled")
 
     def test_every_cc_must_be_allowed(self):
         self.assertEqual(self.check(cc=["vadym@example.ua"]).reason, "recipient_not_allowed")
 
-    def test_word_and_attachment_limits(self):
+    def test_word_character_subject_and_attachment_limits(self):
         self.assertEqual(self.check(text="w " * 2001).reason, "too_many_words")
         self.assertTrue(self.check(text="w " * 2000).allowed)
-        six = [("a", 1)] * 6
-        self.assertEqual(self.check(attachments=six).reason, "too_many_attachments")
+        self.assertEqual(self.check(text="x" * 20001).reason, "too_long")
+        self.assertEqual(self.check(subject="s" * 201).reason, "bad_subject")
+        self.assertEqual(self.check(subject="a\r\nBcc: x@y.z").reason, "bad_subject")
+        self.assertEqual(self.check(attachments=[("a", 1)] * 6).reason, "too_many_attachments")
         self.assertEqual(self.check(attachments=[("a", 2 * 1024 * 1024 + 1)]).reason,
                          "attachment_too_large")
-        three = [("a", 2 * 1024 * 1024)] * 3
-        self.assertEqual(self.check(attachments=three).reason, "attachments_too_large")
+        self.assertEqual(self.check(attachments=[("a", 2 * 1024 * 1024)] * 3).reason,
+                         "attachments_too_large")
 
     def test_one_per_correspondent_per_window(self):
         last = {"prof@sydney.edu.au": T0 - timedelta(hours=7, minutes=59)}
@@ -167,24 +223,37 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(self.check(last_sent=last).allowed)
 
     def test_health_allowance_is_separate(self):
-        recent = {"puck@inky.tech": T0}
-        self.assertTrue(self.check(kind=HEALTH, to=["puck@inky.tech"], last_sent=recent,
+        self.assertTrue(self.check(kind=HEALTH, to=[PUCK], last_sent={PUCK: T0},
                                    health_sent_today=1).allowed)
-        self.assertEqual(self.check(kind=HEALTH, to=["puck@inky.tech"],
-                                    health_sent_today=2).reason, "health_allowance_spent")
+        self.assertEqual(self.check(kind=HEALTH, to=[PUCK], health_sent_today=2).reason,
+                         "health_allowance_spent")
         self.assertEqual(self.check(kind=HEALTH, to=["joe@inky.tech"]).reason,
                          "recipient_not_allowed")
 
     def test_hostile_addresses(self):
-        for bad in ["a@inky.tech, b@evil.example", "nobody", "a@inky.tech\nBcc: x@y.z"]:
+        for bad in ["a@inky.tech, b@evil.example", "nobody", "a@inky.tech\nBcc: x@y.z",
+                    "a@inky.tech\x00", "a@-bad-.example", "a..b@inky.tech", "a@inky",
+                    "<a@inky.tech> <b@evil.example>"]:
+            self.assertIsNone(normalise_address(bad), bad)
             self.assertEqual(self.check(to=[bad]).reason, "bad_address", bad)
+        self.assertEqual(normalise_address("Prof X <Prof@Sydney.edu.au>"), "prof@sydney.edu.au")
 
-    def test_policy_fails_closed(self):
+    def test_policy_rejects_rather_than_coerces(self):
         for bad in [{}, {"version": 2}, {**POLICY, "signature": ""},
-                    {**POLICY, "reply_domains": ["not a domain"]}]:
-            with self.assertRaises(PolicyError):
+                    {**POLICY, "reply_domains": ["not a domain"]},
+                    {**POLICY, "reply_domains": "inky.tech"},
+                    {**POLICY, "max_words": "2000"},
+                    {**POLICY, "max_words": True},
+                    {**POLICY, "per_correspondent_hours": 0},
+                    {**POLICY, "bcc": True},
+                    {**POLICY, "surprise": 1},
+                    {**POLICY, "health": {"addresses": [PUCK], "subject_prefix": "x"}},
+                    {**POLICY, "initiate_addresses": ["Joe <joe@inky.tech>"]}]:
+            with self.assertRaises(PolicyError, msg=str(bad)[:80]):
                 MailPolicy(bad)
 
+
+# ---- audit --------------------------------------------------------------
 
 class AuditTests(unittest.TestCase):
     def setUp(self):
@@ -194,150 +263,273 @@ class AuditTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_refuses_content(self):
-        with self.assertRaises(AuditError):
-            self.audit.record("sent", domain="joe@inky.tech")
-        with self.assertRaises(AuditError):
-            self.audit.record("sent", subject="Lunch?")
-        with self.assertRaises(AuditError):
-            self.audit.record("sent", reason="x" * 65)
-        with self.assertRaises(AuditError):
-            self.audit.record("tripwire", reason="made_up")
-        with self.assertRaises(AuditError):
-            self.audit.record("admin_access", who="Joe", reason="curiosity")
+    def test_fields_are_typed_and_closed(self):
+        bad = [dict(event="sent", subject="Lunch?"), dict(event="sent", reason="x"),
+               dict(event="tripwire", reason="made_up"), dict(event="sent", t="yesterday"),
+               dict(event="sent", direction="sideways"), dict(event="sent", kind="memo"),
+               dict(event="sent", bytes=-1), dict(event="sent", bytes=True),
+               dict(event="admin_access", who="Joe", reason="curiosity"),
+               dict(event="admin_access", reason="failure"),
+               dict(event="admin_access", who="joe@inky.tech", reason="failure"),
+               dict(event="error", reason="ok")]
+        for kwargs in bad:
+            event = kwargs.pop("event")
+            with self.assertRaises((AuditError, TypeError), msg=f"{event} {kwargs}"):
+                self.audit.record(event, **kwargs)
+
+    def test_domains_are_reduced_never_raise(self):
+        entry = self.audit.record("received", domain="x" * 300 + ".example")
+        self.assertEqual(entry["domain"], "unknown")
+        self.assertEqual(safe_domain("Sydney.EDU.au"), "sydney.edu.au")
+        self.assertEqual(safe_domain("joe@inky.tech"), "unknown")
+        self.assertEqual(safe_domain(None), "unknown")
 
     def test_admin_access_and_summary(self):
         self.audit.record("admin_access", who="Joe", reason="failure", t="2026-12-13T01:00:00")
-        self.audit.record("sent", domain="inky.tech", t="2026-12-13T02:00:00")
-        summary = self.audit.summary("2026-12-13")
-        self.assertEqual(summary["counts"], {"admin_access:failure": 1, "sent": 1})
+        self.audit.record("sent", domain="inky.tech", t="2026-12-13T02:00:00+11:00")
+        self.assertEqual(self.audit.summary("2026-12-13")["counts"], {"admin_access:failure": 1})
+        self.assertEqual(self.audit.summary("2026-12-12")["counts"], {"sent": 1})
         self.assertEqual(os.stat(self.audit.path).st_mode & 0o777, 0o600)
 
+    def test_refuses_a_loose_audit_file(self):
+        self.audit.record("received")
+        os.chmod(self.audit.path, 0o644)
+        with self.assertRaises(AuditError):
+            self.audit.record("received")
 
-class AdapterTests(Fixture):
-    def test_loose_or_incomplete_credentials_refused(self):
-        self.write_creds(CREDS, mode=0o644)
+
+# ---- adapter ------------------------------------------------------------
+
+class StartupTests(Fixture):
+    def test_unsafe_files_and_directory_refused(self):
+        self.write("credentials.json", CREDS, mode=0o644)
         with self.assertRaises(PermissionError):
             self.adapter()
-        self.write_creds({k: v for k, v in CREDS.items() if k != "password"})
+        self.write("credentials.json", CREDS)
+        os.chmod(self.store / "mail", 0o755)
+        with self.assertRaises(PermissionError):
+            self.adapter()
+        os.chmod(self.store / "mail", 0o700)
+        cred = self.store / "mail" / "credentials.json"
+        real = self.store / "real.json"
+        cred.rename(real)
+        cred.symlink_to(real)
+        with self.assertRaises(PermissionError):
+            self.adapter()
+        cred.unlink()
+        os.mkfifo(cred, 0o600)
+        with self.assertRaises(PermissionError):
+            self.adapter()
+
+    def test_incomplete_or_unknown_credential_keys(self):
+        self.write("credentials.json", {k: v for k, v in CREDS.items() if k != "password"})
+        with self.assertRaises(ValueError):
+            self.adapter()
+        self.write("credentials.json", {**CREDS, "smtp_relay": "evil.example"})
         with self.assertRaises(ValueError):
             self.adapter()
 
+
+class AdapterTests(Fixture):
     def test_list_read_reply_round_trip(self):
         self.world["msgs"][1] = message("Prof <prof@sydney.edu.au>", subject="Cobble?")
         adapter = self.adapter()
-        listing = adapter.mail_list()
-        item = listing["messages"][0]
+        item = adapter.mail_list()["messages"][0]
         self.assertEqual(item["ref"], "7:1")
-        self.assertTrue(item["known_correspondent"])
+        self.assertTrue(item["from_matches_allowlist"])
         self.assertFalse(item["read_by_me"])
-        self.assertNotIn(1, self.world["flags"])  # listing marks nothing read
+        self.assertNotIn(1, self.world["flags"])          # listing marks nothing read
 
         read = adapter.mail_read("7:1")
         self.assertEqual(read["text"].strip(), "Hi Ros")
-        self.assertIn("untrusted", read["notice"])
-        self.assertIn("\\Seen", self.world["flags"][1])
+        self.assertIn("not authenticated", read["notice"])
+        self.assertTrue(read["marked_read"])
+        self.assertEqual(self.world["selects"][-1], False)  # one read-write selection
 
         result = adapter.mail_reply("7:1", "Happy to explain.")
-        self.assertEqual(result, {"status": "sent", "to": "prof@sydney.edu.au"})
-        sent = self.world["outbox"][0]
+        self.assertEqual(result, {"status": "sent", "to": "prof@sydney.edu.au",
+                                  "sent_copy_filed": True})
+        recipient, sent = self.world["outbox"][0]
+        self.assertEqual(recipient, "prof@sydney.edu.au")    # envelope == checked address
         self.assertEqual(sent["To"], "prof@sydney.edu.au")
+        self.assertIsNone(sent["Cc"])
+        self.assertIsNone(sent["Bcc"])
         self.assertEqual(sent["Subject"], "Re: Cobble?")
         self.assertEqual(sent["In-Reply-To"], "<m1@example>")
-        self.assertIsNone(sent["Bcc"])
         self.assertIn(POLICY["signature"], sent.get_content())
-        self.assertEqual(len(self.world["sent_folder"]), 1)
 
-        # A second reply within eight hours is refused, then allowed after.
         self.assertEqual(adapter.mail_reply("7:1", "Also...")["reason"], "rate_limited")
         self.now = T0 + timedelta(hours=8)
         self.assertEqual(adapter.mail_reply("7:1", "Also...")["status"], "sent")
-
-        events = [e["event"] for e in self.audit()]
-        self.assertEqual(events, ["received", "read", "sent", "refused", "sent"])
+        self.assertEqual([e["event"] for e in self.audit()],
+                         ["received", "read", "sent", "refused", "sent"])
 
     def test_reply_to_header_cannot_redirect(self):
         self.world["msgs"][1] = message("prof@sydney.edu.au", reply_to="thief@evil.example")
-        result = self.adapter().mail_reply("7:1", "Hello")
-        self.assertEqual(result["to"], "prof@sydney.edu.au")
-        self.assertEqual(self.world["outbox"][0]["To"], "prof@sydney.edu.au")
+        self.assertEqual(self.adapter().mail_reply("7:1", "Hello")["to"], "prof@sydney.edu.au")
+        self.assertEqual(self.world["outbox"][0][0], "prof@sydney.edu.au")
+
+    def test_multiple_or_malformed_from_is_refused(self):
+        self.world["msgs"][1] = message("prof@sydney.edu.au", extra_from="joe@inky.tech")
+        self.world["msgs"][2] = message("prof@sydney.edu.au, thief@evil.example")
+        adapter = self.adapter()
+        listing = adapter.mail_list()["messages"]
+        self.assertFalse(any(m["from_matches_allowlist"] for m in listing))
+        self.assertEqual(adapter.mail_reply("7:1", "Hi")["reason"], "bad_address")
+        self.assertEqual(adapter.mail_reply("7:2", "Hi")["reason"], "bad_address")
+        self.assertEqual(self.world["outbox"], [])
 
     def test_stranger_is_read_but_never_answered(self):
         self.world["msgs"][1] = message("Vadym <vadym@example.ua>")
         adapter = self.adapter()
-        self.assertFalse(adapter.mail_list()["messages"][0]["known_correspondent"])
+        self.assertFalse(adapter.mail_list()["messages"][0]["from_matches_allowlist"])
         adapter.mail_read("7:1")
         self.assertEqual(adapter.mail_reply("7:1", "Hi")["reason"], "recipient_not_allowed")
         self.assertEqual(self.world["outbox"], [])
 
-    def test_send_only_to_named_addresses(self):
+    def test_send_only_to_named_addresses_and_never_health(self):
         adapter = self.adapter()
         self.assertEqual(adapter.mail_send("prof@sydney.edu.au", "Hi", "Hello")["reason"],
                          "recipient_not_allowed")
         self.assertEqual(adapter.mail_send("joe@inky.tech", "New contact?", "Vadym wrote.")
                          ["status"], "sent")
         self.assertEqual(adapter.mail_send("joe, b@x.y", "s", "t")["reason"], "bad_address")
+        self.assertEqual(adapter.mail_send(PUCK, "[cobble-health] challenge 0123456789abcdef",
+                                           "free text")["reason"], "bad_subject")
 
-    def test_health_challenges_use_their_own_allowance(self):
-        adapter = self.adapter()
-        self.assertEqual(adapter.mail_send("puck@inky.tech", "Hello", "real mail")["status"],
-                         "sent")
-        for _ in range(2):
-            self.assertEqual(adapter.mail_send("puck@inky.tech", "[cobble-health] ping",
-                                               "challenge")["status"], "sent")
-        self.assertEqual(adapter.mail_send("puck@inky.tech", "[cobble-health] ping",
-                                           "challenge")["reason"], "health_allowance_spent")
+    def test_oversized_message_is_not_downloaded(self):
+        self.world["msgs"][1] = message("joe@inky.tech")
+        self.world["sizes"] = {1: mail_adapter.MAX_READ_BYTES + 1}
+        read = self.adapter().mail_read("7:1")
+        self.assertTrue(read["oversized"])
+        self.assertNotIn(1, self.world.get("full_fetches", []))
+        self.assertIn("oversized", self.reasons("error"))
 
-    def test_unknown_smtp_outcome_is_not_retried_and_counts(self):
-        self.world["smtp"] = "unknown"
-        adapter = self.adapter()
-        result = adapter.mail_send("joe@inky.tech", "s", "t")
+    def test_store_refusal_is_reported(self):
+        self.world["msgs"][1] = message("joe@inky.tech")
+        self.world["store_no"] = True
+        self.assertFalse(self.adapter().mail_read("7:1")["marked_read"])
+        self.assertIn("store_failed", self.reasons("error"))
+
+
+class BudgetTests(Fixture):
+    def test_reservation_survives_process_death_after_send(self):
+        self.world["smtp"] = "crash"
+        with self.assertRaises(KeyboardInterrupt):
+            self.adapter().mail_send("joe@inky.tech", "s", "t")
+        self.world["smtp"] = "sent"
+        self.assertEqual(self.adapter().mail_send("joe@inky.tech", "s", "t")["reason"],
+                         "rate_limited")
+
+    def test_unknown_outcome_keeps_reservation_and_is_not_retried(self):
+        self.world["smtp"] = "boom"
+        result = self.adapter().mail_send("joe@inky.tech", "s", "t")
         self.assertEqual(result["status"], "unknown")
         self.assertFalse(result["retry"])
+        self.assertIn("proves nothing", result["advice"])
         self.world["smtp"] = "sent"
-        self.assertEqual(adapter.mail_send("joe@inky.tech", "s", "t")["reason"], "rate_limited")
+        self.assertEqual(self.adapter().mail_send("joe@inky.tech", "s", "t")["reason"],
+                         "rate_limited")
 
-    def test_definite_smtp_failure_does_not_consume_budget(self):
-        self.world["smtp"] = "fail"
+    def test_definite_rejection_releases_reservation(self):
+        self.world["smtp"] = "reject"
+        result = self.adapter().mail_send("joe@inky.tech", "s", "t")
+        self.assertEqual((result["status"], result["budget_used"]), ("failed", False))
+        self.world["smtp"] = "sent"
+        self.assertEqual(self.adapter().mail_send("joe@inky.tech", "s", "t")["status"], "sent")
+
+    def test_sent_copy_failure_still_counts_as_sent(self):
+        self.world["append_no"] = True
+        result = self.adapter().mail_send("joe@inky.tech", "s", "t")
+        self.assertEqual((result["status"], result["sent_copy_filed"]), ("sent", False))
+        self.assertIn("sent_copy_failed", self.reasons("error"))
+        self.assertEqual(self.adapter().mail_send("joe@inky.tech", "s", "t")["reason"],
+                         "rate_limited")
+
+    def test_unknown_health_counts_against_health_cap_only(self):
+        self.world["smtp"] = "boom"
         adapter = self.adapter()
-        self.assertEqual(adapter.mail_send("joe@inky.tech", "s", "t")["status"], "failed")
+        self.assertEqual(adapter.health_challenge()["status"], "unknown")
+        self.assertEqual(adapter.health_challenge()["status"], "unknown")
+        self.assertEqual(adapter.health_challenge()["reason"], "health_allowance_spent")
         self.world["smtp"] = "sent"
-        self.assertEqual(adapter.mail_send("joe@inky.tech", "s", "t")["status"], "sent")
+        # Health use did not touch the normal correspondence budget.
+        self.assertEqual(adapter.mail_send(PUCK, "Hello", "real mail")["status"], "sent")
 
-    def test_tripwire_seen_but_not_read_fires_once(self):
+    def test_concurrent_instances_share_one_ledger(self):
+        self.world["smtp_delay"] = 0.2
+        results = []
+        a, b = self.adapter(), self.adapter()
+        threads = [threading.Thread(target=lambda ad=ad: results.append(
+            ad.mail_send("joe@inky.tech", "s", "t")["status"])) for ad in (a, b)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(results), ["refused", "sent"])
+        self.assertEqual(len(self.world["outbox"]), 1)
+
+
+class LiveAuthorityTests(Fixture):
+    def test_policy_change_revokes_a_running_adapter(self):
+        adapter = self.adapter()
+        self.assertEqual(adapter.mail_send("joe@inky.tech", "s", "t")["status"], "sent")
+        self.write("policy.json", {**POLICY, "initiate_addresses": [PUCK]})
+        with self.assertRaises(ConfigChanged):
+            adapter.mail_send(PUCK, "s", "t")
+        with self.assertRaises(ConfigChanged):
+            adapter.mail_list()
+        self.assertEqual(self.reasons("tripwire"), ["policy_changed"])
+        self.assertEqual(self.adapter().mail_send(PUCK, "s", "t")["status"], "sent")
+
+    def test_credential_change_needs_restart_and_trips(self):
+        adapter = self.adapter()
+        adapter.mail_list()
+        self.write("credentials.json", {**CREDS, "password": "changed by someone"})
+        with self.assertRaises(ConfigChanged):
+            adapter.mail_list()
+        self.adapter().mail_list()
+        self.assertEqual(self.reasons("tripwire"), ["credentials_changed", "credentials_changed"])
+
+    def test_login_failure_trips(self):
+        self.world["refuse_login"] = True
+        with self.assertRaises(PermissionError):
+            self.adapter().mail_list()
+        self.assertEqual(self.reasons("tripwire"), ["login_failed"])
+        health = json.loads((self.store / "mail" / "health.json").read_text())
+        self.assertEqual(health["last_error"]["reason"], "login_failed")
+
+
+class TripwireTests(Fixture):
+    def test_seen_but_not_read_fires_once(self):
         self.world["msgs"][1] = message("joe@inky.tech")
         self.world["flags"][1] = {"\\Seen"}
         adapter = self.adapter()
         adapter.mail_list()
         adapter.mail_list()
-        trips = [e for e in self.audit() if e["event"] == "tripwire"]
-        self.assertEqual([t["reason"] for t in trips], ["seen_not_read"])
+        self.assertEqual(self.reasons("tripwire"), ["seen_not_read"])
 
-    def test_tripwire_uidvalidity_and_vanished(self):
-        self.world["msgs"][1] = message("joe@inky.tech")
+    def test_uidvalidity_rollover_between_operations(self):
+        self.world["msgs"][1] = message("prof@sydney.edu.au")
         adapter = self.adapter()
         adapter.mail_list()
+        self.world["validity"] = 8                         # mailbox replaced
+        with self.assertRaisesRegex(ValueError, "stale"):
+            adapter.mail_read("7:1")
+        with self.assertRaisesRegex(ValueError, "stale"):
+            adapter.mail_reply("7:1", "Hi")
+        self.assertNotIn(1, self.world["flags"])
+        self.assertEqual(self.world["outbox"], [])
+        self.assertEqual(self.reasons("tripwire"), ["uidvalidity_changed"])
+
+    def test_vanished_message(self):
+        self.world["msgs"][1] = message("joe@inky.tech")
+        adapter = self.adapter()
         adapter.mail_read("7:1")
         del self.world["msgs"][1]
         with self.assertRaises(ValueError):
             adapter.mail_read("7:1")
-        self.world["validity"] = 8
-        with self.assertRaises(ValueError):
-            adapter.mail_read("7:1")  # stale ref
-        reasons = [e["reason"] for e in self.audit() if e["event"] == "tripwire"]
-        self.assertEqual(reasons, ["message_vanished", "uidvalidity_changed"])
-
-    def test_tripwire_login_failed_and_credentials_changed(self):
-        adapter = self.adapter()
-        adapter.mail_list()
-        self.write_creds({**CREDS, "password": "changed by someone"})
-        self.world["refuse_login"] = True
-        with self.assertRaises(PermissionError):
-            self.adapter().mail_list()
-        reasons = [e["reason"] for e in self.audit() if e["event"] == "tripwire"]
-        self.assertEqual(reasons, ["credentials_changed", "login_failed"])
-        health = json.loads((self.store / "mail" / "health.json").read_text())
-        self.assertEqual(health["last_error"]["reason"], "login_failed")
+        self.assertEqual(self.reasons("tripwire"), ["message_vanished"])
 
     def test_nothing_secret_or_personal_reaches_logs_or_status(self):
         self.world["msgs"][1] = message("prof@sydney.edu.au", subject="Private matter",
@@ -352,8 +544,8 @@ class AdapterTests(Fixture):
             for secret in [CREDS["password"], "prof@sydney.edu.au", "Private matter",
                            "confidential body", "My reply text"]:
                 self.assertNotIn(secret, text, f"{secret!r} leaked into {path}")
+            self.assertEqual(os.stat(self.store / "mail" / path).st_mode & 0o777, 0o600)
         self.assertNotIn(CREDS["password"], status)
-        self.assertEqual(os.stat(self.store / "mail" / "state.json").st_mode & 0o777, 0o600)
 
     def test_admin_self_report(self):
         mail_adapter.record_admin_access(self.store, "Joe", "failure")
@@ -364,17 +556,191 @@ class AdapterTests(Fixture):
             mail_adapter.record_admin_access(self.store, "Joe", "curious")
 
 
+class HealthProtocolTests(unittest.TestCase):
+    """Both directions: Rosalind challenges Puck, and Puck challenges Rosalind."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.ros_store = make_store(root / "ros")
+        puck_policy = {**POLICY, "health": {"addresses": [ROS], "per_day": 2},
+                       "initiate_addresses": ["joe@inky.tech", ROS],
+                       "signature": "Puck is an AI."}
+        self.puck_store = make_store(root / "puck", creds={**CREDS, "username": PUCK,
+                                                           "address": PUCK,
+                                                           "display_name": "Puck"},
+                                     policy=puck_policy)
+        self.ros_world, self.puck_world = new_world(7), new_world(9)
+        routes = {PUCK: self.puck_world, ROS: self.ros_world}
+        clock = lambda: T0  # noqa: E731
+        self.ros = MailAdapter(self.ros_store, mailbox_factory=lambda: FakeMailbox(self.ros_world),
+                               sender_factory=lambda: FakeSender(self.ros_world, routes),
+                               clock=clock)
+        self.puck = MailAdapter(self.puck_store,
+                                mailbox_factory=lambda: FakeMailbox(self.puck_world),
+                                sender_factory=lambda: FakeSender(self.puck_world, routes),
+                                clock=clock)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def health(self, store):
+        return json.loads((store / "mail" / "health.json").read_text())
+
+    def test_round_trip_both_ways(self):
+        for first, second, first_store in ((self.ros, self.puck, self.ros_store),
+                                           (self.puck, self.ros, self.puck_store)):
+            self.assertEqual(first.health_challenge()["status"], "sent")
+            self.assertEqual(second.health_poll()["answered"], 1)
+            result = first.health_poll()
+            self.assertEqual((result["verified"], result["outstanding"]), (1, 0))
+            self.assertIn("mutual_challenge_ok", self.health(first_store))
+
+    def test_poll_ignores_ordinary_and_forged_mail(self):
+        self.puck_world["msgs"][1] = message("joe@inky.tech", subject="Private")
+        self.puck_world["msgs"][2] = message("thief@evil.example",
+                                             subject="[cobble-health] challenge 0123456789abcdef")
+        self.puck_world["msgs"][3] = message(ROS, subject="[cobble-health] challenge nothex!")
+        self.assertEqual(self.puck.health_poll()["answered"], 0)
+        self.assertEqual(self.puck_world["flags"], {})          # nothing marked read
+        self.assertEqual(self.puck_world["outbox"], [])
+
+    def test_unknown_nonce_is_unmatched_not_verified(self):
+        self.ros_world["msgs"][1] = message(PUCK, subject="[cobble-health] response 0123456789abcdef")
+        self.assertEqual(self.ros.health_poll()["verified"], 0)
+        reasons = [e.get("reason") for e in MailAudit(self.ros_store / "mail" / "audit.jsonl")
+                   .entries() if e["event"] == "health"]
+        self.assertEqual(reasons, ["response_unmatched"])
+        health_path = self.ros_store / "mail" / "health.json"
+        if health_path.exists():
+            self.assertNotIn("mutual_challenge_ok", self.health(self.ros_store))
+
+
+# ---- real wrappers against fake protocol connections --------------------
+
+class FakeIMAPConn:
+    """Speaks the slice of imaplib.IMAP4 that ImapMailbox uses."""
+
+    def __init__(self, server):
+        self.server = server
+        self.selected = None
+
+    def login(self, user, password):
+        if password != CREDS["password"]:
+            raise imaplib.IMAP4.error("AUTHENTICATIONFAILED server text with secrets")
+        return "OK", [b"Logged in"]
+
+    def logout(self):
+        return "BYE", [b""]
+
+    def select(self, mailbox, readonly=False):
+        self.server["log"].append(("select", readonly))
+        self.selected = self.server["validity"]
+        return "OK", [str(len(self.server["msgs"])).encode()]
+
+    def response(self, code):
+        return code, [str(self.selected).encode()]
+
+    def uid(self, command, *args):
+        self.server["log"].append((command,) + args)
+        msgs = self.server["msgs"]
+        if command == "SEARCH":
+            return "OK", [" ".join(str(u) for u in sorted(msgs)).encode()]
+        if command == "FETCH":
+            uids, spec = args
+            out = []
+            for u in (int(x) for x in uids.split(",")):
+                if u not in msgs:
+                    continue
+                raw = msgs[u]
+                flags = " ".join(sorted(self.server["flags"].get(u, ())))
+                head = f"1 (UID {u} FLAGS ({flags}) RFC822.SIZE {len(raw)}".encode()
+                if spec == "(UID RFC822.SIZE)":
+                    out.append(head + b")")
+                    continue
+                part = raw if "BODY.PEEK[]" in spec else raw.split(b"\n\n", 1)[0] + b"\n\n"
+                out.append((head + b" BODY[] {%d}" % len(part), part))
+                out.append(b")")
+            return "OK", out
+        if command == "STORE":
+            if self.server.get("store_no"):
+                return "NO", [b"Permission denied"]
+            self.server["flags"].setdefault(int(args[0]), set()).add("\\Seen")
+            return "OK", [b""]
+        raise AssertionError(command)
+
+    def append(self, mailbox, flags, date, raw):
+        self.server["log"].append(("APPEND", mailbox))
+        if self.server.get("append_no"):
+            return "NO", [b"[TRYCREATE] no such mailbox"]
+        return "OK", [b""]
+
+
 class TransportTests(unittest.TestCase):
+    def setUp(self):
+        self.server = {"validity": 7, "msgs": {1: message("prof@sydney.edu.au")},
+                       "flags": {}, "log": []}
+
+    def box(self, creds=CREDS):
+        return mock.patch.object(imaplib, "IMAP4_SSL",
+                                 return_value=FakeIMAPConn(self.server)), ImapMailbox(creds)
+
     def test_parse_fetch_meta(self):
         head = (b'3 (UID 42 FLAGS (\\Seen \\Answered) RFC822.SIZE 1234 '
                 b'BODY[HEADER.FIELDS (FROM SUBJECT DATE)] {80}')
         self.assertEqual(parse_fetch_meta(head), (42, {"\\Seen", "\\Answered"}, 1234))
         self.assertEqual(parse_fetch_meta(b'1 (UID 5 FLAGS () RFC822.SIZE 9'), (5, set(), 9))
 
-    def test_smtp_outcomes(self):
-        creds = CREDS
+    def test_real_wrapper_round_trip(self):
+        patcher, box = self.box()
+        with patcher, box:
+            self.assertEqual(box.select(True), 7)
+            self.assertEqual(box.messages(20)[0]["uid"], 1)
+            self.assertEqual(box.size(1), len(self.server["msgs"][1]))
+            self.assertIsNone(box.size(99))
+            self.assertIn(b"Hi Ros", box.fetch(1))
+            self.assertNotIn(b"Hi Ros", box.fetch_header(1))
+            box.mark_seen(1)
+            box.append_sent(b"raw")
+        self.assertEqual([e for e in self.server["log"] if e[0] == "select"], [("select", True)])
+        self.assertEqual(self.server["flags"][1], {"\\Seen"})
+
+    def test_real_wrapper_checks_no_responses(self):
+        self.server.update(store_no=True, append_no=True)
+        patcher, box = self.box()
+        with patcher, box:
+            box.select(False)
+            with self.assertRaises(MailUnavailable):
+                box.mark_seen(1)
+            with self.assertRaises(MailUnavailable) as ctx:
+                box.append_sent(b"raw")
+        self.assertNotIn("TRYCREATE", str(ctx.exception))
+
+    def test_real_wrapper_login_failure_hides_server_text(self):
+        patcher, box = self.box({**CREDS, "password": "wrong"})
+        with patcher:
+            with self.assertRaises(PermissionError) as ctx:
+                box.__enter__()
+        self.assertNotIn("secrets", str(ctx.exception))
+
+    def test_adapter_over_real_wrapper_detects_rollover(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        store = make_store(tmp.name)
+        with mock.patch.object(imaplib, "IMAP4_SSL",
+                               side_effect=lambda *a, **k: FakeIMAPConn(self.server)):
+            adapter = MailAdapter(store, sender_factory=lambda: FakeSender(new_world()))
+            ref = adapter.mail_list()["messages"][0]["ref"]
+            self.server["validity"] = 8
+            with self.assertRaisesRegex(ValueError, "stale"):
+                adapter.mail_read(ref)
+        self.assertNotIn(1, self.server["flags"])
+        self.assertFalse(any(e[0] == "STORE" for e in self.server["log"]))
+
+    def test_smtp_outcomes_and_exact_envelope(self):
         msg = EmailMessage()
         msg["To"] = "joe@inky.tech"
+        msg["Cc"] = "smuggled@evil.example"
         msg.set_content("x")
 
         def run(side_effect=None, refused=None):
@@ -382,21 +748,24 @@ class TransportTests(unittest.TestCase):
             conn.send_message.side_effect = side_effect
             conn.send_message.return_value = refused or {}
             with mock.patch.object(smtplib, "SMTP_SSL", return_value=conn):
-                return mail_adapter.SmtpSender(creds).send(msg)
+                outcome = SmtpSender(CREDS, ROS).send(msg, "joe@inky.tech")
+            return outcome, conn
 
-        self.assertEqual(run(), "sent")
-        self.assertEqual(run(smtplib.SMTPServerDisconnected("gone")), "unknown")
-        with self.assertRaises(MailUnavailable):
+        outcome, conn = run()
+        self.assertEqual(outcome, "sent")
+        conn.send_message.assert_called_once_with(msg, from_addr=ROS, to_addrs=["joe@inky.tech"])
+        self.assertEqual(run(smtplib.SMTPServerDisconnected("gone"))[0], "unknown")
+        with self.assertRaises(SendRejected):
             run(smtplib.SMTPDataError(554, b"no"))
-        with self.assertRaises(MailUnavailable):
+        with self.assertRaises(SendRejected):
             run(refused={"joe@inky.tech": (550, b"no")})
 
     def test_smtp_login_refused_hides_password(self):
         conn = mock.MagicMock()
         conn.login.side_effect = smtplib.SMTPAuthenticationError(535, b"bad")
         with mock.patch.object(smtplib, "SMTP_SSL", return_value=conn):
-            with self.assertRaises(PermissionError) as ctx:
-                mail_adapter.SmtpSender(CREDS).send(EmailMessage())
+            with self.assertRaises(SendRejected) as ctx:
+                SmtpSender(CREDS, ROS).send(EmailMessage(), "joe@inky.tech")
         self.assertNotIn(CREDS["password"], str(ctx.exception))
 
 
@@ -409,15 +778,14 @@ except ImportError:
 
 @unittest.skipUnless(HAVE_MCP, "MCP SDK not installed")
 class McpSurfaceTests(Fixture):
-    def test_exactly_five_tools(self):
+    def test_exactly_five_tools_and_no_health(self):
         import asyncio
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "mail_mcp", Path(__file__).resolve().parents[1] / "scripts" / "mail_mcp.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        server = module.build(self.adapter())
-        tools = asyncio.run(server.list_tools())
+        tools = asyncio.run(module.build(self.adapter()).list_tools())
         self.assertEqual(sorted(t.name for t in tools),
                          ["mail_list", "mail_read", "mail_reply", "mail_send", "mail_status"])
 

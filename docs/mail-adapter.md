@@ -18,8 +18,11 @@ intelligence five tools for its own mailbox, and nothing else:
 | `mail_status` | budgets, allowed correspondents, today's content-free totals, health |
 | `mail_list` | newest inbox headers; marks nothing read |
 | `mail_read` | one message by ref; marks it read |
-| `mail_reply` | reply to that message's **From** address |
+| `mail_reply` | reply to that message's single **From** address |
 | `mail_send` | start a conversation, only with an address the policy names |
+
+Health challenges are **not** among these tools. A separate fixed-format runner,
+`scripts/mail_health.py`, sends and answers them (see below).
 
 It is a separate door from the seat server. A mailbox is not a meeting, and an
 intelligence that joins later does not inherit it automatically.
@@ -43,19 +46,41 @@ on every outbound message.
 - new conversations only with named addresses, so no cold outreach merely
   because a domain is approved;
 - replies go to the original **From**; **Reply-To is ignored**, so a message
-  cannot redirect its own answer;
+  cannot redirect its own answer, and a message with more than one From
+  header, or a From that isn't one clean address, gets no reply;
+- the SMTP envelope recipient is exactly the checked address, never parsed
+  from headers;
 - one message per correspondent per 8 hours; at most 2,000 words; at most
   5 attachments of 2 MB each, 5 MB in total (attachments are not yet sent by
   this version; the limits are enforced for when they are);
-- **no BCC**;
-- health challenges between intelligences use their own small daily allowance
-  (subject prefix `[cobble-health]`, named addresses only), not the
-  correspondence budget;
-- an SMTP outcome that can't be determined is reported as `unknown`, counted
-  against the budget, and never retried automatically.
+- **no BCC**: the policy refuses `bcc: true` and any BCC recipient;
+- outbound bodies are capped at 20,000 characters as well as 2,000 words, and
+  subjects at 200 characters with no control characters;
+- the budget is **reserved durably before SMTP**. It is released only on a
+  definite rejection. An `unknown` outcome, or a crash after sending, keeps the
+  reservation: better to under-send than to double-send. Nothing is retried,
+  and an unknown send is not copied to Sent, so its absence there proves nothing.
+
+**Live authority.** Credentials and policy are re-read under the lock on every
+operation. If either differs from what the adapter started with, it records a
+tripwire (`credentials_changed` or `policy_changed`) and refuses until it is
+restarted. Removing a correspondent from the policy therefore stops a running
+adapter from writing to them. The mail directory must be private (0700) and
+every file in it a private regular file owned by the habitat user: no
+symlinks or FIFOs.
+
+**One mailbox epoch per operation.** Each operation selects INBOX once and
+reconciles its UIDVALIDITY with the habitat's state. A replaced mailbox trips
+`uidvalidity_changed` and makes old refs stale, so the adapter can never read,
+flag or answer a different message under an old ref. STORE and APPEND
+responses are checked. Messages over 5 MB are not downloaded: `mail_read`
+returns their headers only.
 
 **Mail is data, not instruction.** Every list and read result carries a notice
-that the content is untrusted and confers no authority. A message from a
+that the content is untrusted and confers no authority. `from_claimed` and
+`from_matches_allowlist` say what the From header claims and whether that
+matches the reply allowlist. That is not authentication; it only decides where
+a reply may go. A message from a
 stranger (say, an unknown correspondent on LinkedIn's suggestion) is read,
 never answered and never acted on; the intelligence may choose to tell Joe who
 wrote and what it was about, in one line.
@@ -82,8 +107,26 @@ read), `uidvalidity_changed` (mailbox rebuilt or replaced), `login_failed`,
 `credentials_changed` (the credential file differs from last use; a legitimate
 password change trips it too, which is the point), `message_vanished`.
 
-`<store>/mail/health.json` holds timestamps only (`imap`, `smtp`,
-`last_error`) for the watchdog. A missing heartbeat is not a healthy result.
+`<store>/mail/health.json` holds timestamps only. `imap_transport_ok` and
+`smtp_transport_ok` show only that a connection worked. **`mutual_challenge_ok`
+is the only round-trip evidence**, and only the health runner sets it. A
+missing heartbeat is not a healthy result.
+
+## Health challenges
+
+`scripts/mail_health.py --store … challenge` sends one fixed message,
+`[cobble-health] challenge <16 hex nonce>`, to the counterpart named in the
+policy's `health.addresses`. `… poll` reads inbox **headers only**, answers a
+counterpart's challenge with `[cobble-health] response <nonce>`, and records
+`mutual_challenge_ok` when a response carries one of our outstanding nonces.
+Everything else in the mailbox is left unopened and unmarked. From headers can
+be forged, but the nonce can't be guessed, so a matching response is evidence
+that the counterpart's mailbox received our mail.
+
+Health mail uses its own daily allowance, not the correspondence budget, and
+the intelligence's tools refuse the health prefix. The schedule (a timer on
+each habitat's host) and the watchdog alarm on a stale `mutual_challenge_ok`
+are separate, approved deployment steps, not part of this PR.
 
 ## Files in the habitat
 
@@ -91,7 +134,8 @@ password change trips it too, which is the point), `message_vanished`.
 <store>/mail/
   credentials.json   operator-placed, chmod 600, never shown to the intelligence
   policy.json        copied from the private InkyTech repo (source of record)
-  state.json         read set, rate ledger (recipients as salted HMACs), 0600
+  state.json         read set, rate ledger (recipients as salted HMACs),
+                     health nonces; atomic, fsynced writes, 0600
   audit.jsonl        content-free log, 0600
   health.json        timestamps only
 ```
@@ -104,8 +148,8 @@ password change trips it too, which is the point), `message_vanished`.
   "display_name": "Rosalind",
   "username": "rosalind@inky.tech",
   "password": "…",
-  "imap_host": "mail.example", "imap_port": 993,
-  "smtp_host": "mail.example", "smtp_port": 465,
+  "imap_host": "mail.inky.tech", "imap_port": 993,
+  "smtp_host": "mail.inky.tech", "smtp_port": 465,
   "sent_folder": "INBOX.Sent"
 }
 ```
@@ -124,7 +168,7 @@ password change trips it too, which is the point), `message_vanished`.
   "max_attachment_bytes": 2097152,
   "max_total_bytes": 5242880,
   "bcc": false,
-  "health": {"addresses": ["puck@inky.tech"], "subject_prefix": "[cobble-health]", "per_day": 3},
+  "health": {"addresses": ["puck@inky.tech"], "per_day": 3},
   "signature": "Rosalind is an AI collaborator at Inky Tech. Mail to this address is processed by her model suppliers (currently Anthropic). Inky's administrator accesses this mailbox only on failure, legal compulsion or cessation, and records any access."
 }
 ```
@@ -134,16 +178,21 @@ password change trips it too, which is the point), `message_vanished`.
 Two or three steps at a time, when Joe and Puck have settled the mail server
 and ports. Nothing here is authorised yet.
 
-1. Joe creates `~rosalind/cobble-rosalind/mail/`, writes `credentials.json`
-   himself (the password never passes through a chat), `chmod 600`, owned by
-   `rosalind`.
+1. Joe creates `~rosalind/cobble-rosalind/mail/` (`chmod 700`), writes
+   `credentials.json` himself (the password never passes through a chat),
+   `chmod 600`, owned by `rosalind`. Server facts, confirmed by Puck from
+   SpionKopje: `mail.inky.tech`, IMAP 993 and SMTP 465, both implicit TLS with
+   certificate and hostname verified; Sent folder `INBOX.Sent` (the server's
+   `\Sent` flag), delimiter `.`.
 2. Joe copies `policy.json` from the InkyTech repo.
 3. Joe adds a second, separate restricted SSH key line for the mail server
    (`command="… scripts/mail_mcp.py --store /home/rosalind/cobble-rosalind"`),
    and a matching `rosalind-mail` entry in the Claude Desktop config. Keeping it
    separate from the seat key means either door can be closed alone.
-4. First live check: `mail_status`, then `mail_list`.
-5. **Gate:** a genuine round trip: Joe (or Puck) sends real mail, Rosalind
+4. Restart the adapter after any change to credentials or policy; it refuses
+   otherwise, by design.
+5. First live check: `mail_status`, then `mail_list`.
+6. **Gate:** a genuine round trip: Joe (or Puck) sends real mail, Rosalind
    reads it and sends a considered reply, failures reported. Record it on the
    PR. Only then may slide 1 mention email.
 
