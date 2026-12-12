@@ -47,8 +47,8 @@ import stat
 import time
 
 from cobble.mail_audit import MailAudit, safe_domain
-from cobble.mail_policy import (HEALTH, INITIATE, MAX_SUBJECT_CHARS, REPLY, MailPolicy,
-                                PolicyError, domain_of, normalise_address)
+from cobble.mail_policy import (HEALTH, INITIATE, MAX_RECIPIENTS, MAX_SUBJECT_CHARS, REPLY,
+                                MailPolicy, PolicyError, domain_of, normalise_address)
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 50
@@ -296,7 +296,8 @@ class SmtpSender:
         self.creds = creds
         self.from_addr = from_addr
 
-    def send(self, message, recipient):
+    def send(self, message, recipients):
+        """Deliver to exactly `recipients` (the checked list), never to header addresses."""
         host, port = self.creds["smtp_host"], int(self.creds["smtp_port"])
         context = ssl.create_default_context()
         try:
@@ -312,7 +313,7 @@ class SmtpSender:
             raise SendRejected("SMTP connection failed") from None
         try:
             refused = conn.send_message(message, from_addr=self.from_addr,
-                                        to_addrs=[recipient])
+                                        to_addrs=list(recipients))
         except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused,
                 smtplib.SMTPDataError):
             raise SendRejected("SMTP server rejected the message") from None
@@ -324,7 +325,11 @@ class SmtpSender:
             except Exception:
                 pass
         if refused:
-            raise SendRejected("SMTP server refused the recipient")
+            # Some recipients were taken, some refused: delivery happened, but
+            # not as checked. Report unknown; never retry.
+            if len(refused) < len(recipients):
+                return "unknown"
+            raise SendRejected("SMTP server refused every recipient")
         return "sent"
 
 
@@ -385,13 +390,15 @@ class MailAdapter:
             if os.path.lexists(self.state_path):
                 raise
             return {"salt": secrets.token_hex(16), "uidvalidity": None, "high_water": 0,
-                    "read": [], "tripped": [], "last_sent": {}, "health_sent": {},
+                    "read": [], "tripped": [], "last_sent": {}, "thread_sent": {},
+                    "health_sent": {},
                     "health_outstanding": {}, "health_answered": [], "health_processed": {},
                     "cred_mac": None}
         state = json.loads(raw)
         state.setdefault("health_outstanding", {})
         state.setdefault("health_answered", [])
         state.setdefault("health_processed", {})
+        state.setdefault("thread_sent", {})
         return state
 
     def _save_state(self, state):
@@ -503,11 +510,46 @@ class MailAdapter:
         return BytesParser(policy=email_policy.default).parsebytes(raw, headersonly=headersonly)
 
     @staticmethod
-    def _single_from(msg):
-        values = msg.get_all("From") or []
-        if len(values) != 1:
+    def _header_addresses(msg, name):
+        """Structured parse of an address header: (addresses, ok).
+
+        Uses the email package's own address parser, never a re-parse of the
+        header's string form. Any header defect, or an entry that is not one
+        clean address, makes the whole header untrustworthy (ok=False), so the
+        caller refuses rather than silently dropping somebody. Empty groups
+        (such as "undisclosed-recipients:;") contribute nobody.
+        """
+        out = []
+        for header in msg.get_all(name) or []:
+            if getattr(header, "defects", None):
+                return out, False
+            for addr in getattr(header, "addresses", ()):
+                spec = (addr.addr_spec or "").strip()
+                clean = normalise_address(spec)
+                if clean is None or clean != spec.lower():
+                    return out, False
+                out.append(clean)
+        return out, True
+
+    @classmethod
+    def _single_from(cls, msg):
+        if len(msg.get_all("From") or []) != 1:
             return None
-        return normalise_address(str(values[0]))
+        addresses, ok = cls._header_addresses(msg, "From")
+        return addresses[0] if ok and len(addresses) == 1 else None
+
+    @staticmethod
+    def _header_block(raw):
+        """The header block only (through its blank line), so planning a reply
+        never trips over unrelated MIME body defects."""
+        match = re.search(rb"\r?\n\r?\n", raw)
+        return raw[:match.end()] if match else raw
+
+    @staticmethod
+    def _header_complete(raw):
+        """True only if the fetched header block ends with its blank line, so
+        nothing after a bounded partial fetch can be missing."""
+        return b"\r\n\r\n" in raw or b"\n\n" in raw
 
     # ---- operations ------------------------------------------------------
     def mail_status(self):
@@ -644,64 +686,81 @@ class MailAdapter:
             "text": _clip(text, TEXT_CHARS),
             "attachments": attachments,
             "marked_read": marked,
+            "reply_all_would_go_to": self._plan_reply(
+                self._parse(self._header_block(raw), headersonly=True), True,
+                self._header_complete(raw)),
         }
         if oversized:
             result["oversized"] = True
             result["text"] = f"(Not downloaded: {size} bytes exceeds the {MAX_READ_BYTES}-byte limit.)"
         return result
 
-    def _compose(self, to, subject, text, in_reply_to=None, references=None):
+    def _compose(self, to, subject, text, cc=(), in_reply_to=None, references=None):
         message = EmailMessage()
         message["From"] = formataddr((self.display_name, self.address))
         message["To"] = to
+        if cc:
+            message["Cc"] = ", ".join(cc)
         message["Subject"] = subject
         message["Date"] = formatdate(localtime=False)
         message["Message-ID"] = make_msgid(domain=domain_of(self.address))
         if in_reply_to:
             message["In-Reply-To"] = in_reply_to
-            message["References"] = " ".join(filter(None, [references, in_reply_to]))
+        if references:
+            message["References"] = references
         message.set_content(f"{text.rstrip()}\n\n-- \n{self.policy.signature}\n")
         return message
 
-    def _deliver(self, state, kind, to, subject, text, **thread):
-        """Check, reserve durably, send once, then settle. Caller holds the lock."""
+    def _deliver(self, state, kind, to, subject, text, cc=(), thread_key=None, **thread):
+        """Check, reserve durably, send once, then settle. Caller holds the lock.
+
+        Ledgers: replies are limited per thread (state["thread_sent"]), new
+        conversations per correspondent (state["last_sent"]), health by its
+        own daily count. The reservation is fsynced before SMTP.
+        """
         # Recheck the operator's configuration at the send boundary, not only
         # at the start of what may have been a slow IMAP operation.
         self._verify_config(state)
         now = self._clock()
         day = now.date().isoformat()
-        key = self._mac(state, to.encode())
-        last = state["last_sent"].get(key)
+        cc = list(cc)
+        if kind == REPLY:
+            ledger, key = state.setdefault("thread_sent", {}), thread_key
+        else:
+            ledger, key = state["last_sent"], self._mac(state, to.encode())
+        last = ledger.get(key)
         health_today = state["health_sent"].get(day, 0)
         decision = self.policy.check(
-            kind=kind, to=[to], text=text, subject=subject, now=now,
-            last_sent={to: datetime.fromisoformat(last)} if last else {},
+            kind=kind, to=[to], cc=cc, text=text, subject=subject, now=now,
+            last_sent={to: datetime.fromisoformat(last)} if last and kind != REPLY else {},
+            thread_last_sent=datetime.fromisoformat(last) if last and kind == REPLY else None,
             health_sent_today=health_today)
         if not decision.allowed:
             self.audit.record("refused", direction="out", kind=kind,
                               reason=decision.reason, domain=domain_of(to))
             return {"status": "refused", "reason": decision.reason}
-        message = self._compose(to, subject, text, **thread)
+        message = self._compose(to, subject, text, cc=cc, **thread)
         size = len(message.as_bytes())
+        recipients = [to] + cc
 
-        # Reserve before the network, durably. Separate ledgers for health.
+        # Reserve before the network, durably.
         if kind == HEALTH:
             state["health_sent"] = {day: health_today + 1}
         else:
-            state["last_sent"][key] = now.isoformat()
+            ledger[key] = now.isoformat()
         self._save_state(state)
 
         def release():
             if kind == HEALTH:
                 state["health_sent"] = {day: health_today}
             elif last is None:
-                state["last_sent"].pop(key, None)
+                ledger.pop(key, None)
             else:
-                state["last_sent"][key] = last
+                ledger[key] = last
             self._save_state(state)
 
         try:
-            outcome = self._sender().send(message, to)
+            outcome = self._sender().send(message, recipients)
         except SendRejected:
             release()
             self.audit.record("error", direction="out", reason="smtp_rejected")
@@ -729,10 +788,83 @@ class MailAdapter:
             copied = False
             self.audit.record("error", reason="sent_copy_failed")
             self._health(error="sent_copy_failed")
-        return {"status": "sent", "to": to, "sent_copy_filed": copied}
+        return {"status": "sent", "to": to, "cc": cc, "sent_copy_filed": copied}
 
-    def mail_reply(self, ref, text):
-        """Reply to the single From address of one message. Reply-To is ignored."""
+    @staticmethod
+    def _ids(value):
+        return re.findall(r"<[^<>\s]{1,995}>", str(value or ""))
+
+    @classmethod
+    def _thread_root(cls, original, fallback):
+        """The id that names a thread: the first References id, else
+        In-Reply-To, else the message's own Message-ID, else a local ref.
+
+        These ids are chosen by the sender, so this throttles per *claimed*
+        thread; it does not stop someone starting many new threads."""
+        for header in ("References", "In-Reply-To", "Message-ID"):
+            ids = cls._ids(original.get(header))
+            if ids:
+                return ids[0]
+        return f"ref:{fallback}"
+
+    @classmethod
+    def _outgoing_thread(cls, original):
+        """(in_reply_to, references) for our reply, keeping the thread root first.
+
+        If the inbound message has In-Reply-To but no References, its
+        In-Reply-To id leads our References, so the next reply in the thread
+        has the same root and the same budget. Bounded to the root plus the
+        nine most recent ids."""
+        parent = (cls._ids(original.get("Message-ID")) or [None])[0]
+        ids = cls._ids(original.get("References")) or cls._ids(original.get("In-Reply-To"))[:1]
+        if parent and parent not in ids:
+            ids.append(parent)
+        if len(ids) > 10:
+            ids = [ids[0]] + ids[-9:]
+        return parent, " ".join(ids) or None
+
+    def _plan_reply(self, original, reply_all, complete=True):
+        """Work out exactly who a reply would go to, or why it can't be sent.
+
+        Returns {"to": ..., "cc": [...]} or {"refused": reason, ...}. The same
+        plan is shown in mail_read and used by mail_reply, so what the
+        intelligence deliberates on is what would be sent."""
+        if not complete:
+            return {"refused": "header_incomplete"}
+        if original.defects:
+            # e.g. MissingHeaderBodySeparatorDefect: a malformed header line
+            # makes the parser stop early, so later To/Cc lines are lost.
+            return {"refused": "bad_address", "header": "message"}
+        sender = self._single_from(original)
+        if sender is None:
+            return {"refused": "bad_address"}
+        if sender == self.address:
+            return {"refused": "recipient_not_allowed"}
+        cc = []
+        if reply_all:
+            for name in ("To", "Cc"):
+                addresses, ok = self._header_addresses(original, name)
+                if not ok:
+                    return {"refused": "bad_address", "header": name}
+                cc.extend(a for a in addresses if a not in (self.address, sender) and a not in cc)
+        blocked = [a for a in [sender] + cc if not self.policy.recipient_allowed(a, REPLY)]
+        if blocked:
+            return {"refused": "recipient_not_allowed", "not_allowed": blocked}
+        if len(cc) + 1 > MAX_RECIPIENTS:
+            return {"refused": "too_many_recipients"}
+        return {"to": sender, "cc": cc}
+
+    def mail_reply(self, ref, text, reply_all=True):
+        """Reply to one message, by default to the whole thread.
+
+        reply_all=True (the default): the original From address plus everyone
+        in To and Cc, minus this mailbox. Every one of them must pass the
+        reply rules; if anyone doesn't, or any address header is incomplete or
+        malformed, the whole reply is refused and the reason given, so nobody
+        is silently dropped from a thread. reply_all=False answers the sender
+        alone, as a visible choice. Reply-To is always ignored and BCC never
+        used. mail_read shows the same plan before anything is sent.
+        """
         fd, state = self._begin()
         try:
             box = self._open(True, state)
@@ -752,14 +884,17 @@ class MailAdapter:
                 self._save_state(state)
                 raise ValueError("No such message")
             original = self._parse(raw, headersonly=True)
-            to = self._single_from(original)
-            if to is None:
-                self.audit.record("refused", direction="out", kind=REPLY, reason="bad_address")
-                result = {"status": "refused", "reason": "bad_address"}
-            elif to == self.address:
-                self.audit.record("refused", direction="out", kind=REPLY,
-                                  reason="recipient_not_allowed")
-                result = {"status": "refused", "reason": "recipient_not_allowed"}
+            plan = self._plan_reply(original, reply_all, self._header_complete(raw))
+            if "refused" in plan:
+                self.audit.record("refused", direction="out", kind=REPLY, reason=plan["refused"],
+                                  domain=domain_of(plan["not_allowed"][0])
+                                  if plan.get("not_allowed") else None)
+                result = {"status": "refused", "reason": plan["refused"],
+                          **{k: v for k, v in plan.items() if k != "refused"}}
+                if plan["refused"] == "recipient_not_allowed" and plan.get("not_allowed"):
+                    result["advice"] = ("Nobody was dropped silently. You may reply to the sender "
+                                        "alone with reply_all=false, as a visible choice, if the "
+                                        "sender is allowed.")
             else:
                 subject = _one_line(original.get("Subject", ""), MAX_SUBJECT_CHARS - 4)
                 if not subject.lower().startswith("re:"):
@@ -767,9 +902,12 @@ class MailAdapter:
                 if subject.startswith(f"Re: {HEALTH_PREFIX}"):
                     result = {"status": "refused", "reason": "bad_subject"}
                 else:
-                    result = self._deliver(state, REPLY, to, subject, text,
-                                           in_reply_to=_one_line(original.get("Message-ID"), 998),
-                                           references=_one_line(original.get("References"), 998))
+                    root = self._thread_root(original, ref)
+                    in_reply_to, references = self._outgoing_thread(original)
+                    result = self._deliver(
+                        state, REPLY, plan["to"], subject, text, cc=plan["cc"],
+                        thread_key=self._mac(state, root.encode()),
+                        in_reply_to=in_reply_to, references=references)
             self._save_state(state)
             return result
         finally:
