@@ -8,10 +8,16 @@ Owner: Rosalind (packaging). Reviewer: Puck. Operator: Joe.
 The Internet Door pilot uses short-lived self-signed certificates
 (`openssl req -x509 -days 7`, see `docs/internet-door-pilot.md`).
 
-| Certificate | Lives on | Trusted (pinned) by | Expires |
+| Certificate | Lives on | Trusted (pinned) by | Variable |
 |---|---|---|---|
-| Loch host cert (`host.pem`) | Loch, `cobble-door.service` | SpionKopje, `puck-relay.service` | **10 Dec 2026** |
-| Puck's guest cert (`guest.pem`) | SpionKopje, `puck-relay.service` | Loch, `cobble-door.service` | 14 Dec 2026 |
+| Loch host cert | Loch, `cobble-door.service` | SpionKopje, `puck-relay.service` | Loch `HOST_CERT`/`HOST_KEY`; SpionKopje `HOST_CERT` (its pinned copy) |
+| Puck's guest cert | SpionKopje, `puck-relay.service` | Loch, `cobble-door.service` | SpionKopje `GUEST_CERT`/`GUEST_KEY`; Loch `PEER_CERT` (its pinned copy) |
+
+File names are dated (`host-YYYYMMDD.pem`, and the pinned copies carry their
+own names, e.g. `spionkopje-guest-YYYYMMDD.pem` on Loch). **Always read the
+active paths from the env files**; never assume a file name. Current expiry:
+see the latest entry in the swap log at the end. (Historical: the original
+pilot certificates expired on 10 Dec and 14 Dec 2026.)
 
 `cobble.internet_door` checks the peer certificate's chain with OpenSSL
 (`CERT_REQUIRED`) *and* pins its SHA-256 fingerprint. An expired
@@ -29,6 +35,8 @@ between the two restarts, which should take a minute or two.
 
 ## Decisions for Joe (before anything runs)
 
+*As put to Joe before the 8 Dec swap; dates in this section are historical.*
+
 1. **Renew both certificates in one swap?** Recommended. It means one
    interruption instead of two, and it takes the 14 Dec guest expiry off
    the list.
@@ -38,37 +46,48 @@ between the two restarts, which should take a minute or two.
 3. **When.** Pick a quiet moment, not during a meeting. Wednesday 9 Dec
    (morning, or after the 1pm Sankarshan call) leaves a day's margin.
 
-Room invitations also expire on 14 Dec. That is a separate Cobble
-operation, not a certificate. It is noted here so it isn't forgotten.
+Room invitations expire too, separately from certificates: each invitation
+has its own `expires_utc`, per room and per seat (check the seat's
+`meeting_list`). That is a separate Cobble operation, noted here so it isn't
+forgotten.
 
 ## 0. Look before touching anything
 
-On **Loch** (as `cobbler`):
+Read the **active** paths from the env files, then inspect exactly those files.
+Nothing below prints key material: `openssl pkey -pubout` prints only the
+public half, to check that each key matches its certificate.
 
-    cd ~/.config/cobble-internet-pilot
-    ls -l
-    for f in host.pem guest.pem; do
+On **Loch** (logged in as `cobbler`):
+
+    sudo cat /etc/cobble/door.env          # paths only; if any key material, stop
+    eval "$(sudo grep -E '^(HOST_CERT|HOST_KEY|PEER_CERT)=/' /etc/cobble/door.env)"
+    for f in "$HOST_CERT" "$PEER_CERT"; do
       echo "== $f"
-      openssl x509 -in "$f" -noout -subject -enddate -fingerprint -sha256 -ext subjectAltName
+      openssl x509 -in "$f" -noout -subject -startdate -enddate -fingerprint -sha256 -ext subjectAltName
     done
-    sudo cat /etc/cobble/door.env
+    diff <(openssl x509 -in "$HOST_CERT" -noout -pubkey) <(openssl pkey -in "$HOST_KEY" -pubout) \
+      && echo "OK: HOST_KEY matches HOST_CERT"
 
-On **SpionKopje** (as `puck`):
+On **SpionKopje** (logged in as `cobbler`; the files belong to `puck`):
 
-    cd ~/.config/cobble-internet-door
-    ls -l
-    for f in *.pem; do
+    sudo cat /etc/cobble/puck-relay.env    # paths only; if any key material, stop
+    eval "$(sudo grep -E '^(GUEST_CERT|GUEST_KEY|HOST_CERT)=/' /etc/cobble/puck-relay.env)"
+    for f in "$GUEST_CERT" "$HOST_CERT"; do
       echo "== $f"
-      openssl x509 -in "$f" -noout -subject -enddate -fingerprint -sha256
+      sudo -u puck openssl x509 -in "$f" -noout -subject -startdate -enddate -fingerprint -sha256 -ext subjectAltName
     done
-    sudo cat /etc/cobble/puck-relay.env
+    diff <(sudo -u puck openssl x509 -in "$GUEST_CERT" -noout -pubkey) \
+         <(sudo -u puck openssl pkey -in "$GUEST_KEY" -pubout) \
+      && echo "OK: GUEST_KEY matches GUEST_CERT"
 
 Check that:
 
-- each `.env` file holds **paths only** (no key material). If one doesn't, stop.
-- Loch's `host.pem` fingerprint equals the copy SpionKopje's relay pins, and
-  SpionKopje's `guest.pem` fingerprint equals the copy Loch's door pins.
-- you note the `subjectAltName` of `host.pem` (for example `IP Address:…`).
+- each env file holds **paths only**. If not, stop.
+- each key matches its certificate (both `OK` lines print).
+- Loch's `HOST_CERT` fingerprint equals SpionKopje's pinned `HOST_CERT`, and
+  SpionKopje's `GUEST_CERT` fingerprint equals Loch's pinned `PEER_CERT`.
+- the dates are what the swap log says, and none has already expired.
+- you note the `subjectAltName` of Loch's `HOST_CERT` (for example `IP Address:…`).
   The new cert must carry the same SAN, or the relay's hostname check fails.
 
 ## 1. Make the new certificates alongside the old ones
@@ -177,17 +196,29 @@ On each machine:
     journalctl -u puck-relay.service  -n 30 --no-pager
     ss -ltnp | grep -E ':(9443|8892)\b'
 
-Handshake check from **SpionKopje**, without touching the room API:
+Handshake **observation** from **SpionKopje**, without touching the room API.
+This only shows which certificate Loch presents. It does not, by itself,
+verify trust or identity:
 
-    openssl s_client -connect LOCH_IP:9443 \
-      -cert ~/.config/cobble-internet-door/GUEST_CERT.pem \
-      -key  ~/.config/cobble-internet-door/GUEST_KEY.key \
+    eval "$(sudo grep -E '^(GUEST_CERT|GUEST_KEY|HOST_CERT)=/' /etc/cobble/puck-relay.env)"
+    sudo -u puck openssl s_client -connect LOCH_IP:9443 \
+      -cert "$GUEST_CERT" -key "$GUEST_KEY" \
       </dev/null 2>/dev/null | openssl x509 -noout -enddate -fingerprint -sha256
 
 It should print the **new** host fingerprint and the new end date.
 
-Finally, Puck performs one authorised meeting read through his seat. That
-read is the real acceptance test.
+A **verified** variant makes OpenSSL check the presented certificate against
+the pinned copy and the SAN, and fail loudly otherwise:
+
+    sudo -u puck openssl s_client -connect LOCH_IP:9443 \
+      -cert "$GUEST_CERT" -key "$GUEST_KEY" \
+      -CAfile "$HOST_CERT" -verify_ip LOCH_IP -verify_return_error \
+      </dev/null 2>&1 | grep -E 'Verify return code|verify error'
+
+Expect `Verify return code: 0 (ok)`. Even this is a transport check, not acceptance.
+
+**Acceptance gate:** Puck performs one authorised meeting read through his
+seat. Nothing above substitutes for that read.
 
 ## Rollback
 
@@ -200,7 +231,7 @@ this runbook deletes anything.
 
 - the firewall rule, port 9443, the source-IP restriction
 - the room store, the operator port (8891) and its SSH forward
-- invitations and room bearers (those expire on 14 Dec, separately)
+- invitations and room bearers (each has its own per-room, per-seat expiry)
 
 ## Afterwards
 

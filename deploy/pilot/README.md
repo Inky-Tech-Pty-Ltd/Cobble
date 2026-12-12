@@ -5,9 +5,12 @@ enabled or started by this branch.
 
 Puck installed three systemd services by hand on 8 Dec 2026 so the pilot
 room survives terminal sessions. These files capture that arrangement so
-it can be reviewed, repeated and eventually packaged. The door and relay units
-were checked against the live machines on 8 Dec; the room unit is still
-reconstructed from Puck's written handover. Before anyone relies on them, diff each one against the live unit:
+it can be reviewed, repeated and eventually packaged. The door and relay units'
+`ExecStart` lines were checked against the live machines on 8 Dec.
+**`cobble-room.service` is an unverified example**, reconstructed from Puck's
+written handover; nobody has compared it with the live unit, and the
+restricted seats can't. Treat it as illustration until an operator has run
+`systemctl cat cobble-room` and reconciled it. Before anyone relies on them, diff each one against the live unit:
 
     systemctl cat cobble-room cobble-door      # Loch
     systemctl cat puck-relay                   # SpionKopje
@@ -27,8 +30,10 @@ McKay runs no service. The convenor's browser reaches the operator
 console through an SSH local forward to Loch:8891. That port is never
 exposed.
 
-`cobble-door` requires `cobble-room`: stopping the room stops the door,
-and the door starts after the room.
+`cobble-door` has `Requires=` and `After=cobble-room`: a deliberate stop of the
+room stops the door, and the door starts after the room. That is **not** a
+promise that the door is restarted, or keeps working, after systemd recovers a
+crashed room. Test 1 of the reboot checklist exists to find out.
 
 ## Files
 
@@ -65,7 +70,8 @@ listening socket isn't enough on its own.
    directories (`ProtectHome` would break them). Moving state to
    `/var/lib/cobble` and keys to `/etc/cobble/private` would allow the stricter
    profile used by `deploy/puck-dispatch.service`.
-6. **Room invitations** expire on 14 Dec, independently of certificates.
+6. **Room invitations** expire independently of certificates, each with its
+   own per-room, per-seat `expires_utc`. Renewing them is a Cobble operation.
 
 Only after these comes the portable installer for "rung 1" onboarding (a
 human guest joining from a browser).
