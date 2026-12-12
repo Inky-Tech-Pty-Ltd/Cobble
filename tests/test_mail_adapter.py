@@ -136,15 +136,33 @@ def new_world(validity=7):
 
 
 def make_store(root, creds=CREDS, policy=POLICY):
+    """Build a habitat store with explicit modes, whatever the caller's umask.
+
+    The adapter refuses group- or other-writable ancestors, so a umask such as
+    002 must not leak into the fixture (Puck's run on SpionKopje).
+    """
     store = Path(root)
+    store.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(store, 0o700)
     mail = store / "mail"
-    mail.mkdir(mode=0o700, parents=True)
+    mail.mkdir(mode=0o700)
     os.chmod(mail, 0o700)
     for name, data in (("credentials.json", creds), ("policy.json", policy)):
         path = mail / name
         path.write_text(json.dumps(data))
         os.chmod(path, 0o600)
     return store
+
+
+class UmaskTests(unittest.TestCase):
+    def test_fixture_is_independent_of_umask(self):
+        old = os.umask(0o002)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                store = make_store(Path(tmp) / "habitat")   # as HealthProtocolTests does
+                MailAdapter(store)          # must not refuse its own fixture
+        finally:
+            os.umask(old)
 
 
 class Fixture(unittest.TestCase):
