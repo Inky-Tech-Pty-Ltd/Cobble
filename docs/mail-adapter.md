@@ -52,15 +52,25 @@ on every outbound message.
   addresses are named; the intelligence may then answer the sender alone
   (`reply_all=false`) as a visible choice. Our first test case: Prof Bailo
   writes with Joe in Cc, and the reply goes to both;
-- **Reply-To is ignored**, so a message cannot redirect its own answer, and a
-  message with more than one From header, or any thread address that isn't
-  one clean address, gets no reply;
+- **Reply-To is ignored**, so a message cannot redirect its own answer;
+- **refuse rather than drop.** Address headers are read with the email
+  package's structured parser. Any header defect, any entry that isn't one
+  clean address, more than one From, or a header block cut off by the bounded
+  fetch (no closing blank line) refuses the reply (`bad_address` or
+  `header_incomplete`), rather than sending to a partial list;
+- `mail_read` shows **`reply_all_would_go_to`**: the complete, canonical list
+  a reply-all would use, or the reason it would be refused. It's the same plan
+  `mail_reply` acts on, so what the intelligence deliberates on is what is sent;
 - at most 10 recipients (To + Cc) per message;
 - the SMTP envelope recipients are exactly the checked list, never parsed
   from headers;
 - **replies: one message per thread per 8 hours.** A thread is named by the
   first id in References (else In-Reply-To, else the message's own
-  Message-ID), so a lively three-way thread isn't throttled per person;
+  Message-ID), so a lively three-way thread isn't throttled per person. Our
+  outgoing References always keep that root first (bounded to the root plus
+  the nine latest ids), so an ordinary reply chain keeps one budget. These ids
+  are **chosen by the sender**: this throttles per *claimed* thread, and it
+  doesn't stop a correspondent starting many new threads;
 - **new conversations: one per correspondent per 8 hours**, a separate ledger.
   Both ledgers use the policy's `per_correspondent_hours` window; the key keeps
   its name so existing policy files stay valid;

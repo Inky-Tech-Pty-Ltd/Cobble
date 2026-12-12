@@ -55,7 +55,7 @@ REASONS = frozenset({
     "duplicate_recipient", "recipient_not_allowed", "empty", "too_long",
     "too_many_words", "bad_subject", "too_many_attachments", "attachment_too_large",
     "attachments_too_large", "health_allowance_spent", "rate_limited",
-    "too_many_recipients",
+    "too_many_recipients", "header_incomplete",
 })
 
 

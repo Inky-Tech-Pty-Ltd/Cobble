@@ -101,7 +101,10 @@ class FakeMailbox:
 
     def fetch_header(self, uid):
         raw = self.world["msgs"].get(uid)
-        return None if raw is None else raw.split(b"\n\n", 1)[0] + b"\n\n"
+        if raw is None:
+            return None
+        head = re.split(rb"\r?\n\r?\n", raw, maxsplit=1)[0] + b"\n\n"
+        return head[:mail_adapter.MAX_HEADER_BYTES]     # like a bounded partial FETCH
 
     def mark_seen(self, uid):
         if self.world.get("store_no"):
@@ -540,6 +543,100 @@ class ReplyAllTests(Fixture):
         self.assertEqual(adapter.mail_send("joe@inky.tech", "New topic", "Hi")["status"], "sent")
         self.assertEqual(adapter.mail_send("joe@inky.tech", "Third", "Hi")["reason"],
                          "rate_limited")
+
+
+class HeaderIntegrityTests(Fixture):
+    """Puck's #155 review: never drop somebody because a header was cut off
+    or malformed; refuse instead."""
+
+    def raw(self, headers, body=b"Hi Ros\r\n"):
+        return b"".join(h + b"\r\n" for h in headers) + b"\r\n" + body
+
+    def test_truncated_header_with_a_later_cc_is_refused(self):
+        long = b"X-Filler: " + b"a" * (mail_adapter.MAX_HEADER_BYTES + 100)
+        self.world["msgs"][1] = self.raw([b"From: prof@sydney.edu.au",
+                                          b"To: rosalind@inky.tech", b"Subject: Hello",
+                                          b"Message-ID: <t1@x>", long,
+                                          b"Cc: vadym@example.ua"])
+        result = self.adapter().mail_reply("7:1", "Hi")
+        self.assertEqual(result["reason"], "header_incomplete")
+        self.assertEqual(self.world["outbox"], [])
+
+    def test_malformed_raw_cc_and_to_are_refused(self):
+        for bad in [b"Cc: joe@inky.tech, <<bad@@x>", b"Cc: joe@inky.tech, not an address",
+                    b"Cc: joe@inky.tech; puck@inky.tech", b"To: rosalind@inky.tech,,"]:
+            headers = [b"From: prof@sydney.edu.au", b"Subject: Hello", b"Message-ID: <m@x>"]
+            headers.append(bad if bad.startswith(b"To:") else b"To: rosalind@inky.tech")
+            if not bad.startswith(b"To:"):
+                headers.append(bad)
+            self.world["msgs"] = {1: self.raw(headers)}
+            result = self.adapter().mail_reply("7:1", "Hi")
+            self.assertEqual(result["reason"], "bad_address", bad)
+        self.assertEqual(self.world["outbox"], [])
+
+    def test_malformed_from_is_refused(self):
+        self.world["msgs"][1] = self.raw([b"From: prof@sydney.edu.au <<x>", b"To: rosalind@inky.tech",
+                                          b"Subject: Hi", b"Message-ID: <m@x>"])
+        self.assertEqual(self.adapter().mail_reply("7:1", "Hi")["reason"], "bad_address")
+
+    def test_quoted_display_name_with_comma_is_fine(self):
+        self.world["msgs"][1] = self.raw([b'From: "Bailo, Francesco" <prof@sydney.edu.au>',
+                                          b'To: rosalind@inky.tech', b'Cc: "Rasmussen, Joe" <joe@inky.tech>',
+                                          b"Subject: Hi", b"Message-ID: <m@x>"])
+        result = self.adapter().mail_reply("7:1", "Hi")
+        self.assertEqual((result["to"], result["cc"]), ("prof@sydney.edu.au", ["joe@inky.tech"]))
+
+    def test_read_shows_the_complete_plan_before_sending(self):
+        many = ", ".join(f"person{i:02d}-with-a-long-name@sydney.edu.au" for i in range(8))
+        self.world["msgs"][1] = message("prof@sydney.edu.au", cc=many)
+        read = self.adapter().mail_read("7:1")
+        plan = read["reply_all_would_go_to"]
+        self.assertEqual(plan["to"], "prof@sydney.edu.au")
+        self.assertEqual(len(plan["cc"]), 8)                 # complete, not clipped
+        self.world["msgs"][2] = message("prof@sydney.edu.au", cc="vadym@example.ua",
+                                        msgid="<m2@x>")
+        plan = self.adapter().mail_read("7:2")["reply_all_would_go_to"]
+        self.assertEqual(plan, {"refused": "recipient_not_allowed",
+                                "not_allowed": ["vadym@example.ua"]})
+        self.assertEqual(self.world["outbox"], [])
+
+
+class ThreadContinuityTests(Fixture):
+    def test_in_reply_to_without_references_keeps_the_root(self):
+        # Prof replies to something with only In-Reply-To set.
+        self.world["msgs"][1] = self.inbound(msgid="<a1@uni>", in_reply_to="<p0@uni>")
+        adapter = self.adapter()
+        self.assertEqual(adapter.mail_reply("7:1", "First")["status"], "sent")
+        outbound = self.world["outbox"][0][1]
+        self.assertEqual(outbound["In-Reply-To"], "<a1@uni>")
+        self.assertEqual(outbound["References"], "<p0@uni> <a1@uni>")
+        # Prof's ordinary mail client answers our message within eight hours.
+        self.world["msgs"][2] = self.inbound(
+            msgid="<a2@uni>", in_reply_to=outbound["Message-ID"],
+            references=f"{outbound['References']} {outbound['Message-ID']}")
+        self.now = T0 + timedelta(hours=1)
+        self.assertEqual(adapter.mail_reply("7:2", "Second")["reason"], "rate_limited")
+        self.now = T0 + timedelta(hours=8)
+        self.assertEqual(adapter.mail_reply("7:2", "Second")["status"], "sent")
+
+    def test_references_are_bounded_but_keep_the_root(self):
+        refs = " ".join(f"<r{i}@x>" for i in range(30))
+        self.world["msgs"][1] = self.inbound(msgid="<last@x>", references=refs)
+        self.adapter().mail_reply("7:1", "Hi")
+        ids = self.world["outbox"][0][1]["References"].split()
+        self.assertEqual(len(ids), 10)
+        self.assertEqual(ids[0], "<r0@x>")
+        self.assertEqual(ids[-1], "<last@x>")
+
+    @staticmethod
+    def inbound(msgid, in_reply_to=None, references=None):
+        lines = [b"From: prof@sydney.edu.au", b"To: rosalind@inky.tech", b"Subject: Re: Cobble",
+                 b"Message-ID: " + msgid.encode()]
+        if in_reply_to:
+            lines.append(b"In-Reply-To: " + in_reply_to.encode())
+        if references:
+            lines.append(b"References: " + references.encode())
+        return b"".join(h + b"\r\n" for h in lines) + b"\r\nHello\r\n"
 
 
 class BudgetTests(Fixture):
