@@ -54,36 +54,56 @@ forgotten.
 ## 0. Look before touching anything
 
 Read the **active** paths from the env files, then inspect exactly those files.
-Nothing below prints key material: `openssl pkey -pubout` prints only the
-public half, to check that each key matches its certificate.
+The helper below parses each named line as a literal absolute path (it never
+executes env-file text), captures every `openssl` result with its exit status,
+refuses empty output, and prints `STOP:` on any failure. Nothing it prints is
+secret: `openssl pkey -pubout` emits only the public half, which is compared
+with the certificate's public key.
+
+Paste this once into the shell on each machine. It only defines functions,
+and it never runs `exit`, which would log you out:
+
+    cobble_path() {   # cobble_path ENVFILE NAME -> literal absolute path, or nothing
+      sudo sed -n "s#^$2=\(/[A-Za-z0-9._/-]*\)\$#\1#p" "$1" | head -n 1
+    }
+    cobble_cert() {   # cobble_cert RUNAS PEMFILE
+      local out
+      if out=$(sudo -u "$1" openssl x509 -in "$2" -noout -subject -startdate -enddate \
+                 -fingerprint -sha256 -ext subjectAltName 2>&1) && [ -n "$out" ]; then
+        printf '== %s\n%s\n' "$2" "$out"
+      else
+        echo "STOP: cannot inspect $2"; return 1
+      fi
+    }
+    cobble_pair() {   # cobble_pair RUNAS CERTFILE KEYFILE
+      local c k
+      c=$(sudo -u "$1" openssl x509 -in "$2" -noout -pubkey 2>/dev/null) && [ -n "$c" ] \
+        || { echo "STOP: cannot read public key of $2"; return 1; }
+      k=$(sudo -u "$1" openssl pkey -in "$3" -pubout 2>/dev/null) && [ -n "$k" ] \
+        || { echo "STOP: cannot derive public key from $3"; return 1; }
+      [ "$c" = "$k" ] && echo "OK: $3 matches $2" || { echo "STOP: $3 does NOT match $2"; return 1; }
+    }
 
 On **Loch** (logged in as `cobbler`):
 
     sudo cat /etc/cobble/door.env          # paths only; if any key material, stop
-    eval "$(sudo grep -E '^(HOST_CERT|HOST_KEY|PEER_CERT)=/' /etc/cobble/door.env)"
-    for f in "$HOST_CERT" "$PEER_CERT"; do
-      echo "== $f"
-      openssl x509 -in "$f" -noout -subject -startdate -enddate -fingerprint -sha256 -ext subjectAltName
-    done
-    diff <(openssl x509 -in "$HOST_CERT" -noout -pubkey) <(openssl pkey -in "$HOST_KEY" -pubout) \
-      && echo "OK: HOST_KEY matches HOST_CERT"
+    E=/etc/cobble/door.env
+    HC=$(cobble_path $E HOST_CERT); HK=$(cobble_path $E HOST_KEY); PC=$(cobble_path $E PEER_CERT)
+    [ -n "$HC" ] && [ -n "$HK" ] && [ -n "$PC" ] && echo "paths: $HC $HK $PC" || echo "STOP: a path is missing"
+    cobble_cert cobbler "$HC"; cobble_cert cobbler "$PC"; cobble_pair cobbler "$HC" "$HK"
 
 On **SpionKopje** (logged in as `cobbler`; the files belong to `puck`):
 
     sudo cat /etc/cobble/puck-relay.env    # paths only; if any key material, stop
-    eval "$(sudo grep -E '^(GUEST_CERT|GUEST_KEY|HOST_CERT)=/' /etc/cobble/puck-relay.env)"
-    for f in "$GUEST_CERT" "$HOST_CERT"; do
-      echo "== $f"
-      sudo -u puck openssl x509 -in "$f" -noout -subject -startdate -enddate -fingerprint -sha256 -ext subjectAltName
-    done
-    diff <(sudo -u puck openssl x509 -in "$GUEST_CERT" -noout -pubkey) \
-         <(sudo -u puck openssl pkey -in "$GUEST_KEY" -pubout) \
-      && echo "OK: GUEST_KEY matches GUEST_CERT"
+    E=/etc/cobble/puck-relay.env
+    GC=$(cobble_path $E GUEST_CERT); GK=$(cobble_path $E GUEST_KEY); HC=$(cobble_path $E HOST_CERT)
+    [ -n "$GC" ] && [ -n "$GK" ] && [ -n "$HC" ] && echo "paths: $GC $GK $HC" || echo "STOP: a path is missing"
+    cobble_cert puck "$GC"; cobble_cert puck "$HC"; cobble_pair puck "$GC" "$GK"
 
 Check that:
 
-- each env file holds **paths only**. If not, stop.
-- each key matches its certificate (both `OK` lines print).
+- each env file holds **paths only**, and no `STOP:` line appeared. Any `STOP:` means stop here.
+- each key matches its certificate (the `OK:` line printed on each machine).
 - Loch's `HOST_CERT` fingerprint equals SpionKopje's pinned `HOST_CERT`, and
   SpionKopje's `GUEST_CERT` fingerprint equals Loch's pinned `PEER_CERT`.
 - the dates are what the swap log says, and none has already expired.
@@ -198,22 +218,30 @@ On each machine:
 
 Handshake **observation** from **SpionKopje**, without touching the room API.
 This only shows which certificate Loch presents. It does not, by itself,
-verify trust or identity:
+verify trust or identity. With the helper functions from step 0 defined:
 
-    eval "$(sudo grep -E '^(GUEST_CERT|GUEST_KEY|HOST_CERT)=/' /etc/cobble/puck-relay.env)"
-    sudo -u puck openssl s_client -connect LOCH_IP:9443 \
-      -cert "$GUEST_CERT" -key "$GUEST_KEY" \
-      </dev/null 2>/dev/null | openssl x509 -noout -enddate -fingerprint -sha256
+    E=/etc/cobble/puck-relay.env
+    GC=$(cobble_path $E GUEST_CERT); GK=$(cobble_path $E GUEST_KEY); HC=$(cobble_path $E HOST_CERT)
+    if pem=$(sudo -u puck openssl s_client -connect LOCH_IP:9443 -cert "$GC" -key "$GK" \
+               </dev/null 2>/dev/null | openssl x509 2>/dev/null) && [ -n "$pem" ]; then
+      printf '%s\n' "$pem" | openssl x509 -noout -enddate -fingerprint -sha256
+    else
+      echo "STOP: no certificate observed"
+    fi
 
 It should print the **new** host fingerprint and the new end date.
 
 A **verified** variant makes OpenSSL check the presented certificate against
-the pinned copy and the SAN, and fail loudly otherwise:
+the pinned copy and the SAN. With `-verify_return_error`, `s_client` itself
+exits non-zero on any verification failure, and the check uses that exit
+status, not just a grepped line:
 
-    sudo -u puck openssl s_client -connect LOCH_IP:9443 \
-      -cert "$GUEST_CERT" -key "$GUEST_KEY" \
-      -CAfile "$HOST_CERT" -verify_ip LOCH_IP -verify_return_error \
-      </dev/null 2>&1 | grep -E 'Verify return code|verify error'
+    if out=$(sudo -u puck openssl s_client -connect LOCH_IP:9443 -cert "$GC" -key "$GK" \
+               -CAfile "$HC" -verify_ip LOCH_IP -verify_return_error </dev/null 2>&1); then
+      printf '%s\n' "$out" | grep -E 'Verify return code'
+    else
+      echo "STOP: verification failed"; printf '%s\n' "$out" | tail -n 5
+    fi
 
 Expect `Verify return code: 0 (ok)`. Even this is a transport check, not acceptance.
 
