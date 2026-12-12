@@ -17,12 +17,15 @@ from cobble.instance_identity import ID_PATTERN, PILOT_NAMES, load
 # Seats a local adapter may take. Changed only in code, never through MCP or an invitation.
 SEATS = ("Puck", "Rosalind")
 
-# A habitat always holds its own seat (Puck in Puck's habitat, Rosalind in
-# Rosalind's). Holding *another* named seat is a per-deployment operator
-# decision, recorded in the habitat's own store, never a code default: the
-# legacy McKay arrangement (Puck's seat in Snug, Puck in the Wild) needs
+# By default, a habitat holds its own seat (Puck in Puck's habitat, Rosalind
+# in Rosalind's). An explicit binding in a store is authoritative for its seat
+# in that store: it names the one habitat there that holds it. Holding
+# *another* named seat is a per-deployment operator decision, recorded in the
+# habitat's own store, never a code default: the legacy McKay arrangement
+# (Puck's seat in Snug, Puck in the Wild) needs
 #     {"Puck": "Snug"}
-# in <store>/seat-habitats.json. See #137.
+# in <store>/seat-habitats.json. All of this is per store; no cross-store,
+# global uniqueness of seats is implied. See #137 and #143.
 BINDINGS = "seat-habitats.json"
 MAX_BINDINGS = 1024
 
