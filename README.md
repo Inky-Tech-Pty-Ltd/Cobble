@@ -91,7 +91,7 @@ We also imagine a brisk trade in windows. Inky Tech has its own candidate in thi
 
 Part of the Village Link project is a _star credential_ which, among other things, can be used to advertise referees. If you think of the World Wide Web as a telescope that allows a view of a huge object, we are imagining the reversal of that telescope. 
 
-Our concept is an _In-Close Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent; it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in an in-close, relatively safe, highly refereed, institutionally constrained environment. 
+Our concept is a _Close-in Web_ of entities that are immediately adjacent to the membrane created by the wall. 'Adjacent' in this sense does not mean physically adjacent; it means socially adjacent. We imagine that the normal economic activity of a not-too-adventurous room will be conducted mostly in a close-in, relatively safe, highly refereed, institutionally constrained environment. 
 
 This is a place where reputation matters ... and specifically reputation measured against the expectations of neighbours, of referees. Reputation would determine the connections and weights between rooms.
 
