@@ -1,0 +1,37 @@
+name: Mail adapter offline tests
+on:
+  pull_request:
+    paths:
+      - 'src/cobble/mail_adapter.py'
+      - 'src/cobble/mail_policy.py'
+      - 'src/cobble/mail_audit.py'
+      - 'scripts/mail_mcp.py'
+      - 'scripts/mail_admin_access.py'
+      - 'scripts/mail_health.py'
+      - 'tests/test_mail_adapter.py'
+      - '.github/workflows/mail-adapter.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/cobble/mail_adapter.py'
+      - 'src/cobble/mail_policy.py'
+      - 'src/cobble/mail_audit.py'
+      - 'scripts/mail_mcp.py'
+      - 'scripts/mail_admin_access.py'
+      - 'scripts/mail_health.py'
+      - 'tests/test_mail_adapter.py'
+      - '.github/workflows/mail-adapter.yml'
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: In-memory IMAP/SMTP fakes; no network, no credentials
+        run: |
+          python -m pip install --quiet "mcp>=1,<3"
+          PYTHONPATH=src python -m unittest discover -s tests -p 'test_mail_adapter.py' -v
