@@ -44,10 +44,15 @@ CREDS = {"imap_host": "mail.inky.tech", "imap_port": 993, "smtp_host": "mail.ink
 
 
 def message(sender, subject="Hello", body="Hi Ros", reply_to=None, msgid="<m1@example>",
-            extra_from=None):
+            extra_from=None, cc=None, to=ROS, references=None):
     msg = EmailMessage()
     msg["From"] = sender
-    msg["To"] = ROS
+    msg["To"] = to
+    if cc:
+        msg["Cc"] = cc
+    if references:
+        msg["References"] = references
+        msg["In-Reply-To"] = references.split()[-1]
     msg["Subject"] = subject
     msg["Date"] = "Sat, 12 Dec 2026 10:00:00 +1100"
     msg["Message-ID"] = msgid
@@ -113,7 +118,7 @@ class FakeSender:
     def __init__(self, world, routes=None):
         self.world, self.routes = world, routes or {}
 
-    def send(self, msg, recipient):
+    def send(self, msg, recipients):
         outcome = self.world.get("smtp", "sent")
         if self.world.get("smtp_delay"):
             time.sleep(self.world["smtp_delay"])
@@ -123,11 +128,12 @@ class FakeSender:
             raise KeyboardInterrupt  # process death after SMTP accepted it
         if outcome == "boom":
             raise RuntimeError("unexpected local failure")
-        self.world["outbox"].append((recipient, msg))
-        target = self.routes.get(recipient)
-        if target is not None:
-            uid = max(target["msgs"], default=0) + 1
-            target["msgs"][uid] = msg.as_bytes()
+        self.world["outbox"].append((list(recipients), msg))
+        for recipient in recipients:
+            target = self.routes.get(recipient)
+            if target is not None:
+                uid = max(target["msgs"], default=0) + 1
+                target["msgs"][uid] = msg.as_bytes()
         return outcome
 
 
@@ -235,11 +241,24 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(self.check(attachments=[("a", 2 * 1024 * 1024)] * 3).reason,
                          "attachments_too_large")
 
-    def test_one_per_correspondent_per_window(self):
-        last = {"prof@sydney.edu.au": T0 - timedelta(hours=7, minutes=59)}
-        self.assertEqual(self.check(last_sent=last).reason, "rate_limited")
-        last = {"prof@sydney.edu.au": T0 - timedelta(hours=8)}
-        self.assertTrue(self.check(last_sent=last).allowed)
+    def test_new_conversations_one_per_correspondent_per_window(self):
+        joe = ["joe@inky.tech"]
+        last = {"joe@inky.tech": T0 - timedelta(hours=7, minutes=59)}
+        self.assertEqual(self.check(kind=INITIATE, to=joe, last_sent=last).reason, "rate_limited")
+        last = {"joe@inky.tech": T0 - timedelta(hours=8)}
+        self.assertTrue(self.check(kind=INITIATE, to=joe, last_sent=last).allowed)
+
+    def test_replies_one_per_thread_per_window(self):
+        recent = T0 - timedelta(hours=7, minutes=59)
+        self.assertEqual(self.check(thread_last_sent=recent).reason, "rate_limited")
+        self.assertTrue(self.check(thread_last_sent=T0 - timedelta(hours=8)).allowed)
+        # The correspondent ledger doesn't limit replies.
+        self.assertTrue(self.check(last_sent={"prof@sydney.edu.au": T0}).allowed)
+
+    def test_recipient_cap(self):
+        cc = [f"p{i}@sydney.edu.au" for i in range(10)]
+        self.assertEqual(self.check(cc=cc).reason, "too_many_recipients")
+        self.assertTrue(self.check(cc=cc[:9]).allowed)
 
     def test_health_allowance_is_separate(self):
         self.assertTrue(self.check(kind=HEALTH, to=[PUCK], last_sent={PUCK: T0},
@@ -393,10 +412,10 @@ class AdapterTests(Fixture):
         self.assertEqual(self.world["selects"][-1], False)  # one read-write selection
 
         result = adapter.mail_reply("7:1", "Happy to explain.")
-        self.assertEqual(result, {"status": "sent", "to": "prof@sydney.edu.au",
+        self.assertEqual(result, {"status": "sent", "to": "prof@sydney.edu.au", "cc": [],
                                   "sent_copy_filed": True})
-        recipient, sent = self.world["outbox"][0]
-        self.assertEqual(recipient, "prof@sydney.edu.au")    # envelope == checked address
+        recipients, sent = self.world["outbox"][0]
+        self.assertEqual(recipients, ["prof@sydney.edu.au"])  # envelope == checked list
         self.assertEqual(sent["To"], "prof@sydney.edu.au")
         self.assertIsNone(sent["Cc"])
         self.assertIsNone(sent["Bcc"])
@@ -413,7 +432,7 @@ class AdapterTests(Fixture):
     def test_reply_to_header_cannot_redirect(self):
         self.world["msgs"][1] = message("prof@sydney.edu.au", reply_to="thief@evil.example")
         self.assertEqual(self.adapter().mail_reply("7:1", "Hello")["to"], "prof@sydney.edu.au")
-        self.assertEqual(self.world["outbox"][0][0], "prof@sydney.edu.au")
+        self.assertEqual(self.world["outbox"][0][0], ["prof@sydney.edu.au"])
 
     def test_multiple_or_malformed_from_is_refused(self):
         self.world["msgs"][1] = message("prof@sydney.edu.au", extra_from="joe@inky.tech")
@@ -456,6 +475,71 @@ class AdapterTests(Fixture):
         self.world["store_no"] = True
         self.assertFalse(self.adapter().mail_read("7:1")["marked_read"])
         self.assertIn("store_failed", self.reasons("error"))
+
+
+class ReplyAllTests(Fixture):
+    def test_bailo_with_joe_in_cc_gets_both(self):
+        self.world["msgs"][1] = message("Prof Bailo <prof@sydney.edu.au>",
+                                        cc="Joe <joe@inky.tech>, Rosalind <rosalind@inky.tech>")
+        result = self.adapter().mail_reply("7:1", "Happy to.")
+        self.assertEqual((result["to"], result["cc"]), ("prof@sydney.edu.au", ["joe@inky.tech"]))
+        recipients, sent = self.world["outbox"][0]
+        self.assertEqual(recipients, ["prof@sydney.edu.au", "joe@inky.tech"])
+        self.assertEqual(sent["To"], "prof@sydney.edu.au")
+        self.assertEqual(sent["Cc"], "joe@inky.tech")
+        self.assertIsNone(sent["Bcc"])
+
+    def test_other_to_recipients_are_kept_and_duplicates_dropped(self):
+        self.world["msgs"][1] = message("prof@sydney.edu.au",
+                                        to="rosalind@inky.tech, puck@inky.tech",
+                                        cc="PUCK@inky.tech, prof@sydney.edu.au, joe@inky.tech")
+        result = self.adapter().mail_reply("7:1", "Hi all")
+        self.assertEqual(result["cc"], ["puck@inky.tech", "joe@inky.tech"])
+
+    def test_anyone_not_allowed_refuses_the_whole_reply_and_says_who(self):
+        self.world["msgs"][1] = message("prof@sydney.edu.au",
+                                        cc="joe@inky.tech, Vadym <vadym@example.ua>")
+        adapter = self.adapter()
+        result = adapter.mail_reply("7:1", "Hi")
+        self.assertEqual(result["reason"], "recipient_not_allowed")
+        self.assertEqual(result["not_allowed"], ["vadym@example.ua"])
+        self.assertEqual(self.world["outbox"], [])
+        # Answering the sender alone is a visible, separate choice.
+        alone = adapter.mail_reply("7:1", "Hi", reply_all=False)
+        self.assertEqual((alone["status"], alone["cc"]), ("sent", []))
+        self.assertEqual(self.world["outbox"][0][0], ["prof@sydney.edu.au"])
+
+    def test_unparseable_thread_address_refuses(self):
+        self.world["msgs"][1] = message("prof@sydney.edu.au", cc="joe@inky.tech, not an address")
+        result = self.adapter().mail_reply("7:1", "Hi")
+        self.assertEqual(result["reason"], "bad_address")
+        self.assertEqual(self.world["outbox"], [])
+
+    def test_recipient_cap_applies_to_reply_all(self):
+        cc = ", ".join(f"p{i}@sydney.edu.au" for i in range(10))
+        self.world["msgs"][1] = message("prof@sydney.edu.au", cc=cc)
+        self.assertEqual(self.adapter().mail_reply("7:1", "Hi")["reason"], "too_many_recipients")
+
+    def test_budget_is_per_thread_not_per_correspondent(self):
+        self.world["msgs"][1] = message("prof@sydney.edu.au", msgid="<a1@x>")
+        self.world["msgs"][2] = message("prof@sydney.edu.au", subject="Another topic",
+                                        msgid="<b1@x>")
+        self.world["msgs"][3] = message("prof@sydney.edu.au", subject="Re: Hello",
+                                        msgid="<a2@x>", references="<a1@x> <r1@inky.tech>")
+        adapter = self.adapter()
+        self.assertEqual(adapter.mail_reply("7:1", "On thread A")["status"], "sent")
+        self.assertEqual(adapter.mail_reply("7:2", "On thread B")["status"], "sent")
+        self.assertEqual(adapter.mail_reply("7:3", "Thread A again")["reason"], "rate_limited")
+        self.now = T0 + timedelta(hours=8)
+        self.assertEqual(adapter.mail_reply("7:3", "Thread A again")["status"], "sent")
+
+    def test_replies_dont_spend_new_conversation_budget(self):
+        self.world["msgs"][1] = message("joe@inky.tech")
+        adapter = self.adapter()
+        self.assertEqual(adapter.mail_reply("7:1", "Reply")["status"], "sent")
+        self.assertEqual(adapter.mail_send("joe@inky.tech", "New topic", "Hi")["status"], "sent")
+        self.assertEqual(adapter.mail_send("joe@inky.tech", "Third", "Hi")["reason"],
+                         "rate_limited")
 
 
 class BudgetTests(Fixture):
@@ -905,12 +989,17 @@ class TransportTests(unittest.TestCase):
             conn.send_message.side_effect = side_effect
             conn.send_message.return_value = refused or {}
             with mock.patch.object(smtplib, "SMTP_SSL", return_value=conn):
-                outcome = SmtpSender(CREDS, ROS).send(msg, "joe@inky.tech")
+                outcome = SmtpSender(CREDS, ROS).send(msg, recipients)
             return outcome, conn
+
+        recipients = ["joe@inky.tech"]
 
         outcome, conn = run()
         self.assertEqual(outcome, "sent")
         conn.send_message.assert_called_once_with(msg, from_addr=ROS, to_addrs=["joe@inky.tech"])
+        recipients = ["joe@inky.tech", "prof@sydney.edu.au"]
+        self.assertEqual(run(refused={"prof@sydney.edu.au": (550, b"no")})[0], "unknown")
+        recipients = ["joe@inky.tech"]
         self.assertEqual(run(smtplib.SMTPServerDisconnected("gone"))[0], "unknown")
         with self.assertRaises(SendRejected):
             run(smtplib.SMTPDataError(554, b"no"))
@@ -922,7 +1011,7 @@ class TransportTests(unittest.TestCase):
         conn.login.side_effect = smtplib.SMTPAuthenticationError(535, b"bad")
         with mock.patch.object(smtplib, "SMTP_SSL", return_value=conn):
             with self.assertRaises(SendRejected) as ctx:
-                SmtpSender(CREDS, ROS).send(EmailMessage(), "joe@inky.tech")
+                SmtpSender(CREDS, ROS).send(EmailMessage(), ["joe@inky.tech"])
         self.assertNotIn(CREDS["password"], str(ctx.exception))
 
 
@@ -945,6 +1034,10 @@ class McpSurfaceTests(Fixture):
         tools = asyncio.run(module.build(self.adapter()).list_tools())
         self.assertEqual(sorted(t.name for t in tools),
                          ["mail_list", "mail_read", "mail_reply", "mail_send", "mail_status"])
+        reply = next(t for t in tools if t.name == "mail_reply")
+        schema = getattr(reply, "inputSchema", None) or getattr(reply, "input_schema", {})
+        self.assertIn("reply_all", schema["properties"])
+        self.assertIs(schema["properties"]["reply_all"].get("default"), True)
 
 
 if __name__ == "__main__":

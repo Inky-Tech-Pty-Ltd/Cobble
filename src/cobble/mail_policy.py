@@ -9,8 +9,11 @@ Decisions recorded in the Cobble meeting of 12 December 2026:
 - replies go only to approved domains or addresses;
 - new conversations are started only with named addresses (no cold outreach
   merely because a domain is approved);
-- one message per correspondent per eight hours, at most 2,000 words, at most
-  five attachments of 2 MB each and 5 MB in total;
+- replies: one message per thread per eight hours (the meeting of 13 December
+  2026 changed this from per correspondent), sent reply-all to the whole
+  thread only if every address on it is allowed;
+- new conversations: one per correspondent per eight hours;
+- at most 2,000 words, at most five attachments of 2 MB each and 5 MB in total;
 - no BCC (v1 refuses any BCC recipient; mailing lists are a later change);
 - health challenges between intelligences have their own small allowance and
   are sent only by the fixed-format health runner, never as free text.
@@ -29,6 +32,7 @@ KINDS = (REPLY, INITIATE, HEALTH)
 
 MAX_TEXT_CHARS = 20000      # an outbound body, whatever its word count
 MAX_SUBJECT_CHARS = 200
+MAX_RECIPIENTS = 10         # To + Cc of one outbound message
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _DOMAIN = re.compile(r"(?=.{4,253}\Z)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z")
 _LOCAL = re.compile(r"[a-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}\Z")
@@ -51,6 +55,7 @@ REASONS = frozenset({
     "duplicate_recipient", "recipient_not_allowed", "empty", "too_long",
     "too_many_words", "bad_subject", "too_many_attachments", "attachment_too_large",
     "attachments_too_large", "health_allowance_spent", "rate_limited",
+    "too_many_recipients",
 })
 
 
@@ -176,8 +181,14 @@ class MailPolicy:
         return address is not None and self.recipient_allowed(address, REPLY)
 
     def check(self, *, kind, to, cc=(), bcc=(), text, subject="", attachments=(),
-              last_sent=None, health_sent_today=0, now):
-        """Decide one outbound message. `last_sent` maps address -> datetime."""
+              last_sent=None, thread_last_sent=None, health_sent_today=0, now):
+        """Decide one outbound message.
+
+        Rate limits: a REPLY is limited per thread (`thread_last_sent`, the
+        datetime of our last message in this thread, or None); a new
+        conversation (INITIATE) is limited per correspondent (`last_sent` maps
+        address -> datetime). HEALTH has its own daily allowance.
+        """
         if kind not in KINDS:
             return Decision(False, "unknown_kind")
         if bcc:
@@ -185,6 +196,8 @@ class MailPolicy:
         recipients = list(to) + list(cc)
         if not to:
             return Decision(False, "no_recipient")
+        if len(recipients) > MAX_RECIPIENTS:
+            return Decision(False, "too_many_recipients")
         clean = [normalise_address(r) for r in recipients]
         if any(c is None for c in clean):
             return Decision(False, "bad_address")
@@ -212,6 +225,10 @@ class MailPolicy:
         if kind == HEALTH:
             if health_sent_today >= self.health_per_day:
                 return Decision(False, "health_allowance_spent")
+            return Decision(True, "ok")
+        if kind == REPLY:
+            if thread_last_sent is not None and now - thread_last_sent < self.window:
+                return Decision(False, "rate_limited")
             return Decision(True, "ok")
         last_sent = last_sent or {}
         for addr in clean:

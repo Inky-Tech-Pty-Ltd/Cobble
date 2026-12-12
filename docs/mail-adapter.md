@@ -18,7 +18,7 @@ intelligence five tools for its own mailbox, and nothing else:
 | `mail_status` | budgets, allowed correspondents, today's content-free totals, health |
 | `mail_list` | newest inbox headers; marks nothing read |
 | `mail_read` | one message by ref; marks it read |
-| `mail_reply` | reply to that message's single **From** address |
+| `mail_reply` | reply to the thread: the sender plus To and Cc (`reply_all`, default true), or the sender alone |
 | `mail_send` | start a conversation, only with an address the policy names |
 
 Health challenges are **not** among these tools. A separate fixed-format runner,
@@ -45,14 +45,28 @@ on every outbound message.
   are not implied);
 - new conversations only with named addresses, so no cold outreach merely
   because a domain is approved;
-- replies go to the original **From**; **Reply-To is ignored**, so a message
-  cannot redirect its own answer, and a message with more than one From
-  header, or a From that isn't one clean address, gets no reply;
-- the SMTP envelope recipient is exactly the checked address, never parsed
+- **reply-all by default** (decided 13 December 2026): a reply goes to the
+  original **From** plus everyone in To and Cc, minus this mailbox, so nobody
+  on a thread is quietly dropped. Every one of those addresses must pass the
+  reply rules. If anyone doesn't, the whole reply is refused and the refused
+  addresses are named; the intelligence may then answer the sender alone
+  (`reply_all=false`) as a visible choice. Our first test case: Prof Bailo
+  writes with Joe in Cc, and the reply goes to both;
+- **Reply-To is ignored**, so a message cannot redirect its own answer, and a
+  message with more than one From header, or any thread address that isn't
+  one clean address, gets no reply;
+- at most 10 recipients (To + Cc) per message;
+- the SMTP envelope recipients are exactly the checked list, never parsed
   from headers;
-- one message per correspondent per 8 hours; at most 2,000 words; at most
-  5 attachments of 2 MB each, 5 MB in total (attachments are not yet sent by
-  this version; the limits are enforced for when they are);
+- **replies: one message per thread per 8 hours.** A thread is named by the
+  first id in References (else In-Reply-To, else the message's own
+  Message-ID), so a lively three-way thread isn't throttled per person;
+- **new conversations: one per correspondent per 8 hours**, a separate ledger.
+  Both ledgers use the policy's `per_correspondent_hours` window; the key keeps
+  its name so existing policy files stay valid;
+- at most 2,000 words; at most 5 attachments of 2 MB each, 5 MB in total
+  (attachments are not yet sent by this version; the limits are enforced for
+  when they are);
 - **no BCC**: the policy refuses `bcc: true` and any BCC recipient;
 - outbound bodies are capped at 20,000 characters as well as 2,000 words, and
   subjects at 200 characters with no control characters;
@@ -164,7 +178,8 @@ the intelligence's tools refuse the health prefix.
 <store>/mail/
   credentials.json   operator-placed, chmod 600, never shown to the intelligence
   policy.json        copied from the private InkyTech repo (source of record)
-  state.json         read set, rate ledger (recipients as salted HMACs),
+  state.json         read set, rate ledgers (recipients and thread ids as
+                     salted HMACs),
                      health nonces; atomic, fsynced writes, 0600
   audit.jsonl        content-free log, 0600
   health.json        timestamps only

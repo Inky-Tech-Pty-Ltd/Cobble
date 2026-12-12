@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 from email import policy as email_policy
 from email.message import EmailMessage
 from email.parser import BytesParser
-from email.utils import formataddr, formatdate, make_msgid
+from email.utils import formataddr, formatdate, getaddresses, make_msgid
 import fcntl
 import hashlib
 import hmac
@@ -296,7 +296,8 @@ class SmtpSender:
         self.creds = creds
         self.from_addr = from_addr
 
-    def send(self, message, recipient):
+    def send(self, message, recipients):
+        """Deliver to exactly `recipients` (the checked list), never to header addresses."""
         host, port = self.creds["smtp_host"], int(self.creds["smtp_port"])
         context = ssl.create_default_context()
         try:
@@ -312,7 +313,7 @@ class SmtpSender:
             raise SendRejected("SMTP connection failed") from None
         try:
             refused = conn.send_message(message, from_addr=self.from_addr,
-                                        to_addrs=[recipient])
+                                        to_addrs=list(recipients))
         except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused,
                 smtplib.SMTPDataError):
             raise SendRejected("SMTP server rejected the message") from None
@@ -324,7 +325,11 @@ class SmtpSender:
             except Exception:
                 pass
         if refused:
-            raise SendRejected("SMTP server refused the recipient")
+            # Some recipients were taken, some refused: delivery happened, but
+            # not as checked. Report unknown; never retry.
+            if len(refused) < len(recipients):
+                return "unknown"
+            raise SendRejected("SMTP server refused every recipient")
         return "sent"
 
 
@@ -385,13 +390,15 @@ class MailAdapter:
             if os.path.lexists(self.state_path):
                 raise
             return {"salt": secrets.token_hex(16), "uidvalidity": None, "high_water": 0,
-                    "read": [], "tripped": [], "last_sent": {}, "health_sent": {},
+                    "read": [], "tripped": [], "last_sent": {}, "thread_sent": {},
+                    "health_sent": {},
                     "health_outstanding": {}, "health_answered": [], "health_processed": {},
                     "cred_mac": None}
         state = json.loads(raw)
         state.setdefault("health_outstanding", {})
         state.setdefault("health_answered", [])
         state.setdefault("health_processed", {})
+        state.setdefault("thread_sent", {})
         return state
 
     def _save_state(self, state):
@@ -650,10 +657,12 @@ class MailAdapter:
             result["text"] = f"(Not downloaded: {size} bytes exceeds the {MAX_READ_BYTES}-byte limit.)"
         return result
 
-    def _compose(self, to, subject, text, in_reply_to=None, references=None):
+    def _compose(self, to, subject, text, cc=(), in_reply_to=None, references=None):
         message = EmailMessage()
         message["From"] = formataddr((self.display_name, self.address))
         message["To"] = to
+        if cc:
+            message["Cc"] = ", ".join(cc)
         message["Subject"] = subject
         message["Date"] = formatdate(localtime=False)
         message["Message-ID"] = make_msgid(domain=domain_of(self.address))
@@ -663,45 +672,56 @@ class MailAdapter:
         message.set_content(f"{text.rstrip()}\n\n-- \n{self.policy.signature}\n")
         return message
 
-    def _deliver(self, state, kind, to, subject, text, **thread):
-        """Check, reserve durably, send once, then settle. Caller holds the lock."""
+    def _deliver(self, state, kind, to, subject, text, cc=(), thread_key=None, **thread):
+        """Check, reserve durably, send once, then settle. Caller holds the lock.
+
+        Ledgers: replies are limited per thread (state["thread_sent"]), new
+        conversations per correspondent (state["last_sent"]), health by its
+        own daily count. The reservation is fsynced before SMTP.
+        """
         # Recheck the operator's configuration at the send boundary, not only
         # at the start of what may have been a slow IMAP operation.
         self._verify_config(state)
         now = self._clock()
         day = now.date().isoformat()
-        key = self._mac(state, to.encode())
-        last = state["last_sent"].get(key)
+        cc = list(cc)
+        if kind == REPLY:
+            ledger, key = state.setdefault("thread_sent", {}), thread_key
+        else:
+            ledger, key = state["last_sent"], self._mac(state, to.encode())
+        last = ledger.get(key)
         health_today = state["health_sent"].get(day, 0)
         decision = self.policy.check(
-            kind=kind, to=[to], text=text, subject=subject, now=now,
-            last_sent={to: datetime.fromisoformat(last)} if last else {},
+            kind=kind, to=[to], cc=cc, text=text, subject=subject, now=now,
+            last_sent={to: datetime.fromisoformat(last)} if last and kind != REPLY else {},
+            thread_last_sent=datetime.fromisoformat(last) if last and kind == REPLY else None,
             health_sent_today=health_today)
         if not decision.allowed:
             self.audit.record("refused", direction="out", kind=kind,
                               reason=decision.reason, domain=domain_of(to))
             return {"status": "refused", "reason": decision.reason}
-        message = self._compose(to, subject, text, **thread)
+        message = self._compose(to, subject, text, cc=cc, **thread)
         size = len(message.as_bytes())
+        recipients = [to] + cc
 
-        # Reserve before the network, durably. Separate ledgers for health.
+        # Reserve before the network, durably.
         if kind == HEALTH:
             state["health_sent"] = {day: health_today + 1}
         else:
-            state["last_sent"][key] = now.isoformat()
+            ledger[key] = now.isoformat()
         self._save_state(state)
 
         def release():
             if kind == HEALTH:
                 state["health_sent"] = {day: health_today}
             elif last is None:
-                state["last_sent"].pop(key, None)
+                ledger.pop(key, None)
             else:
-                state["last_sent"][key] = last
+                ledger[key] = last
             self._save_state(state)
 
         try:
-            outcome = self._sender().send(message, to)
+            outcome = self._sender().send(message, recipients)
         except SendRejected:
             release()
             self.audit.record("error", direction="out", reason="smtp_rejected")
@@ -729,10 +749,49 @@ class MailAdapter:
             copied = False
             self.audit.record("error", reason="sent_copy_failed")
             self._health(error="sent_copy_failed")
-        return {"status": "sent", "to": to, "sent_copy_filed": copied}
+        return {"status": "sent", "to": to, "cc": cc, "sent_copy_filed": copied}
 
-    def mail_reply(self, ref, text):
-        """Reply to the single From address of one message. Reply-To is ignored."""
+    @staticmethod
+    def _thread_root(original, fallback):
+        """The id that names a thread: the first References id, else
+        In-Reply-To, else the message's own Message-ID, else a local ref."""
+        for header in ("References", "In-Reply-To", "Message-ID"):
+            ids = re.findall(r"<[^<>\s]{1,995}>", str(original.get(header) or ""))
+            if ids:
+                return ids[0]
+        return f"ref:{fallback}"
+
+    def _thread_recipients(self, original, sender):
+        """Everyone else on the thread: To and Cc, minus us and the sender.
+
+        Returns (addresses, bad) where `bad` lists header entries that are not
+        one clean address. Nothing here decides permission; the policy does.
+        """
+        entries = []
+        for header in ("To", "Cc"):
+            for value in original.get_all(header) or []:
+                entries.extend(getaddresses([str(value)]))
+        out, bad = [], []
+        for name, addr in entries:
+            if not addr and not name:
+                continue
+            clean = normalise_address(addr)
+            if clean is None:
+                bad.append(_one_line(addr or name, 120))
+            elif clean not in (self.address, sender) and clean not in out:
+                out.append(clean)
+        return out, bad
+
+    def mail_reply(self, ref, text, reply_all=True):
+        """Reply to one message, by default to the whole thread.
+
+        reply_all=True (the default): the original From address plus everyone
+        in To and Cc, minus this mailbox. Every one of them must pass the
+        reply rules; if anyone doesn't, the whole reply is refused and the
+        refused addresses are named, so nobody is silently dropped from a
+        thread. reply_all=False answers the sender alone, as a visible choice.
+        Reply-To is always ignored and BCC never used.
+        """
         fd, state = self._begin()
         try:
             box = self._open(True, state)
@@ -753,13 +812,25 @@ class MailAdapter:
                 raise ValueError("No such message")
             original = self._parse(raw, headersonly=True)
             to = self._single_from(original)
-            if to is None:
+            cc, bad = self._thread_recipients(original, to) if reply_all else ([], [])
+            if to is None or bad:
                 self.audit.record("refused", direction="out", kind=REPLY, reason="bad_address")
                 result = {"status": "refused", "reason": "bad_address"}
+                if bad:
+                    result["unparseable"] = bad
             elif to == self.address:
                 self.audit.record("refused", direction="out", kind=REPLY,
                                   reason="recipient_not_allowed")
                 result = {"status": "refused", "reason": "recipient_not_allowed"}
+            elif [a for a in [to] + cc if not self.policy.recipient_allowed(a, REPLY)]:
+                blocked = [a for a in [to] + cc if not self.policy.recipient_allowed(a, REPLY)]
+                self.audit.record("refused", direction="out", kind=REPLY,
+                                  reason="recipient_not_allowed", domain=domain_of(blocked[0]))
+                result = {"status": "refused", "reason": "recipient_not_allowed",
+                          "not_allowed": blocked,
+                          "advice": ("Nobody was dropped silently. You may reply to the sender "
+                                     "alone with reply_all=false, as a visible choice, if the "
+                                     "sender is allowed.")}
             else:
                 subject = _one_line(original.get("Subject", ""), MAX_SUBJECT_CHARS - 4)
                 if not subject.lower().startswith("re:"):
@@ -767,9 +838,12 @@ class MailAdapter:
                 if subject.startswith(f"Re: {HEALTH_PREFIX}"):
                     result = {"status": "refused", "reason": "bad_subject"}
                 else:
-                    result = self._deliver(state, REPLY, to, subject, text,
-                                           in_reply_to=_one_line(original.get("Message-ID"), 998),
-                                           references=_one_line(original.get("References"), 998))
+                    root = self._thread_root(original, ref)
+                    result = self._deliver(
+                        state, REPLY, to, subject, text, cc=cc,
+                        thread_key=self._mac(state, root.encode()),
+                        in_reply_to=_one_line(original.get("Message-ID"), 998),
+                        references=_one_line(original.get("References"), 998))
             self._save_state(state)
             return result
         finally:
