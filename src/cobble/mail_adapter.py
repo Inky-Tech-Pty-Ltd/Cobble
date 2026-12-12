@@ -344,8 +344,11 @@ class MailAdapter:
         _check_private_dir(self.root)
         self.cred_path = self.root / "credentials.json"
         self.policy_path = self.root / "policy.json"
+        self.local_path = self.root / "local.json"
         self._cred_raw = _read_private(self.cred_path)
         self._policy_raw = _read_private(self.policy_path)
+        self._local_raw = (_read_private(self.local_path)
+                           if os.path.lexists(self.local_path) else None)
         try:
             creds = json.loads(self._cred_raw)
         except json.JSONDecodeError:
@@ -361,7 +364,7 @@ class MailAdapter:
         if self.address is None:
             raise ValueError("credentials.json has no usable address")
         self.display_name = _one_line(creds.get("display_name") or "", 64) or self.address
-        self.policy = MailPolicy.from_bytes(self._policy_raw)
+        self.policy = MailPolicy.from_bytes(self._policy_raw, self._local_raw)
         self.audit = MailAudit(self.root / "audit.jsonl")
         self.state_path = self.root / "state.json"
         self.health_path = self.root / "health.json"
@@ -419,11 +422,12 @@ class MailAdapter:
             raise ConfigChanged("Mail configuration changed since start-up; restart the adapter")
         for name, path, startup, tripwire in (
                 ("credentials", self.cred_path, self._cred_raw, "credentials_changed"),
-                ("policy", self.policy_path, self._policy_raw, "policy_changed")):
+                ("policy", self.policy_path, self._policy_raw, "policy_changed"),
+                ("local configuration", self.local_path, self._local_raw, "policy_changed")):
             try:
-                current = _read_private(path)
+                current = _read_private(path) if os.path.lexists(path) else None
             except PermissionError:
-                current = None
+                current = b"<unreadable>"
             if current != startup:
                 if name not in self._tripped_config:
                     self.audit.record("tripwire", reason=tripwire)
@@ -572,8 +576,11 @@ class MailAdapter:
                 "max_total_bytes": self.policy.max_total_bytes,
                 "bcc": False,
             },
+            "policy_version": self.policy.version,
+            "policy_sha256": hashlib.sha256(self._policy_raw).hexdigest(),
             "reply_domains": sorted(self.policy.reply_domains),
-            "may_start_conversations_with": sorted(self.policy.initiate_addresses),
+            "may_start_conversations_with": sorted(self.policy.initiate_addresses)
+            + [f"@{d}" for d in sorted(self.policy.initiate_domains)],
             "today": self.audit.summary(self._clock().date().isoformat()),
             "health": health,
             "messages_read": len(state["read"]),
@@ -918,6 +925,8 @@ class MailAdapter:
         addr = normalise_address(to)
         if addr is None:
             return {"status": "refused", "reason": "bad_address"}
+        if addr == self.address:
+            return {"status": "refused", "reason": "recipient_not_allowed"}
         if isinstance(subject, str) and subject.strip().startswith(HEALTH_PREFIX):
             return {"status": "refused", "reason": "bad_subject"}
         fd, state = self._begin()

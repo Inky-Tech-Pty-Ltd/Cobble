@@ -37,9 +37,14 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _DOMAIN = re.compile(r"(?=.{4,253}\Z)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z")
 _LOCAL = re.compile(r"[a-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}\Z")
 
+COMMON_KEYS = {"version", "reply_domains", "reply_addresses", "initiate_domains",
+               "initiate_addresses", "per_correspondent_hours", "max_words",
+               "max_attachments", "max_attachment_bytes", "max_total_bytes", "bcc"}
+LOCAL_KEYS = {"signature", "health"}
 TOP_KEYS = {"version", "reply_domains", "reply_addresses", "initiate_addresses",
             "per_correspondent_hours", "max_words", "max_attachments",
-            "max_attachment_bytes", "max_total_bytes", "bcc", "health", "signature"}
+            "max_attachment_bytes", "max_total_bytes", "bcc", "health", "signature",
+            "initiate_domains"}
 HEALTH_KEYS = {"addresses", "per_day"}
 DEFAULTS = {
     "per_correspondent_hours": 8,
@@ -98,12 +103,39 @@ def _int(value, name, low, high):
 
 
 class MailPolicy:
-    def __init__(self, data):
-        if not isinstance(data, dict) or data.get("version") != 1:
-            raise PolicyError("Mail policy must be a version 1 object")
-        unknown = set(data) - TOP_KEYS
-        if unknown:
-            raise PolicyError(f"Unknown policy keys: {', '.join(sorted(unknown))}")
+    """The rules for one mailbox.
+
+    Version 2 (decided 13 December 2026) splits the rules in two:
+    - the **common policy** (policy.json): Inky Tech's correspondence rules,
+      kept in the private InkyTech repository as the single source of truth
+      and deployed byte-for-byte to every habitat;
+    - the **local configuration** (local.json): what is particular to one
+      habitat, namely its disclosure signature and health counterpart.
+    Local configuration can't touch any common rule. Version 1 (one file
+    with everything) is still accepted.
+    """
+
+    def __init__(self, data, local=None):
+        if not isinstance(data, dict) or data.get("version") not in (1, 2):
+            raise PolicyError("Mail policy must be a version 1 or 2 object")
+        if data["version"] == 2:
+            unknown = set(data) - COMMON_KEYS
+            if unknown:
+                raise PolicyError(f"Unknown common policy keys: {', '.join(sorted(unknown))}")
+            if not isinstance(local, dict):
+                raise PolicyError("A version 2 policy needs the habitat's local.json")
+            unknown = set(local) - LOCAL_KEYS
+            if unknown:
+                raise PolicyError("local.json may only set signature and health, not "
+                                  f"{', '.join(sorted(unknown))}")
+            data = {**data, **local}
+        else:
+            if local is not None:
+                raise PolicyError("local.json is only used with a version 2 policy")
+            unknown = set(data) - TOP_KEYS
+            if unknown:
+                raise PolicyError(f"Unknown policy keys: {', '.join(sorted(unknown))}")
+        self.version = data["version"]
         merged = {**DEFAULTS, **data}
         if merged.get("bcc", False) is not False:
             raise PolicyError("BCC is not supported in this version; bcc must be false")
@@ -113,6 +145,7 @@ class MailPolicy:
         self.reply_domains = self._domains(merged.get("reply_domains", []))
         self.reply_addresses = self._addresses(merged.get("reply_addresses", []))
         self.initiate_addresses = self._addresses(merged.get("initiate_addresses", []))
+        self.initiate_domains = self._domains(merged.get("initiate_domains", []))
         self.health_addresses = self._addresses(health.get("addresses", []))
         self.health_per_day = _int(health.get("per_day", 3), "health.per_day", 0, 24)
         hours = merged["per_correspondent_hours"]
@@ -132,11 +165,13 @@ class MailPolicy:
         self.signature = signature.strip()
 
     @classmethod
-    def from_bytes(cls, raw):
+    def from_bytes(cls, raw, local_raw=None):
         try:
-            return cls(json.loads(raw))
+            data = json.loads(raw)
+            local = None if local_raw is None else json.loads(local_raw)
         except json.JSONDecodeError as exc:
             raise PolicyError(f"Mail policy is not valid JSON: {exc.msg}") from None
+        return cls(data, local)
 
     @staticmethod
     def _list(values, name):
@@ -146,7 +181,7 @@ class MailPolicy:
 
     def _domains(self, values):
         out = set()
-        for value in self._list(values, "reply_domains"):
+        for value in self._list(values, "domains"):
             value = value.strip().lower()
             if not _DOMAIN.fullmatch(value):
                 raise PolicyError(f"Bad domain in mail policy: {value!r}")
@@ -167,9 +202,11 @@ class MailPolicy:
         if kind == HEALTH:
             return address in self.health_addresses
         if kind == INITIATE:
-            return address in self.initiate_addresses
+            return (address in self.initiate_addresses
+                    or domain_of(address) in self.initiate_domains)
         return (address in self.reply_addresses or address in self.initiate_addresses
-                or domain_of(address) in self.reply_domains)
+                or domain_of(address) in self.reply_domains
+                or domain_of(address) in self.initiate_domains)
 
     def from_matches_allowlist(self, address):
         """Whether a *claimed* From address matches the reply allowlist.

@@ -43,8 +43,10 @@ on every outbound message.
 
 - replies only to approved domains or addresses (exact domain match; sub-domains
   are not implied);
-- new conversations only with named addresses, so no cold outreach merely
-  because a domain is approved;
+- new conversations only with named addresses or with explicitly named
+  **initiation domains** (exact match; `inky.tech` covers colleagues such as
+  Hugo, not sub-domains), so a domain approved only for replies never permits
+  cold outreach. An intelligence never writes to its own address;
 - **reply-all by default** (decided 13 December 2026): a reply goes to the
   original **From** plus everyone in To and Cc, minus this mailbox, so nobody
   on a thread is quietly dropped. Every one of those addresses must pass the
@@ -182,50 +184,72 @@ human. From headers can be forged; the nonce can't be guessed.
 Health mail uses its own daily allowance, not the correspondence budget, and
 the intelligence's tools refuse the health prefix.
 
+## One corporate policy, local identity
+
+Since 13 December 2026, the rules are in two files:
+
+| File | Holds | Source of truth |
+|---|---|---|
+| `policy.json` (**version 2, common**) | reply domains and addresses, initiation domains and addresses, limits, BCC | the private **InkyTech** repository, deployed byte-for-byte to every habitat |
+| `local.json` (per habitat) | disclosure signature, health counterpart | the habitat itself |
+
+`local.json` may set only `signature` and `health`; it can't widen any
+corporate rule. A version 2 `policy.json` carrying a signature is refused, and
+so is a version 2 policy without a `local.json`. `mail_status` reports
+`policy_version` and `policy_sha256`, so both habitats can confirm they run
+the same corporate rules. Changing either file trips `policy_changed` and the
+running adapter refuses until it's restarted. Version 1 (one combined file) is
+still accepted, for compatibility.
+
+### Deploying a policy change (both habitats)
+
+1. Change `mail/correspondence-policy.json` in the InkyTech repo by PR. The PR
+   records the file's SHA-256 in `mail/DEPLOY.md`. A second reviewer approves,
+   because this changes who may receive mail.
+2. On each habitat, the operator copies that exact file to the host (for
+   example by downloading the raw file and using `scp` to `/tmp`). Then, as the
+   habitat user:
+
+   ```
+   PYTHONPATH=src python3 scripts/mail_policy_install.py \
+       --store <habitat store> --policy /tmp/correspondence-policy.json \
+       --expect-sha256 <hash from DEPLOY.md>
+   ```
+
+   The script refuses unless the hash matches, the file is a valid version 2
+   common policy, and it validates together with that habitat's `local.json`.
+   It installs the exact bytes, private and atomic.
+3. Restart the mail adapter (for Rosalind, restart Claude Desktop on McKay).
+4. Check: `mail_status` → `policy_sha256` equals the hash in `DEPLOY.md` on
+   **both** habitats.
+
 ## Files in the habitat
 
 ```
 <store>/mail/
   credentials.json   operator-placed, chmod 600, never shown to the intelligence
-  policy.json        copied from the private InkyTech repo (source of record)
+  policy.json        Inky Tech's common policy (version 2), from the InkyTech repo
+  local.json         this habitat's signature and health counterpart
   state.json         read set, rate ledgers (recipients and thread ids as
-                     salted HMACs),
-                     health nonces; atomic, fsynced writes, 0600
+                     salted HMACs), health nonces; atomic, fsynced writes, 0600
   audit.jsonl        content-free log, 0600
   health.json        timestamps only
 ```
 
-`credentials.json`:
+`credentials.json` (placed by the operator; the password never passes through a chat):
 
 ```json
-{
-  "address": "rosalind@inky.tech",
-  "display_name": "Rosalind",
-  "username": "rosalind@inky.tech",
-  "password": "…",
-  "imap_host": "mail.inky.tech", "imap_port": 993,
-  "smtp_host": "mail.inky.tech", "smtp_port": 465,
-  "sent_folder": "INBOX.Sent"
-}
+{"address": "rosalind@inky.tech", "display_name": "Rosalind",
+ "username": "rosalind@inky.tech", "password": "…",
+ "imap_host": "mail.inky.tech", "imap_port": 993,
+ "smtp_host": "mail.inky.tech", "smtp_port": 465, "sent_folder": "INBOX.Sent"}
 ```
 
-`policy.json` (shape only; the real one lives in InkyTech):
+`local.json` (Rosalind's):
 
 ```json
-{
-  "version": 1,
-  "reply_domains": ["inky.tech", "village.link", "sydney.edu.au"],
-  "reply_addresses": ["<Sankarshan's address>"],
-  "initiate_addresses": ["<Joe's address>", "puck@inky.tech"],
-  "per_correspondent_hours": 8,
-  "max_words": 2000,
-  "max_attachments": 5,
-  "max_attachment_bytes": 2097152,
-  "max_total_bytes": 5242880,
-  "bcc": false,
-  "health": {"addresses": ["puck@inky.tech"], "per_day": 3},
-  "signature": "Rosalind is an AI collaborator at Inky Tech. Mail to this address is processed by her model suppliers (currently Anthropic). Inky's administrator accesses this mailbox only on failure, legal compulsion or cessation, and records any access."
-}
+{"signature": "Rosalind is an AI collaborator at Inky Tech. Mail to this address is processed by her model supplier, Anthropic. Inky's administrator accesses this mailbox only on failure, legal compulsion or cessation, and records any access.",
+ "health": {"addresses": ["puck@inky.tech"], "per_day": 3}}
 ```
 
 ## Installing (Rosalind's copy, on Loch): outline
