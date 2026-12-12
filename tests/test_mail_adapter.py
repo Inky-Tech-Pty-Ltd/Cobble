@@ -12,6 +12,7 @@ from email.message import EmailMessage
 import imaplib
 import json
 import os
+import re
 from pathlib import Path
 import smtplib
 import tempfile
@@ -291,11 +292,30 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(self.audit.summary("2026-12-12")["counts"], {"sent": 1})
         self.assertEqual(os.stat(self.audit.path).st_mode & 0o777, 0o600)
 
-    def test_refuses_a_loose_audit_file(self):
+    def test_refuses_a_loose_audit_file_for_write_and_read(self):
         self.audit.record("received")
         os.chmod(self.audit.path, 0o644)
         with self.assertRaises(AuditError):
             self.audit.record("received")
+        with self.assertRaises(AuditError):
+            self.audit.entries()
+
+    def test_a_fifo_never_hangs(self):
+        os.mkfifo(self.audit.path, 0o600)
+        done = []
+
+        def attempt():
+            for call in (lambda: self.audit.record("received"), self.audit.entries):
+                try:
+                    call()
+                except AuditError:
+                    done.append("refused")
+
+        worker = threading.Thread(target=attempt, daemon=True)
+        worker.start()
+        worker.join(5)
+        self.assertFalse(worker.is_alive(), "audit blocked on a FIFO")
+        self.assertEqual(done, ["refused", "refused"])
 
 
 # ---- adapter ------------------------------------------------------------
@@ -320,6 +340,14 @@ class StartupTests(Fixture):
         os.mkfifo(cred, 0o600)
         with self.assertRaises(PermissionError):
             self.adapter()
+
+    def test_untrusted_ancestor_refused(self):
+        os.chmod(self.store, 0o777)
+        try:
+            with self.assertRaisesRegex(PermissionError, "writable by group or other"):
+                self.adapter()
+        finally:
+            os.chmod(self.store, 0o700)
 
     def test_incomplete_or_unknown_credential_keys(self):
         self.write("credentials.json", {k: v for k, v in CREDS.items() if k != "password"})
@@ -482,6 +510,31 @@ class LiveAuthorityTests(Fixture):
         self.assertEqual(self.reasons("tripwire"), ["policy_changed"])
         self.assertEqual(self.adapter().mail_send(PUCK, "s", "t")["status"], "sent")
 
+    def test_policy_is_rechecked_at_the_send_boundary(self):
+        self.world["msgs"][1] = message("prof@sydney.edu.au")
+        adapter = self.adapter()
+        adapter.mail_list()
+        original = FakeMailbox.fetch_header
+
+        def slow_fetch(box, uid):
+            self.write("policy.json", {**POLICY, "reply_domains": ["inky.tech"]})
+            return original(box, uid)
+
+        with mock.patch.object(FakeMailbox, "fetch_header", slow_fetch):
+            with self.assertRaises(ConfigChanged):
+                adapter.mail_reply("7:1", "Hello")
+        self.assertEqual(self.world["outbox"], [])
+
+    def test_refusal_is_latched_until_restart(self):
+        adapter = self.adapter()
+        self.write("policy.json", {**POLICY, "initiate_addresses": [PUCK]})
+        with self.assertRaises(ConfigChanged):
+            adapter.mail_list()
+        self.write("policy.json", POLICY)                     # restored bytes
+        with self.assertRaises(ConfigChanged):
+            adapter.mail_send("joe@inky.tech", "s", "t")
+        self.assertEqual(self.adapter().mail_send("joe@inky.tech", "s", "t")["status"], "sent")
+
     def test_credential_change_needs_restart_and_trips(self):
         adapter = self.adapter()
         adapter.mail_list()
@@ -594,7 +647,8 @@ class HealthProtocolTests(unittest.TestCase):
             self.assertEqual(second.health_poll()["answered"], 1)
             result = first.health_poll()
             self.assertEqual((result["verified"], result["outstanding"]), (1, 0))
-            self.assertIn("mutual_challenge_ok", self.health(first_store))
+            self.assertIn("mailbox_round_trip_ok", self.health(first_store))
+            self.assertIn("not proof of an intelligence", self.health(first_store)["note"])
 
     def test_poll_ignores_ordinary_and_forged_mail(self):
         self.puck_world["msgs"][1] = message("joe@inky.tech", subject="Private")
@@ -613,7 +667,67 @@ class HealthProtocolTests(unittest.TestCase):
         self.assertEqual(reasons, ["response_unmatched"])
         health_path = self.ros_store / "mail" / "health.json"
         if health_path.exists():
-            self.assertNotIn("mutual_challenge_ok", self.health(self.ros_store))
+            self.assertNotIn("mailbox_round_trip_ok", self.health(self.ros_store))
+
+    def health_reasons(self, store):
+        return [e.get("reason") for e in MailAudit(store / "mail" / "audit.jsonl").entries()
+                if e["event"] == "health"]
+
+    def test_intelligence_reading_a_challenge_does_not_suppress_it(self):
+        self.ros.health_challenge()
+        listed = self.puck.mail_list()["messages"]
+        self.puck.mail_read(listed[0]["ref"])               # Puck opens it by hand first
+        self.assertEqual(self.puck.health_poll()["answered"], 1)
+        self.assertEqual(self.ros.health_poll()["verified"], 1)
+
+    def test_refused_answer_stays_pending_then_completes(self):
+        self.ros.health_challenge()
+        self.puck_world["smtp"] = "reject"
+        result = self.puck.health_poll()
+        self.assertEqual((result["answered"], result["pending"]), (0, 1))
+        self.puck_world["smtp"] = "sent"
+        self.assertEqual(self.puck.health_poll()["answered"], 1)
+        self.assertEqual(self.puck.health_poll()["answered"], 0)   # not answered twice
+        self.assertEqual(self.ros.health_poll()["verified"], 1)
+
+    def test_unknown_answer_is_settled_not_retried(self):
+        self.ros.health_challenge()
+        self.puck_world["smtp"] = "boom"
+        self.assertEqual(self.puck.health_poll()["answered"], 1)
+        self.puck_world["smtp"] = "sent"
+        self.assertEqual(self.puck.health_poll()["answered"], 0)
+        self.assertEqual(self.puck_world["outbox"], [])
+
+    def test_exhausted_allowance_leaves_challenge_pending(self):
+        self.puck_world["msgs"].update({
+            1: message(ROS, subject="[cobble-health] challenge " + "a" * 16),
+            2: message(ROS, subject="[cobble-health] challenge " + "b" * 16, msgid="<m2@x>"),
+            3: message(ROS, subject="[cobble-health] challenge " + "c" * 16, msgid="<m3@x>")})
+        result = self.puck.health_poll()
+        self.assertEqual((result["answered"], result["pending"]), (2, 1))
+        self.assertIn("challenge_pending", self.health_reasons(self.puck_store))
+
+    def test_stale_response_is_not_evidence(self):
+        self.ros.health_challenge()
+        self.puck.health_poll()
+        late = lambda: T0 + timedelta(hours=mail_adapter.HEALTH_TTL_HOURS, seconds=1)  # noqa: E731
+        self.ros._clock = late
+        result = self.ros.health_poll()
+        self.assertEqual(result["verified"], 0)
+        self.assertNotIn("mailbox_round_trip_ok", self.health(self.ros_store)
+                         if (self.ros_store / "mail" / "health.json").exists() else {})
+        self.assertIn("response_unmatched", self.health_reasons(self.ros_store))
+
+    def test_response_must_come_from_the_challenged_peer(self):
+        other = "watchdog@inky.tech"
+        policy = {**POLICY, "health": {"addresses": [PUCK, other], "per_day": 3}}
+        (self.ros_store / "mail" / "policy.json").write_text(json.dumps(policy))
+        ros = MailAdapter(self.ros_store, mailbox_factory=lambda: FakeMailbox(self.ros_world),
+                          sender_factory=lambda: FakeSender(self.ros_world), clock=lambda: T0)
+        nonce = ros.health_challenge(PUCK)["nonce"]
+        self.ros_world["msgs"][1] = message(other, subject=f"[cobble-health] response {nonce}")
+        self.assertEqual(ros.health_poll()["verified"], 0)
+        self.assertIn("response_wrong_peer", self.health_reasons(self.ros_store))
 
 
 # ---- real wrappers against fake protocol connections --------------------
@@ -659,6 +773,11 @@ class FakeIMAPConn:
                     out.append(head + b")")
                     continue
                 part = raw if "BODY.PEEK[]" in spec else raw.split(b"\n\n", 1)[0] + b"\n\n"
+                partial = re.search(r"\]<0\.(\d+)>", spec)
+                if partial:
+                    part = part[:int(partial.group(1))]
+                answer_uid = self.server.get("lie_uid", u)
+                head = head.replace(f"UID {u} ".encode(), f"UID {answer_uid} ".encode())
                 out.append((head + b" BODY[] {%d}" % len(part), part))
                 out.append(b")")
             return "OK", out
@@ -704,6 +823,26 @@ class TransportTests(unittest.TestCase):
             box.append_sent(b"raw")
         self.assertEqual([e for e in self.server["log"] if e[0] == "select"], [("select", True)])
         self.assertEqual(self.server["flags"][1], {"\\Seen"})
+
+    def test_header_fetch_is_bounded_by_the_server(self):
+        self.server["msgs"][2] = message("joe@inky.tech", subject="x" * 200000)
+        patcher, box = self.box()
+        with patcher, box:
+            box.select(True)
+            header = box.fetch_header(2)
+            box.messages(20)
+        self.assertLessEqual(len(header), mail_adapter.MAX_HEADER_BYTES)
+        specs = [e[2] for e in self.server["log"] if e[0] == "FETCH"]
+        self.assertIn(f"(UID BODY.PEEK[HEADER]<0.{mail_adapter.MAX_HEADER_BYTES}>)", specs)
+        self.assertTrue(any(f"<0.{mail_adapter.LIST_HEADER_BYTES}>)" in sp for sp in specs))
+
+    def test_data_for_another_uid_is_refused(self):
+        self.server["lie_uid"] = 99
+        patcher, box = self.box()
+        with patcher, box:
+            box.select(True)
+            self.assertIsNone(box.fetch(1))
+            self.assertIsNone(box.fetch_header(1))
 
     def test_real_wrapper_checks_no_responses(self):
         self.server.update(store_no=True, append_no=True)

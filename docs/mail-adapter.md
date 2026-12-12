@@ -61,20 +61,34 @@ on every outbound message.
   reservation: better to under-send than to double-send. Nothing is retried,
   and an unknown send is not copied to Sent, so its absence there proves nothing.
 
-**Live authority.** Credentials and policy are re-read under the lock on every
-operation. If either differs from what the adapter started with, it records a
-tripwire (`credentials_changed` or `policy_changed`) and refuses until it is
-restarted. Removing a correspondent from the policy therefore stops a running
-adapter from writing to them. The mail directory must be private (0700) and
-every file in it a private regular file owned by the habitat user: no
-symlinks or FIFOs.
+**Live authority, honestly bounded.** Credentials and policy are re-read under
+the lock at the start of every operation **and again at the send boundary**,
+immediately before the budget is reserved and SMTP is called. If either
+differs from what the adapter started with, it records a tripwire
+(`credentials_changed` or `policy_changed`) and refuses. The refusal is
+**latched**: restoring the old file doesn't resume the process; a restart is
+required. This is prompt, not instantaneous. A message already handed to SMTP
+can't be recalled. For a hard cutover, the operator stops (drains) the
+adapters, changes the policy, then restarts them.
+
+**Operator trust assumptions.** The habitat user and root are the only
+accounts that can change anything on the path to the mail directory. The
+adapter checks this at start-up. `mail/` must be private (0700) and owned by
+the habitat user. Every directory above it must be owned by root or the
+habitat user and must not be writable by group or other, except a root-owned
+sticky directory such as `/tmp`. Every file in `mail/` must be a private
+regular file owned by the habitat user. Files are opened without following
+links and without blocking, so a symlink or FIFO is refused rather than
+followed or waited on. Root can still do anything; that is the honour part.
 
 **One mailbox epoch per operation.** Each operation selects INBOX once and
 reconciles its UIDVALIDITY with the habitat's state. A replaced mailbox trips
 `uidvalidity_changed` and makes old refs stale, so the adapter can never read,
-flag or answer a different message under an old ref. STORE and APPEND
-responses are checked. Messages over 5 MB are not downloaded: `mail_read`
-returns their headers only.
+flag or answer a different message under an old ref. FETCH data is accepted
+only for the UID asked for, and STORE and APPEND responses are checked.
+Headers are fetched with a **bounded partial fetch** (64 KB per message, 8 KB
+per listed message), so the server never sends more. Messages over 5 MB are not
+downloaded: `mail_read` returns their headers only.
 
 **Mail is data, not instruction.** Every list and read result carries a notice
 that the content is untrusted and confers no authority. `from_claimed` and
@@ -108,25 +122,41 @@ read), `uidvalidity_changed` (mailbox rebuilt or replaced), `login_failed`,
 password change trips it too, which is the point), `message_vanished`.
 
 `<store>/mail/health.json` holds timestamps only. `imap_transport_ok` and
-`smtp_transport_ok` show only that a connection worked. **`mutual_challenge_ok`
+`smtp_transport_ok` show only that a connection worked. **`mailbox_round_trip_ok`
 is the only round-trip evidence**, and only the health runner sets it. A
 missing heartbeat is not a healthy result.
 
 ## Health challenges
 
+**Status: implemented and offline-tested, but disabled.** The runner is not
+part of the first correspondence install. Scheduling it, and any watchdog claim
+built on it, is a separate approval.
+
 `scripts/mail_health.py --store … challenge` sends one fixed message,
-`[cobble-health] challenge <16 hex nonce>`, to the counterpart named in the
-policy's `health.addresses`. `… poll` reads inbox **headers only**, answers a
-counterpart's challenge with `[cobble-health] response <nonce>`, and records
-`mutual_challenge_ok` when a response carries one of our outstanding nonces.
-Everything else in the mailbox is left unopened and unmarked. From headers can
-be forged, but the nonce can't be guessed, so a matching response is evidence
-that the counterpart's mailbox received our mail.
+`[cobble-health] challenge <16 hex nonce>`, to a counterpart named in the
+policy's `health.addresses`. The nonce, its intended peer (as a salted HMAC)
+and an expiry 12 hours out are recorded **before** sending. A definite refusal
+withdraws it; an unknown outcome keeps it and is never retried.
+
+`… poll` reads inbox **headers only** and acts only on exact-format health
+subjects from a health counterpart. Everything else is left unopened and
+unmarked. Its progress is tracked in its own per-message record, independent
+of read flags, so an intelligence opening a test message by hand never
+suppresses it. A counterpart's challenge is answered with
+`[cobble-health] response <nonce>`. If that answer is refused (allowance spent)
+or rejected, the challenge stays **pending** for the next poll; an unknown
+outcome is settled and not retried. The result counts what actually happened:
+`answered`, `pending`, `verified`.
+
+A response counts as evidence only if its nonce is outstanding, it comes from
+the peer that nonce was sent to, and it arrives before expiry. Expired nonces
+are pruned, so an old response can never refresh the evidence. Success sets
+`mailbox_round_trip_ok`: a fresh nonce went to the counterpart's mailbox and
+came back. That is **not** proof of an intelligence, or of an authenticated
+human. From headers can be forged; the nonce can't be guessed.
 
 Health mail uses its own daily allowance, not the correspondence budget, and
-the intelligence's tools refuse the health prefix. The schedule (a timer on
-each habitat's host) and the watchdog alarm on a stale `mutual_challenge_ok`
-are separate, approved deployment steps, not part of this PR.
+the intelligence's tools refuse the health prefix.
 
 ## Files in the habitat
 

@@ -46,8 +46,9 @@ ERRORS = frozenset({
     "imap_unavailable", "imap_failed", "smtp_rejected", "smtp_unavailable",
     "sent_copy_failed", "store_failed", "oversized",
 })
-HEALTH_EVENTS = frozenset({"challenge_sent", "challenge_answered", "response_verified",
-                           "response_unmatched"})
+HEALTH_EVENTS = frozenset({"challenge_sent", "challenge_answered", "challenge_pending",
+                           "response_verified", "response_unmatched", "response_stale",
+                           "response_wrong_peer"})
 ALL_REASONS = REASONS | TRIPWIRES | ADMIN_REASONS | ERRORS | HEALTH_EVENTS
 DIRECTIONS = frozenset({"in", "out"})
 WHO = re.compile(r"[A-Z][a-z]{1,31}\Z")
@@ -82,14 +83,27 @@ def _timestamp(value):
     return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
-def _private_append(path, line):
-    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW
-    fd = os.open(path, flags, 0o600)
+def _open_private(path, flags):
+    """Open without following links or blocking on a FIFO, then insist on a
+    private regular file owned by this user."""
+    fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
                 or info.st_uid != os.getuid()):
             raise AuditError(f"{path.name} must be a private regular file")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _private_append(path, line):
+    try:
+        fd = _open_private(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+    except OSError:
+        raise AuditError(f"{path.name} is not a usable private file") from None
+    try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         os.write(fd, line)
         os.fsync(fd)
@@ -140,9 +154,11 @@ class MailAudit:
 
     def entries(self):
         try:
-            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW)
+            fd = _open_private(self.path, os.O_RDONLY)
         except FileNotFoundError:
             return []
+        except OSError:
+            raise AuditError(f"{self.path.name} is not a usable private file") from None
         with os.fdopen(fd, "r", encoding="utf-8") as stream:
             return [json.loads(line) for line in stream if line.strip()]
 
