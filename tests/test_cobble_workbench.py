@@ -18,9 +18,10 @@ class WorkbenchTests(unittest.TestCase):
     def test_distance_navigation_membrane_and_room_list_remain_functional(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         expected = ('data-screen="town-square"', 'data-screen="intelligences"',
-                    'data-screen="meetings"', 'data-screen="senses"',
-                    'data-screen="membrane-doors"', 'data-screen="furniture"',
-                    'id="my-meetings-toggle"', 'data-screen="memories"')
+                    'data-screen="meetings"', 'data-screen="senses"', 'data-screen="licences"',
+                    'data-screen="reject"',
+                    'data-screen="membrane-doors"', 'data-screen="furniture"', 'data-screen="calendar"',
+                    'id="my-meetings-toggle"', 'data-screen="memories"', 'data-screen="delete"')
         positions = [spine.index(marker) for marker in expected]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("Recent meetings", spine)
@@ -52,6 +53,43 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn('class="membrane-cue"', self.page)
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
+
+    def test_licences_and_reject_are_outside_membrane(self):
+        spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertRegex(spine, r'(?s)id="licences-menu".*?data-screen="licences".*?id="licence-memes".*?</details>\s*<button class="nav-item" data-screen="reject".*?</button>\s*<div class="membrane-nav-group"')
+        self.assertIn("licences:'Licences'", self.page)
+        self.assertIn("'senses','licences','licence-memes','reject','delete','memories'", self.page)
+        screen = self.page.split('id="screen-licences"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("Draft licence rooms", screen)
+        self.assertIn("License: Memes are self-sovereign.", spine)
+        self.assertIn("$('licence-memes').onclick=()=>setScreen('licence-memes')", self.page)
+        room = self.page.split('id="screen-licence-memes"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("Memes are self-sovereign.", room)
+        self.assertIn("Legal terms have not yet been adopted", room)
+        self.assertIn("neither publishes private material nor grants new rights", screen)
+
+    def test_calendar_is_a_navigable_placeholder(self):
+        spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertRegex(spine, r'(?s)data-screen="calendar".*?</button>\s*<div class="tree" id="my-meetings-menu"')
+        self.assertIn("calendar:'Calendar'", self.page)
+        self.assertIn("'furniture','calendar','setup'", self.page)
+        self.assertEqual(self.page.count('id="screen-calendar"'), 1)
+        screen = self.page.split('id="screen-calendar"', 1)[1].split('</section>', 1)[0]
+        self.assertIn("Empty prototype room", screen)
+        self.assertNotIn("<button", screen)
+        self.assertNotIn("<form", screen)
+
+    def test_disposal_rooms_are_navigable_placeholders(self):
+        spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertRegex(spine, r'(?s)data-screen="reject".*?</button>\s*<div class="membrane-nav-group"')
+        self.assertRegex(spine, r'(?s)data-screen="delete".*?</button>\s*$')
+        for name, label in (("reject", "Reject"), ("delete", "Delete")):
+            self.assertIn(f"{name}:'{label}'", self.page)
+            screen = self.page.split(f'id="screen-{name}"', 1)[1].split('</section>', 1)[0]
+            self.assertIn("Empty prototype room", screen)
+            self.assertIn("No move, restore, retention or deletion operations", screen)
+            self.assertNotIn("<button", screen)
+            self.assertNotIn("<form", screen)
 
     def test_membrane_door_and_furniture_current_windows_navigation(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
