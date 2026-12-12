@@ -539,6 +539,13 @@ class MailAdapter:
         return addresses[0] if ok and len(addresses) == 1 else None
 
     @staticmethod
+    def _header_block(raw):
+        """The header block only (through its blank line), so planning a reply
+        never trips over unrelated MIME body defects."""
+        match = re.search(rb"\r?\n\r?\n", raw)
+        return raw[:match.end()] if match else raw
+
+    @staticmethod
     def _header_complete(raw):
         """True only if the fetched header block ends with its blank line, so
         nothing after a bounded partial fetch can be missing."""
@@ -680,7 +687,8 @@ class MailAdapter:
             "attachments": attachments,
             "marked_read": marked,
             "reply_all_would_go_to": self._plan_reply(
-                msg, True, (not oversized) or self._header_complete(raw)),
+                self._parse(self._header_block(raw), headersonly=True), True,
+                self._header_complete(raw)),
         }
         if oversized:
             result["oversized"] = True
@@ -823,6 +831,10 @@ class MailAdapter:
         intelligence deliberates on is what would be sent."""
         if not complete:
             return {"refused": "header_incomplete"}
+        if original.defects:
+            # e.g. MissingHeaderBodySeparatorDefect: a malformed header line
+            # makes the parser stop early, so later To/Cc lines are lost.
+            return {"refused": "bad_address", "header": "message"}
         sender = self._single_from(original)
         if sender is None:
             return {"refused": "bad_address"}

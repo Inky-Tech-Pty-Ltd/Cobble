@@ -574,6 +574,27 @@ class HeaderIntegrityTests(Fixture):
             self.assertEqual(result["reason"], "bad_address", bad)
         self.assertEqual(self.world["outbox"], [])
 
+    def test_parser_stopping_early_is_refused(self):
+        # Puck's exact case: a broken header line ends parsing before the Cc.
+        raw = (b"From: prof@sydney.edu.au\r\nTo: rosalind@inky.tech\r\nBroken header\r\n"
+               b"Cc: stranger@example.org\r\n\r\nHello\r\n")
+        self.world["msgs"][1] = raw
+        adapter = self.adapter()
+        plan = adapter.mail_read("7:1")["reply_all_would_go_to"]
+        self.assertEqual(plan, {"refused": "bad_address", "header": "message"})
+        result = adapter.mail_reply("7:1", "Hi")
+        self.assertEqual((result["reason"], result["header"]), ("bad_address", "message"))
+        self.assertEqual(self.world["outbox"], [])
+
+    def test_body_defects_dont_block_a_clean_header(self):
+        raw = (b"From: prof@sydney.edu.au\r\nTo: rosalind@inky.tech\r\nCc: joe@inky.tech\r\n"
+               b"Subject: Hi\r\nMessage-ID: <m@x>\r\nMIME-Version: 1.0\r\n"
+               b"Content-Type: multipart/mixed; boundary=\"zzz\"\r\n\r\n"
+               b"--zzz\r\nContent-Type: text/plain\r\n\r\nHello\r\n")  # no closing boundary
+        self.world["msgs"][1] = raw
+        plan = self.adapter().mail_read("7:1")["reply_all_would_go_to"]
+        self.assertEqual(plan, {"to": "prof@sydney.edu.au", "cc": ["joe@inky.tech"]})
+
     def test_malformed_from_is_refused(self):
         self.world["msgs"][1] = self.raw([b"From: prof@sydney.edu.au <<x>", b"To: rosalind@inky.tech",
                                           b"Subject: Hi", b"Message-ID: <m@x>"])
