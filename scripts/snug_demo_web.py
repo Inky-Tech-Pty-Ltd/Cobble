@@ -206,11 +206,15 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             elif urlsplit(self.path).path == "/api/live/rooms/door":
                 try:
                     query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
-                    if set(query) != {"room_id"} or len(query["room_id"]) != 1:
+                    if (set(query) not in ({"room_id"}, {"room_id", "speaker"})
+                            or any(len(v) != 1 for v in query.values())):
                         raise ValueError("One room ID required")
                     with governance_lock:
                         room_id = catalog.require(query["room_id"][0])
-                        result = (door.status(room_id=room_id) if operator_name != "Sankarshan"
+                        speaker = query.get("speaker", ["Sankarshan"])[0]
+                        if speaker not in ("Sankarshan", "CAITG"):
+                            raise ValueError("Unknown human guest")
+                        result = (door.status(room_id=room_id, speaker=speaker) if operator_name != speaker
                                   else {"room_id": room_id, "open": False, "arrived": False, "expires_utc": None})
                         result["puck"] = (door.status(room_id=room_id, speaker="Puck")
                                           if operator_name != "Puck" else

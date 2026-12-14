@@ -30,7 +30,7 @@ from cobble.openai_adapter import (
     prepare_message as make_openai,
 )
 from cobble.snug_exchange import ExchangeRequest, request_context_digest
-from cobble.instance_identity import PILOT_NAMES
+from cobble.instance_identity import PILOT_NAMES, MEETING_NAMES
 
 TURN_ID = re.compile(r"[0-9]{20}-[0-9a-f]{12}\Z")
 ROOM_ID = re.compile(r"[0-9a-f]{16}\Z")
@@ -249,7 +249,7 @@ class LiveChatService:
             raise ValueError("Post must contain 1–2000 characters")
         if speaker is None:
             speaker = self.operator_name
-        if speaker not in PILOT_NAMES:
+        if speaker not in MEETING_NAMES:
             raise PermissionError("Unrecognised meeting contributor")
         with self._lock:
             if self._inflight:

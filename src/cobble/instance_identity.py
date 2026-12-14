@@ -10,6 +10,7 @@ import re
 import secrets
 
 PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind", "Snug")
+MEETING_NAMES = PILOT_NAMES + ("CAITG",)
 ID_PATTERN = re.compile(r"[0-9a-f]{32}\Z")
 FILENAME = "cobble-instance.json"
 

@@ -95,7 +95,7 @@ summary{cursor:pointer;font-weight:650}.error{color:#a32222}
     body:JSON.stringify({text:message})});
    if(!r.ok)throw Error('Contribution refused by the room Door.');
    $('message').value='';await refresh(true);
-   status('Posted as Sankarshan.');
+   status('Contribution posted.');
   }catch(error){status(error.message,true)}
   finally{busy=false;$('send').disabled=!canPost}
  };
