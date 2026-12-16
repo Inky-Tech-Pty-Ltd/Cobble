@@ -236,6 +236,11 @@ class ImapMailbox:
             raise MailUnavailable("IMAP server gave no UIDVALIDITY") from None
         return self.validity
 
+    def seen_uids(self):
+        """UIDs of INBOX messages flagged \\Seen. Flags only, no content."""
+        data = self._call(self.conn.uid, "SEARCH", None, "SEEN")
+        return [int(u) for u in (data[0] or b"").split()]
+
     def max_uid(self):
         """The highest UID in INBOX, or 0 if empty. No message content."""
         data = self._call(self.conn.uid, "SEARCH", None, "ALL")
@@ -506,18 +511,24 @@ class MailAdapter:
             # traffic to answer. Budgets, thread ledgers and the audit carry on.
             try:
                 floor = box.max_uid()
+                already_seen = sorted(u for u in box.seen_uids() if u <= floor)
             except MailUnavailable:
                 box.__exit__(None, None, None)
                 self.audit.record("error", reason="imap_failed")
                 self._health(error="imap_failed")
                 raise
             self.audit.record("tripwire", reason="address_changed")
+            # baseline_seen: migrated messages already \\Seen at the boundary. They
+            # don't trip seen_not_read; nor are they recorded as read by this
+            # habitat. A migrated message that was unseen then and is marked
+            # Seen later, by anyone but this habitat, still trips.
             state.update(epoch=state.get("epoch", 0) + 1, high_water=floor, baseline=floor,
-                         read=[], tripped=[], health_processed={})
+                         baseline_seen=already_seen, read=[], tripped=[],
+                         health_processed={})
         elif state["uidvalidity"] is not None and state["uidvalidity"] != validity:
             self.audit.record("tripwire", reason="uidvalidity_changed")
             state.update(epoch=state.get("epoch", 0) + 1, high_water=0, baseline=0,
-                         read=[], tripped=[], health_processed={})
+                         baseline_seen=[], read=[], tripped=[], health_processed={})
         state["uidvalidity"] = validity
         state["address_mac"] = address_mac
         return box
@@ -637,6 +648,7 @@ class MailAdapter:
             box.__exit__(None, None, None)
             self._health("imap_transport_ok")
             read, tripped = set(state["read"]), set(state["tripped"])
+            seen_at_baseline = set(state.get("baseline_seen", ()))
             out = []
             for item in items:
                 header = self._parse(item["header"], headersonly=True)
@@ -647,7 +659,7 @@ class MailAdapter:
                     state["high_water"] = item["uid"]
                 if "\\Seen" in item["flags"] and item["uid"] not in read \
                         and item["uid"] not in tripped \
-                        and item["uid"] > state.get("baseline", 0):
+                        and item["uid"] not in seen_at_baseline:
                     self.audit.record("tripwire", reason="seen_not_read")
                     tripped.add(item["uid"])
                 out.append({
@@ -972,6 +984,25 @@ class MailAdapter:
             result = self._deliver(state, INITIATE, addr, subject, text)
             self._save_state(state)
             return result
+        finally:
+            os.close(fd)
+
+    def mark_epoch(self):
+        """Operator step: open INBOX read-only once and record its epoch.
+
+        On the old address, this records the address so a later change can be
+        detected. Run right after the final migration copy, with credentials
+        already naming the new address, it fixes the migration boundary there
+        and then, before any live mail is forwarded in. It sends nothing, reads
+        no message content and changes no flags. Not exposed to the intelligence.
+        """
+        fd, state = self._begin()
+        try:
+            box = self._open(True, state)
+            box.__exit__(None, None, None)
+            self._save_state(state)
+            return {"epoch": state.get("epoch", 0), "baseline": state.get("baseline", 0),
+                    "baseline_seen": len(state.get("baseline_seen", ()))}
         finally:
             os.close(fd)
 

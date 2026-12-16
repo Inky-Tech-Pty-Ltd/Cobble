@@ -109,6 +109,9 @@ class FakeMailbox:
     def max_uid(self):
         return max(self.world["msgs"], default=0)
 
+    def seen_uids(self):
+        return sorted(u for u, f in self.world["flags"].items() if "\\Seen" in f)
+
     def mark_seen(self, uid):
         if self.world.get("store_no"):
             raise MailUnavailable("IMAP server refused an operation")
@@ -1282,8 +1285,6 @@ class McpSurfaceTests(Fixture):
         self.assertIs(schema["properties"]["reply_all"].get("default"), True)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 # ---- aliases and mailbox epochs (address change, 16 Dec 2026) ----------
@@ -1295,7 +1296,7 @@ class AliasAndEpochTests(Fixture):
     """rosalind.claude@ becomes primary; rosalind@ stays as an alias."""
 
     def setUp(self):
-        super().setUp()
+        Fixture.setUp(self)                   # explicit: MigrationBoundaryTests borrows this
         self.write("policy.json", COMMON)
         self.write("local.json", {**LOCAL, "aliases": [ROS]})
         self.write("credentials.json", {**CREDS, "username": NEW_ROS, "address": NEW_ROS})
@@ -1440,3 +1441,52 @@ class AliasHealthPeerTests(unittest.TestCase):
         self.ros.health_challenge(to=NEW_PUCK)
         self.respond(NEW_PUCK, "f" * 16)
         self.assertEqual(self.ros.health_poll()["verified"], 0)
+
+
+class MigrationBoundaryTests(Fixture):
+    """Puck's review of #158: the baseline must not blind the privacy tripwire."""
+
+    setUp = AliasAndEpochTests.setUp          # same fixture, without re-running its tests
+    migrate = AliasAndEpochTests.migrate
+
+    def test_unread_migrated_message_opened_by_someone_else_still_trips(self):
+        self.migrate()
+        adapter = self.adapter()
+        adapter.mail_list()                              # baseline: 1-3 Seen, 4 unseen
+        self.assertNotIn("seen_not_read", self.reasons("tripwire"))
+        self.world["flags"][4] = {"\\Seen"}            # an administrator opens it later
+        adapter.mail_list()
+        self.assertEqual(self.reasons("tripwire").count("seen_not_read"), 1)
+        listing = adapter.mail_list()["messages"]
+        self.assertFalse(any(m["read_by_me"] for m in listing))   # history isn't "read by me"
+
+    def test_mark_epoch_fixes_the_boundary_before_live_mail(self):
+        self.migrate()
+        result = self.adapter().mark_epoch()             # right after the final copy
+        self.assertEqual((result["epoch"], result["baseline"], result["baseline_seen"]),
+                         (1, 4, 3))
+        self.assertEqual(self.world["selects"][-1], True)          # EXAMINE, read-only
+        self.assertEqual(self.world["outbox"], [])
+        self.assertEqual(self.world.get("full_fetches", []), [])
+        # The old address becomes a forwarder; live mail now arrives above the boundary.
+        self.world["msgs"][5] = message("joe@inky.tech", msgid="<live@x>")
+        self.world["msgs"][6] = message(PUCK, subject="[cobble-health] challenge fedcba9876543210",
+                                        msgid="<live-health@x>")
+        adapter = self.adapter()
+        adapter.mail_list()
+        self.assertEqual(len([e for e in self.audit() if e["event"] == "received"]), 3)
+        self.assertEqual(adapter.health_poll()["answered"], 1)     # 6 answered, 4 isn't
+
+    def test_mark_epoch_on_the_old_address_records_without_moving(self):
+        self.write("credentials.json", CREDS)
+        self.write("local.json", LOCAL)
+        self.world["msgs"][1] = message("joe@inky.tech")
+        self.assertEqual(self.adapter().mark_epoch()["epoch"], 0)
+        self.assertNotIn("address_changed", self.reasons("tripwire"))
+        self.write("credentials.json", {**CREDS, "username": NEW_ROS, "address": NEW_ROS})
+        self.write("local.json", {**LOCAL, "aliases": [ROS]})
+        self.assertEqual(self.adapter().mark_epoch()["epoch"], 1)
+        self.assertIn("address_changed", self.reasons("tripwire"))
+
+if __name__ == "__main__":
+    unittest.main()

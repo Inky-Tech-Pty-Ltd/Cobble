@@ -111,7 +111,8 @@ class MailPolicy:
       kept in the private InkyTech repository as the single source of truth
       and deployed byte-for-byte to every habitat;
     - the **local configuration** (local.json): what is particular to one
-      habitat, namely its disclosure signature and health counterpart.
+      habitat, namely its disclosure signature, health counterpart and
+      aliases (operator-verified addresses that deliver to this mailbox).
     Local configuration can't touch any common rule. Version 1 (one file
     with everything) is still accepted.
     """
