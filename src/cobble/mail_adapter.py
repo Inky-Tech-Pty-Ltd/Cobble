@@ -236,6 +236,17 @@ class ImapMailbox:
             raise MailUnavailable("IMAP server gave no UIDVALIDITY") from None
         return self.validity
 
+    def seen_uids(self):
+        """UIDs of INBOX messages flagged \\Seen. Flags only, no content."""
+        data = self._call(self.conn.uid, "SEARCH", None, "SEEN")
+        return [int(u) for u in (data[0] or b"").split()]
+
+    def max_uid(self):
+        """The highest UID in INBOX, or 0 if empty. No message content."""
+        data = self._call(self.conn.uid, "SEARCH", None, "ALL")
+        uids = (data[0] or b"").split()
+        return int(uids[-1]) if uids else 0
+
     def messages(self, limit):
         data = self._call(self.conn.uid, "SEARCH", None, "ALL")
         uids = (data[0] or b"").split()[-limit:]
@@ -365,6 +376,10 @@ class MailAdapter:
             raise ValueError("credentials.json has no usable address")
         self.display_name = _one_line(creds.get("display_name") or "", 64) or self.address
         self.policy = MailPolicy.from_bytes(self._policy_raw, self._local_raw)
+        # Every address that is this mailbox: never a recipient, never a peer.
+        self.own = frozenset({self.address}) | self.policy.aliases
+        if self.policy.health_addresses & self.own:
+            raise ValueError("A health counterpart can't be this mailbox's own address")
         self.audit = MailAudit(self.root / "audit.jsonl")
         self.state_path = self.root / "state.json"
         self.health_path = self.root / "health.json"
@@ -486,10 +501,36 @@ class MailAdapter:
             self.audit.record("error", reason="imap_failed")
             self._health(error="imap_failed")
             raise
-        if state["uidvalidity"] is not None and state["uidvalidity"] != validity:
+        address_mac = self._mac(state, self.address.encode())
+        moved = state.get("address_mac") not in (None, address_mac)
+        if moved:
+            # A new address is a new mailbox, even if its UIDVALIDITY happens
+            # to match the old one. The operator changed credentials on
+            # purpose, so what is already there (e.g. migrated history) is a
+            # baseline: not "received" again, not seen_not_read, not health
+            # traffic to answer. Budgets, thread ledgers and the audit carry on.
+            try:
+                floor = box.max_uid()
+                already_seen = sorted(u for u in box.seen_uids() if u <= floor)
+            except MailUnavailable:
+                box.__exit__(None, None, None)
+                self.audit.record("error", reason="imap_failed")
+                self._health(error="imap_failed")
+                raise
+            self.audit.record("tripwire", reason="address_changed")
+            # baseline_seen: migrated messages already \\Seen at the boundary. They
+            # don't trip seen_not_read; nor are they recorded as read by this
+            # habitat. A migrated message that was unseen then and is marked
+            # Seen later, by anyone but this habitat, still trips.
+            state.update(epoch=state.get("epoch", 0) + 1, high_water=floor, baseline=floor,
+                         baseline_seen=already_seen, read=[], tripped=[],
+                         health_processed={})
+        elif state["uidvalidity"] is not None and state["uidvalidity"] != validity:
             self.audit.record("tripwire", reason="uidvalidity_changed")
-            state.update(high_water=0, read=[], tripped=[], health_processed={})
+            state.update(epoch=state.get("epoch", 0) + 1, high_water=0, baseline=0,
+                         baseline_seen=[], read=[], tripped=[], health_processed={})
         state["uidvalidity"] = validity
+        state["address_mac"] = address_mac
         return box
 
     def _imap_failed(self, box):
@@ -498,14 +539,21 @@ class MailAdapter:
         self._health(error="imap_failed")
 
     def _ref(self, state, uid):
-        return f"{state['uidvalidity']}:{uid}"
+        """validity:uid, prefixed with the mailbox epoch once there has been one,
+        so a ref from an earlier mailbox can never name a message in this one."""
+        epoch = state.get("epoch", 0)
+        prefix = f"{epoch}/" if epoch else ""
+        return f"{prefix}{state['uidvalidity']}:{uid}"
 
     def _parse_ref(self, state, ref):
+        text = str(ref)
+        epoch, _, rest = text.rpartition("/")
         try:
-            validity, uid = (int(part) for part in str(ref).split(":"))
+            epoch = int(epoch) if epoch else 0
+            validity, uid = (int(part) for part in rest.split(":"))
         except ValueError:
             raise ValueError("Unknown message reference") from None
-        if validity != state["uidvalidity"]:
+        if validity != state["uidvalidity"] or epoch != state.get("epoch", 0):
             raise ValueError("Message reference is stale; list the mailbox again")
         return uid
 
@@ -600,6 +648,7 @@ class MailAdapter:
             box.__exit__(None, None, None)
             self._health("imap_transport_ok")
             read, tripped = set(state["read"]), set(state["tripped"])
+            seen_at_baseline = set(state.get("baseline_seen", ()))
             out = []
             for item in items:
                 header = self._parse(item["header"], headersonly=True)
@@ -609,7 +658,8 @@ class MailAdapter:
                                       domain=domain_of(sender) if sender else None)
                     state["high_water"] = item["uid"]
                 if "\\Seen" in item["flags"] and item["uid"] not in read \
-                        and item["uid"] not in tripped:
+                        and item["uid"] not in tripped \
+                        and item["uid"] not in seen_at_baseline:
                     self.audit.record("tripwire", reason="seen_not_read")
                     tripped.add(item["uid"])
                 out.append({
@@ -845,7 +895,7 @@ class MailAdapter:
         sender = self._single_from(original)
         if sender is None:
             return {"refused": "bad_address"}
-        if sender == self.address:
+        if sender in self.own:
             return {"refused": "recipient_not_allowed"}
         cc = []
         if reply_all:
@@ -853,7 +903,7 @@ class MailAdapter:
                 addresses, ok = self._header_addresses(original, name)
                 if not ok:
                     return {"refused": "bad_address", "header": name}
-                cc.extend(a for a in addresses if a not in (self.address, sender) and a not in cc)
+                cc.extend(a for a in addresses if a not in self.own and a != sender and a not in cc)
         blocked = [a for a in [sender] + cc if not self.policy.recipient_allowed(a, REPLY)]
         if blocked:
             return {"refused": "recipient_not_allowed", "not_allowed": blocked}
@@ -925,7 +975,7 @@ class MailAdapter:
         addr = normalise_address(to)
         if addr is None:
             return {"status": "refused", "reason": "bad_address"}
-        if addr == self.address:
+        if addr in self.own:
             return {"status": "refused", "reason": "recipient_not_allowed"}
         if isinstance(subject, str) and subject.strip().startswith(HEALTH_PREFIX):
             return {"status": "refused", "reason": "bad_subject"}
@@ -934,6 +984,25 @@ class MailAdapter:
             result = self._deliver(state, INITIATE, addr, subject, text)
             self._save_state(state)
             return result
+        finally:
+            os.close(fd)
+
+    def mark_epoch(self):
+        """Operator step: open INBOX read-only once and record its epoch.
+
+        On the old address, this records the address so a later change can be
+        detected. Run right after the final migration copy, with credentials
+        already naming the new address, it fixes the migration boundary there
+        and then, before any live mail is forwarded in. It sends nothing, reads
+        no message content and changes no flags. Not exposed to the intelligence.
+        """
+        fd, state = self._begin()
+        try:
+            box = self._open(True, state)
+            box.__exit__(None, None, None)
+            self._save_state(state)
+            return {"epoch": state.get("epoch", 0), "baseline": state.get("baseline", 0),
+                    "baseline_seen": len(state.get("baseline_seen", ()))}
         finally:
             os.close(fd)
 
@@ -1000,7 +1069,7 @@ class MailAdapter:
             try:
                 for item in box.messages(limit):
                     key = str(item["uid"])
-                    if key in state["health_processed"]:
+                    if key in state["health_processed"] or item["uid"] <= state.get("baseline", 0):
                         continue
                     header = self._parse(item["header"], headersonly=True)
                     sender = self._single_from(header)

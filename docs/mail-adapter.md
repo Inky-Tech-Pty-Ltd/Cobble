@@ -191,10 +191,10 @@ Since 13 December 2026, the rules are in two files:
 | File | Holds | Source of truth |
 |---|---|---|
 | `policy.json` (**version 2, common**) | reply domains and addresses, initiation domains and addresses, limits, BCC | the private **InkyTech** repository, deployed byte-for-byte to every habitat |
-| `local.json` (per habitat) | disclosure signature, health counterpart | the habitat itself |
+| `local.json` (per habitat) | disclosure signature, health counterpart, aliases | the habitat itself |
 
-`local.json` may set only `signature` and `health`; it can't widen any
-corporate rule. A version 2 `policy.json` carrying a signature is refused, and
+`local.json` may set only `signature`, `health` and `aliases`; it can't widen
+any corporate rule. A version 2 `policy.json` carrying a signature is refused, and
 so is a version 2 policy without a `local.json`. `mail_status` reports
 `policy_version` and `policy_sha256`, so both habitats can confirm they run
 the same corporate rules. Changing either file trips `policy_changed` and the
@@ -223,13 +223,78 @@ still accepted, for compatibility.
 4. Check: `mail_status` → `policy_sha256` equals the hash in `DEPLOY.md` on
    **both** habitats.
 
+## Changing a mailbox's address (aliases and epochs)
+
+Decided 16 Dec 2026: primary addresses become given name plus provenance
+(rosalind.claude@, puck.gpt@), and the short addresses stay as aliases that
+deliver to the same mailbox.
+
+- **Aliases** go in `local.json` as `"aliases": ["rosalind@inky.tech"]` (at
+  most 5). An alias is an address the operator has verified **delivers to this
+  same mailbox**. It is not a list of arbitrary addresses to leave out of
+  reply-all. Aliases are identity only: never a recipient, dropped from
+  reply-all, mail from them never answered. They widen nothing, and an alias
+  can't also be a health counterpart.
+- **A new address is a new mailbox epoch**, even if the new mailbox happens
+  to share the old one's UIDVALIDITY. On the first operation after the
+  address in `credentials.json` changes, the adapter records an
+  `address_changed` tripwire, takes the inbox's highest UID as a baseline,
+  notes which of those messages were already `\Seen` (flags only), and starts
+  a fresh read set. History at or below the baseline is not logged as
+  received again, and old health traffic in it is never answered. Messages
+  that were already Seen at the boundary don't trip `seen_not_read`, and they
+  are **not** recorded as read by this habitat. A migrated message that was
+  unseen at the boundary and is marked Seen later, by anyone else, still trips. Message refs gain an epoch prefix
+  (`1/7:42`), so a ref from the old mailbox can never name a message in the
+  new one. Budgets, thread ledgers, health ledgers and the audit log carry on.
+- **A UIDVALIDITY change on the same address** still trips
+  `uidvalidity_changed` as before, without a baseline.
+- **Health:** recognising our own aliases never loosens matching a peer. A
+  response verifies only if it comes from the exact address that was
+  challenged and carries an outstanding nonce. During a changeover, list both
+  of the peer's addresses in `health.addresses` so either can be challenged.
+
+**The migration boundary.** The baseline treats everything in the new
+inbox at that moment as migrated history, including any genuinely new
+delivery that has already arrived. So fix the boundary deliberately, while
+the new mailbox is quiet, with `scripts/mail_epoch.py`. It opens INBOX
+read-only, fetches no content, changes no flags and sends nothing. (If it's
+never run, the boundary falls at the adapter's first operation after the
+change.)
+
+**Cutover order (per habitat):**
+
+1. Deploy this version while still on the old address and restart. Run
+   `scripts/mail_epoch.py --store …` once to record the current address. A
+   state file written by an earlier version has no address record, and its
+   first address change would go unnoticed.
+2. Stop the mail adapter.
+3. Copy the mail IMAP-to-IMAP from the old mailbox to the new one (operator
+   only; no intelligence sees the contents). The new address is not yet in
+   use, so nothing else arrives there.
+4. Update `credentials.json` (new address, username, password) and
+   `local.json` (`aliases`, and both of the peer's addresses under
+   `health.addresses`).
+5. Run `scripts/mail_epoch.py --store …` **immediately**. This fixes the
+   boundary at the end of the copy. It should report a new `epoch`, a
+   `baseline` equal to the highest UID in the new inbox, and how
+   many were already Seen.
+6. Convert the old address into a forwarder to the new mailbox. Anything
+   forwarded from now on arrives above the boundary and is received normally.
+7. **Delta check:** look in the old mailbox for anything that arrived between
+   step 3 and step 6. If there is any, copy it across **unseen**. It lands
+   above the boundary and is logged as received. (A copy that arrives Seen
+   trips `seen_not_read`, which is the honest outcome, so copy it unseen.)
+8. Start the adapter. Test delivery and reply-all through both addresses.
+9. Keep the old mailbox's backup until both habitats are verified.
+
 ## Files in the habitat
 
 ```
 <store>/mail/
   credentials.json   operator-placed, chmod 600, never shown to the intelligence
   policy.json        Inky Tech's common policy (version 2), from the InkyTech repo
-  local.json         this habitat's signature and health counterpart
+  local.json         this habitat's signature, health counterpart and aliases
   state.json         read set, rate ledgers (recipients and thread ids as
                      salted HMACs), health nonces; atomic, fsynced writes, 0600
   audit.jsonl        content-free log, 0600

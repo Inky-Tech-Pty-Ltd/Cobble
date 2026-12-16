@@ -36,6 +36,7 @@ EVENTS = frozenset({
 TRIPWIRES = frozenset({
     "seen_not_read",       # \\Seen on a message this habitat never read
     "uidvalidity_changed", # the mailbox was rebuilt or replaced
+    "address_changed",     # credentials now name a different address: new mailbox epoch
     "login_failed",        # credentials refused
     "credentials_changed", # the credential file changed since last use
     "policy_changed",      # the policy file changed under a running adapter
