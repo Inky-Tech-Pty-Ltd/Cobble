@@ -40,7 +40,8 @@ _LOCAL = re.compile(r"[a-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}\Z")
 COMMON_KEYS = {"version", "reply_domains", "reply_addresses", "initiate_domains",
                "initiate_addresses", "per_correspondent_hours", "max_words",
                "max_attachments", "max_attachment_bytes", "max_total_bytes", "bcc"}
-LOCAL_KEYS = {"signature", "health"}
+LOCAL_KEYS = {"signature", "health", "aliases"}
+MAX_ALIASES = 5
 TOP_KEYS = {"version", "reply_domains", "reply_addresses", "initiate_addresses",
             "per_correspondent_hours", "max_words", "max_attachments",
             "max_attachment_bytes", "max_total_bytes", "bcc", "health", "signature",
@@ -126,7 +127,7 @@ class MailPolicy:
                 raise PolicyError("A version 2 policy needs the habitat's local.json")
             unknown = set(local) - LOCAL_KEYS
             if unknown:
-                raise PolicyError("local.json may only set signature and health, not "
+                raise PolicyError("local.json may only set signature, health and aliases, not "
                                   f"{', '.join(sorted(unknown))}")
             data = {**data, **local}
         else:
@@ -147,6 +148,11 @@ class MailPolicy:
         self.initiate_addresses = self._addresses(merged.get("initiate_addresses", []))
         self.initiate_domains = self._domains(merged.get("initiate_domains", []))
         self.health_addresses = self._addresses(health.get("addresses", []))
+        # This mailbox's other addresses (e.g. rosalind@ for rosalind.claude@).
+        # Identity only: an alias is never a recipient and widens nothing.
+        self.aliases = self._addresses(merged.get("aliases", []))
+        if len(self.aliases) > MAX_ALIASES:
+            raise PolicyError(f"At most {MAX_ALIASES} aliases")
         self.health_per_day = _int(health.get("per_day", 3), "health.per_day", 0, 24)
         hours = merged["per_correspondent_hours"]
         if type(hours) not in (int, float) or not 0 < hours <= 24 * 30:

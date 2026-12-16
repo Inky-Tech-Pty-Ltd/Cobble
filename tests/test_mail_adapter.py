@@ -106,6 +106,9 @@ class FakeMailbox:
         head = re.split(rb"\r?\n\r?\n", raw, maxsplit=1)[0] + b"\n\n"
         return head[:mail_adapter.MAX_HEADER_BYTES]     # like a bounded partial FETCH
 
+    def max_uid(self):
+        return max(self.world["msgs"], default=0)
+
     def mark_seen(self, uid):
         if self.world.get("store_no"):
             raise MailUnavailable("IMAP server refused an operation")
@@ -533,7 +536,7 @@ class CommonPolicyTests(Fixture):
 
     def test_local_file_cannot_change_corporate_rules(self):
         self.write("local.json", {**LOCAL, "initiate_domains": ["evil.example"]})
-        with self.assertRaisesRegex(PolicyError, "may only set signature and health"):
+        with self.assertRaisesRegex(PolicyError, "may only set signature, health and aliases"):
             self.adapter()
 
     def test_common_file_cannot_carry_identity(self):
@@ -1281,3 +1284,159 @@ class McpSurfaceTests(Fixture):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- aliases and mailbox epochs (address change, 16 Dec 2026) ----------
+
+NEW_ROS, NEW_PUCK = "rosalind.claude@inky.tech", "puck.gpt@inky.tech"
+
+
+class AliasAndEpochTests(Fixture):
+    """rosalind.claude@ becomes primary; rosalind@ stays as an alias."""
+
+    def setUp(self):
+        super().setUp()
+        self.write("policy.json", COMMON)
+        self.write("local.json", {**LOCAL, "aliases": [ROS]})
+        self.write("credentials.json", {**CREDS, "username": NEW_ROS, "address": NEW_ROS})
+
+    def test_alias_is_never_a_recipient(self):
+        adapter = self.adapter()
+        self.assertEqual(adapter.own, frozenset({NEW_ROS, ROS}))
+        for addr in (ROS, NEW_ROS):
+            self.assertEqual(adapter.mail_send(addr, "Hello", "Hi")["reason"],
+                             "recipient_not_allowed", addr)
+
+    def test_reply_all_drops_old_and_new_own_addresses(self):
+        self.world["msgs"][1] = message("joe@inky.tech", to=ROS, cc=f"{PUCK}, {NEW_ROS}")
+        result = self.adapter().mail_reply("7:1", "Hi all")
+        self.assertEqual(result["status"], "sent")
+        recipients = self.world["outbox"][-1][0]
+        self.assertEqual(sorted(recipients), sorted(["joe@inky.tech", PUCK]))
+
+    def test_mail_from_own_alias_is_not_replied_to(self):
+        self.world["msgs"][1] = message(ROS, to=NEW_ROS)
+        self.assertEqual(self.adapter().mail_reply("7:1", "Hi")["reason"],
+                         "recipient_not_allowed")
+
+    def test_aliases_are_validated_and_bounded(self):
+        for bad in (["not an address"], "rosalind@inky.tech",
+                    [f"a{i}@inky.tech" for i in range(6)]):
+            self.write("local.json", {**LOCAL, "aliases": bad})
+            with self.assertRaises(PolicyError):
+                self.adapter()
+
+    def test_alias_cannot_be_a_health_counterpart(self):
+        self.write("local.json", {**LOCAL, "aliases": [PUCK]})
+        with self.assertRaisesRegex(ValueError, "own address"):
+            self.adapter()
+
+    def migrate(self, same_validity=True):
+        """Run on the old address, then switch credentials to a migrated mailbox."""
+        self.write("credentials.json", CREDS)
+        self.write("local.json", LOCAL)
+        self.world["msgs"][1] = message("joe@inky.tech", msgid="<a@x>")
+        old = self.adapter()
+        self.assertEqual(old.mail_reply("7:1", "First reply")["status"], "sent")
+        old.mail_list()
+        # IMAP-to-IMAP copy: new UIDs, history arrives \Seen, maybe same UIDVALIDITY.
+        new = new_world(7 if same_validity else 11)
+        for uid in (1, 2, 3):
+            new["msgs"][uid] = message("joe@inky.tech", msgid=f"<h{uid}@x>")
+            new["flags"][uid] = {"\\Seen"}
+        new["msgs"][4] = message(PUCK, subject="[cobble-health] challenge 0123456789abcdef",
+                                 msgid="<h4@x>")
+        self.world = new
+        self.write("credentials.json", {**CREDS, "username": NEW_ROS, "address": NEW_ROS})
+        self.write("local.json", {**LOCAL, "aliases": [ROS]})
+        return old
+
+    def test_address_change_is_a_new_epoch_even_with_same_uidvalidity(self):
+        self.migrate(same_validity=True)
+        adapter = self.adapter()
+        listing = adapter.mail_list()["messages"]
+        self.assertEqual([m["ref"] for m in listing], ["1/7:1", "1/7:2", "1/7:3", "1/7:4"])
+        with self.assertRaisesRegex(ValueError, "stale"):
+            adapter.mail_read("7:1")                    # a pre-move ref names nothing here
+        self.assertIn("address_changed", self.reasons("tripwire"))
+        self.assertNotIn("seen_not_read", self.reasons("tripwire"))
+        received = [e for e in self.audit() if e["event"] == "received"]
+        self.assertEqual(len(received), 1)              # only the pre-move sighting
+
+    def test_budgets_and_audit_survive_the_move(self):
+        self.migrate()
+        adapter = self.adapter()
+        adapter.mail_list()
+        self.assertEqual(adapter.mail_send("joe@inky.tech", "Hello", "Hi")["status"], "sent")
+        self.assertEqual(adapter.mail_send("joe@inky.tech", "Again", "Hi")["reason"],
+                         "rate_limited")                # ledger carried across the move
+        self.assertEqual(len([e for e in self.audit() if e["event"] == "sent"]), 2)
+
+    def test_new_mail_after_the_move_is_received_normally(self):
+        self.migrate()
+        adapter = self.adapter()
+        adapter.mail_list()
+        self.world["msgs"][5] = message("joe@inky.tech", msgid="<new@x>")
+        self.world["flags"][5] = {"\\Seen"}             # someone else marked it: still a tripwire
+        listing = adapter.mail_list()["messages"]
+        self.assertEqual(listing[-1]["ref"], "1/7:5")
+        self.assertEqual(self.reasons("tripwire").count("seen_not_read"), 1)
+        self.assertEqual(len([e for e in self.audit() if e["event"] == "received"]), 2)
+
+    def test_migrated_health_traffic_is_not_answered(self):
+        self.migrate()
+        self.assertEqual(self.adapter().health_poll()["answered"], 0)
+        self.assertEqual([to for to, _ in self.world["outbox"]], [])
+
+    def test_uidvalidity_change_on_same_address_still_trips(self):
+        self.write("credentials.json", CREDS)
+        self.write("local.json", LOCAL)
+        self.world["msgs"][1] = message("joe@inky.tech")
+        self.adapter().mail_list()
+        self.world["validity"] = 8
+        self.world["flags"][1] = {"\\Seen"}
+        refs = [m["ref"] for m in self.adapter().mail_list()["messages"]]
+        self.assertEqual(refs, ["1/8:1"])
+        self.assertIn("uidvalidity_changed", self.reasons("tripwire"))
+        self.assertIn("seen_not_read", self.reasons("tripwire"))
+
+
+class AliasHealthPeerTests(unittest.TestCase):
+    """Recognising an alias as *ours* never loosens matching *their* response."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.store = make_store(root / "ros", creds={**CREDS, "username": NEW_ROS,
+                                                     "address": NEW_ROS}, policy=COMMON)
+        (self.store / "mail" / "local.json").write_text(json.dumps(
+            {**LOCAL, "aliases": [ROS], "health": {"addresses": [NEW_PUCK, PUCK], "per_day": 3}}))
+        os.chmod(self.store / "mail" / "local.json", 0o600)
+        self.world = new_world(7)
+        self.ros = MailAdapter(self.store, mailbox_factory=lambda: FakeMailbox(self.world),
+                               sender_factory=lambda: FakeSender(self.world), clock=lambda: T0)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def respond(self, sender, nonce):
+        uid = max(self.world["msgs"], default=0) + 1
+        self.world["msgs"][uid] = message(sender, subject=f"[cobble-health] response {nonce}",
+                                          to=NEW_ROS, msgid=f"<r{uid}@x>")
+
+    def test_response_must_come_from_the_peer_that_was_challenged(self):
+        self.assertEqual(self.ros.health_challenge(to=NEW_PUCK)["status"], "sent")
+        nonce = re.search(r"challenge ([0-9a-f]{16})",
+                          str(self.world["outbox"][-1][1]["Subject"])).group(1)
+        self.respond(PUCK, nonce)                        # Puck's old address: not the peer asked
+        self.assertEqual(self.ros.health_poll()["verified"], 0)
+        self.respond(NEW_PUCK, nonce)
+        self.assertEqual(self.ros.health_poll()["verified"], 1)
+        reasons = [e.get("reason") for e in MailAudit(self.store / "mail" / "audit.jsonl").entries()
+                   if e["event"] == "health"]
+        self.assertIn("response_wrong_peer", reasons)
+
+    def test_wrong_nonce_is_unmatched(self):
+        self.ros.health_challenge(to=NEW_PUCK)
+        self.respond(NEW_PUCK, "f" * 16)
+        self.assertEqual(self.ros.health_poll()["verified"], 0)

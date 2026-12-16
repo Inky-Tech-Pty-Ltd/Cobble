@@ -223,6 +223,49 @@ still accepted, for compatibility.
 4. Check: `mail_status` → `policy_sha256` equals the hash in `DEPLOY.md` on
    **both** habitats.
 
+## Changing a mailbox's address (aliases and epochs)
+
+Decided 16 Dec 2026: primary addresses become given name plus provenance
+(rosalind.claude@, puck.gpt@), and the short addresses stay as aliases that
+deliver to the same mailbox.
+
+- **Aliases** go in `local.json` as `"aliases": ["rosalind@inky.tech"]` (at
+  most 5). They are identity only: an alias is never a recipient, is dropped
+  from reply-all, and mail from it is never answered. It widens nothing, and
+  it can't also be a health counterpart.
+- **A new address is a new mailbox epoch**, even if the new mailbox happens
+  to share the old one's UIDVALIDITY. On the first operation after the
+  address in `credentials.json` changes, the adapter records an
+  `address_changed` tripwire, takes the inbox's highest UID as a baseline and
+  starts a fresh read set. Migrated history at or below the baseline is not
+  logged as received again, doesn't trip `seen_not_read`, and old health
+  traffic in it is never answered. Message refs gain an epoch prefix
+  (`1/7:42`), so a ref from the old mailbox can never name a message in the
+  new one. Budgets, thread ledgers, health ledgers and the audit log carry on.
+- **A UIDVALIDITY change on the same address** still trips
+  `uidvalidity_changed` as before, without a baseline.
+- **Health:** recognising our own aliases never loosens matching a peer. A
+  response verifies only if it comes from the exact address that was
+  challenged and carries an outstanding nonce. During a changeover, list both
+  of the peer's addresses in `health.addresses` so either can be challenged.
+
+**Cutover order (per habitat):**
+
+1. Deploy this version while still on the old address, restart, and run one
+   operation that opens the mailbox (for example `scripts/mail_health.py
+   --store … poll`, which reads headers only). This records the current
+   address, so the change can be detected. A state file written by an
+   earlier version has no address record, and its first address change would
+   go unnoticed.
+2. Copy the mail IMAP-to-IMAP into the new mailbox (operator only; no
+   intelligence sees the contents).
+3. Update `credentials.json` (new address, username, password) and
+   `local.json` (`aliases`, and both of the peer's addresses under
+   `health.addresses`), then restart the adapter.
+4. Convert the old mailbox into a forwarder to the new one, and test delivery
+   and reply-all through both addresses.
+5. Keep the old mailbox's backup until both habitats are verified.
+
 ## Files in the habitat
 
 ```
