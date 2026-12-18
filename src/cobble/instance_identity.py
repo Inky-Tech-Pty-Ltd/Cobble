@@ -10,8 +10,46 @@ import re
 import secrets
 
 PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind", "Snug")
+# Intelligences and established entities seated in pilot rooms. A habitat's
+# human operator may not take one of these names, so a room's convenor can
+# never be mistaken for one of its intelligences.
+RESERVED_SEATS = ("Puck", "Rosalind", "Snug")
 ID_PATTERN = re.compile(r"[0-9a-f]{32}\Z")
 FILENAME = "cobble-instance.json"
+MAX_NAME = 32
+
+
+def display_name(name):
+    """True for a plain display name: one to three words of letters.
+
+    Apostrophes and hyphens may join letters inside a word ("O'Neil",
+    "Jean-Paul"). A display name is a label shown to a room, never proof of
+    identity or a grant of authority: authority comes from holding the
+    habitat's own store and console, and identity from its instance ID.
+    """
+    if not isinstance(name, str) or not 0 < len(name) <= MAX_NAME:
+        return False
+    words = name.split(" ")
+    if len(words) > 3:
+        return False
+    for word in words:
+        if not word or not word[0].isalpha() or not word[-1].isalpha():
+            return False
+        if not all(c.isalpha() or c in "'-" for c in word):
+            return False
+        if "''" in word or "--" in word or "'-" in word or "-'" in word:
+            return False
+    return True
+
+
+def operator_allowed(name):
+    """A habitat's human operator: a display name that is not a seat."""
+    return display_name(name) and name not in RESERVED_SEATS
+
+
+def room_speakers(operator_name):
+    """Names that may speak in a room this habitat convenes."""
+    return frozenset(PILOT_NAMES) | {operator_name}
 
 
 def _root(store):
@@ -23,13 +61,30 @@ def _root(store):
     return path
 
 
-def provision(store, name):
-    """Create a new private store, never relabel an existing one."""
-    if name not in PILOT_NAMES or name == "Snug":
+def provision(store, name, operator_name=None):
+    """Create a new private store, never relabel an existing one.
+
+    Without an operator name this is the original pilot form: the habitat
+    is one of the pilot names and is operated under that name. With one,
+    the habitat may have any display name, and its human operator, who
+    convenes its rooms, is named separately. Neither name confers
+    authority; the store and its instance ID do.
+    """
+    if name == "Snug":
         raise ValueError("Snug is an established entity; use adopt_snug on its legacy store")
+    if operator_name is None:
+        if name not in PILOT_NAMES:
+            raise ValueError("Name a separate operator for a habitat outside the pilot")
+    elif not display_name(name):
+        raise ValueError("Habitat name must be one to three words of letters")
+    elif not operator_allowed(operator_name):
+        raise ValueError("Operator name must be one to three words of letters, "
+                         "and not the name of an intelligence's seat")
     root = _root(store)
     root.mkdir(mode=0o700, parents=False, exist_ok=False)
     identity = {"instance_id": secrets.token_hex(16), "name": name}
+    if operator_name is not None:
+        identity["operator_name"] = operator_name
     fd = os.open(root / FILENAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         json.dump(identity, stream, sort_keys=True)
@@ -93,7 +148,12 @@ def load(store):
                     and set(identity) == {"instance_id", "name", "operator_name"}
                     and identity.get("name") == "Snug"
                     and identity.get("operator_name") == "Joe")
-    if (not (legacy_name or adopted_snug)
+    operated = (isinstance(identity, dict)
+                and set(identity) == {"instance_id", "name", "operator_name"}
+                and identity.get("name") != "Snug"
+                and display_name(identity.get("name"))
+                and operator_allowed(identity.get("operator_name")))
+    if (not (legacy_name or adopted_snug or operated)
             or not isinstance(identity["instance_id"], str)
             or not ID_PATTERN.fullmatch(identity["instance_id"])):
         raise ValueError("Invalid instance identity")

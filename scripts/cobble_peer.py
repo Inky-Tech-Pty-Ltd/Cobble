@@ -7,7 +7,7 @@ import argparse
 import json
 from pathlib import Path
 
-from cobble.instance_identity import PILOT_NAMES, provision, adopt_snug
+from cobble.instance_identity import provision, adopt_snug
 from cobble.local_search import build
 from cobble.peer_door import PeerDoor
 
@@ -17,7 +17,11 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     init = actions.add_parser("init")
     init.add_argument("--store", required=True, type=Path)
-    init.add_argument("--name", choices=PILOT_NAMES, required=True)
+    init.add_argument("--name", required=True,
+                      help="the habitat's display name, e.g. Kolkata")
+    init.add_argument("--operator",
+                      help="the human who operates this habitat and convenes its rooms; "
+                           "required unless --name is one of the original pilot names")
     adopt = actions.add_parser("adopt-snug",
                                help="Explicitly identify existing Snug; never migrate its memories")
     adopt.add_argument("--store", required=True, type=Path)
@@ -26,7 +30,7 @@ def main():
         peer.add_argument("--store", required=True, type=Path)
     args = parser.parse_args()
     if args.action == "init":
-        identity = provision(args.store, args.name)
+        identity = provision(args.store, args.name, args.operator)
         build(args.store, args.store / "index" / "search.sqlite3")
         print(json.dumps(identity))
         return

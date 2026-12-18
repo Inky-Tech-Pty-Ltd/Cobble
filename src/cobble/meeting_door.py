@@ -14,7 +14,7 @@ import secrets
 import tempfile
 import threading
 
-from cobble.instance_identity import PILOT_NAMES
+from cobble.instance_identity import PILOT_NAMES, operator_allowed
 
 
 ROOM_ID = re.compile(r"(?:default|[0-9a-f]{16})\Z")
@@ -25,7 +25,7 @@ MAX_INVITES = 128
 
 class MeetingDoor:
     def __init__(self, store, *, convenor="Joe"):
-        if convenor not in PILOT_NAMES:
+        if convenor not in PILOT_NAMES and not operator_allowed(convenor):
             raise ValueError("Unknown convenor")
         self.convenor = convenor
         self.store = Path(store).expanduser().resolve()
