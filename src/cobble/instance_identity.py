@@ -8,11 +8,14 @@ import os
 from pathlib import Path
 import re
 import secrets
+import unicodedata
 
 PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind", "Snug")
 # Intelligences and established entities seated in pilot rooms. A habitat's
-# human operator may not take one of these names, so a room's convenor can
-# never be mistaken for one of its intelligences.
+# operator may not take one of these names (compared case-insensitively).
+# This only avoids the plainest collisions: confusable spellings in other
+# scripts still pass, so presentation must distinguish roles and seats by
+# more than their spelling.
 RESERVED_SEATS = ("Puck", "Rosalind", "Snug")
 ID_PATTERN = re.compile(r"[0-9a-f]{32}\Z")
 FILENAME = "cobble-instance.json"
@@ -22,10 +25,12 @@ MAX_NAME = 32
 def display_name(name):
     """True for a plain display name: one to three words of letters.
 
-    Apostrophes and hyphens may join letters inside a word ("O'Neil",
-    "Jean-Paul"). A display name is a label shown to a room, never proof of
-    identity or a grant of authority: authority comes from holding the
-    habitat's own store and console, and identity from its instance ID.
+    Letters may be followed by combining marks, so names in scripts such as
+    Devanagari and Bengali are accepted. Apostrophes and hyphens may join
+    letters inside a word ("O'Neil", "Jean-Paul"). A display name is a label
+    shown to a room, never proof of identity or a grant of authority:
+    authority comes from holding the habitat's own store and console, and
+    identity from its instance ID.
     """
     if not isinstance(name, str) or not 0 < len(name) <= MAX_NAME:
         return False
@@ -33,9 +38,12 @@ def display_name(name):
     if len(words) > 3:
         return False
     for word in words:
-        if not word or not word[0].isalpha() or not word[-1].isalpha():
+        if not word or not word[0].isalpha():
             return False
-        if not all(c.isalpha() or c in "'-" for c in word):
+        if word[-1] in "'-":
+            return False
+        if not all(c.isalpha() or c in "'-" or unicodedata.category(c).startswith("M")
+                   for c in word):
             return False
         if "''" in word or "--" in word or "'-" in word or "-'" in word:
             return False
@@ -43,8 +51,25 @@ def display_name(name):
 
 
 def operator_allowed(name):
-    """A habitat's human operator: a display name that is not a seat."""
-    return display_name(name) and name not in RESERVED_SEATS
+    """A habitat's operator: a display name that is not a reserved seat."""
+    return (display_name(name)
+            and name.casefold() not in {seat.casefold() for seat in RESERVED_SEATS})
+
+
+def legacy_bridge_eligible(identity):
+    """Deployments that may issue the legacy McKay Puck bridge invitation.
+
+    Exactly the forms that could before operators were named: a legacy store
+    with no identity, the original Joe pilot, and adopted Snug operated by
+    Joe. A new habitat whose operator is called "Joe" is not one of them; the
+    capability belongs to a deployment, never to a name.
+    """
+    if identity is None:
+        return True
+    if set(identity) == {"instance_id", "name"}:
+        return identity["name"] == "Joe"
+    return (set(identity) == {"instance_id", "name", "operator_name"}
+            and identity["name"] == "Snug" and identity["operator_name"] == "Joe")
 
 
 def room_speakers(operator_name):
@@ -66,8 +91,9 @@ def provision(store, name, operator_name=None):
 
     Without an operator name this is the original pilot form: the habitat
     is one of the pilot names and is operated under that name. With one,
-    the habitat may have any display name, and its human operator, who
-    convenes its rooms, is named separately. Neither name confers
+    the habitat may have any display name, and its operator, who convenes
+    its rooms, is named separately. An operator need not be human; a
+    habitat's own governance may require that, but the architecture does not. Neither name confers
     authority; the store and its instance ID do.
     """
     if name == "Snug":

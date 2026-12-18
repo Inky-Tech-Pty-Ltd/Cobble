@@ -1,4 +1,4 @@
-"""A habitat outside the pilot names its own human operator (#160 item 1, D5).
+"""A habitat outside the pilot names its own operator (#160 item 1, D5).
 
 The operator's name is a label shown to the room. It is never proof of
 identity and grants no authority: authority comes from holding the
@@ -10,8 +10,9 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from cobble.instance_identity import (FILENAME, display_name, load,
-                                      operator_allowed, provision, room_speakers)
+from cobble.instance_identity import (FILENAME, adopt_snug, display_name,
+                                      legacy_bridge_eligible, load, operator_allowed,
+                                      provision, room_speakers)
 from cobble.local_search import build
 from cobble.meeting_door import MeetingDoor
 from cobble.snug_live import LiveChatService
@@ -25,20 +26,22 @@ WEB = harness.WEB
 class DisplayNameTests(unittest.TestCase):
     def test_plain_names_are_accepted(self):
         for name in ("Bernie", "Hugo", "Tully", "Indika Wickremasinghe",
-                     "Mary Jane Smith", "O'Neil", "Jean-Paul", "Zoë", "Kolkata"):
+                     "Mary Jane Smith", "O'Neil", "Jean-Paul", "Zoë", "Kolkata",
+                     "संकर्षण", "সঙ্কর্ষণ", "Nguyễn Văn An", "Zoe\u0301"):
             with self.subTest(name=name):
                 self.assertTrue(display_name(name))
 
     def test_anything_else_is_refused(self):
         for name in ("", " Bernie", "Bernie ", "Two  Spaces", "Four Words Is Too",
                      "-Bernie", "Bernie-", "O''Neil", "Jean--Paul", "R2D2",
+                     "\u0301Bernie", "Bernie'",
                      "bernie@inky.tech", "Bernie\n", "<b>Bernie</b>", "x" * 33,
                      None, 7):
             with self.subTest(name=name):
                 self.assertFalse(display_name(name))
 
-    def test_an_operator_cannot_take_an_intelligence_seat(self):
-        for name in ("Puck", "Rosalind", "Snug"):
+    def test_an_operator_cannot_take_a_reserved_seat(self):
+        for name in ("Puck", "Rosalind", "Snug", "puck", "PUCK", "rosalind", "sNUG"):
             with self.subTest(name=name):
                 self.assertTrue(display_name(name))
                 self.assertFalse(operator_allowed(name))
@@ -99,6 +102,69 @@ class ProvisionTests(unittest.TestCase):
                 path.write_text(json.dumps({**original, **change}))
                 with self.assertRaises(ValueError):
                     load(store)
+
+
+class LegacyBridgeTests(unittest.TestCase):
+    """The legacy Puck bridge belongs to deployments, never to a name."""
+
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def snug(self):
+        store = self.root / "legacy" / "cobble-data"
+        (store / "snug" / "live").mkdir(parents=True)
+        build(store, store / "index" / "search.sqlite3")
+        return store
+
+    def test_eligible_forms_are_exactly_the_old_ones(self):
+        self.assertTrue(legacy_bridge_eligible(None))
+        self.assertTrue(legacy_bridge_eligible(provision(self.root / "joe", "Joe")))
+        self.assertTrue(legacy_bridge_eligible(adopt_snug(self.snug())))
+        for identity in (provision(self.root / "puck", "Puck"),
+                         provision(self.root / "office", "Inky Office", "Joe"),
+                         provision(self.root / "joe2", "Joe", "Joe"),
+                         provision(self.root / "bernie", "Inky Office", "Bernie")):
+            with self.subTest(identity=identity):
+                self.assertFalse(legacy_bridge_eligible(identity))
+
+    def console(self, store):
+        index = store / "index" / "search.sqlite3"
+        if not index.exists():
+            build(store, index)
+        app = WEB.create_server(store, index, port=0, guest_port=0)
+        test = harness.InternetDoorTest()
+        test.start(app)
+        test.start(app.guest_server)
+        self.addCleanup(test.doCleanups)
+        headers = {"Content-Type": "application/json", "X-Snug-Client": "demo-local",
+                   "Origin": f"http://127.0.0.1:{app.server_port}"}
+        return lambda path, data=None: test.call(app.server_port, path, data,
+                                                 headers if data is not None else
+                                                 {k: v for k, v in headers.items()
+                                                  if k != "Content-Type"})
+
+    def test_new_operator_called_joe_cannot_issue_the_legacy_grant(self):
+        store = self.root / "office"
+        provision(store, "Inky Office", "Joe")
+        call = self.console(store)
+        status, health = call("/api/health")
+        self.assertEqual(status, 200, health)
+        self.assertIs(health["legacy_puck_bridge"], False)
+        status, result = call("/api/live/rooms/invite", {"room_id": "default", "speaker": "Puck"})
+        self.assertEqual(status, 400, result)
+        self.assertIn("Legacy Puck bridge", result["error"])
+        status, result = call("/api/live/rooms/invite",
+                              {"room_id": "default", "speaker": "Puck", "mode": "peer"})
+        self.assertEqual(status, 200, result)  # peer mode is independent of the bridge
+
+    def test_original_joe_pilot_keeps_the_legacy_capability(self):
+        store = self.root / "joe"
+        provision(store, "Joe")
+        status, health = self.console(store)("/api/health")
+        self.assertEqual(status, 200, health)
+        self.assertIs(health["legacy_puck_bridge"], True)
 
 
 class ConveningTests(unittest.TestCase):

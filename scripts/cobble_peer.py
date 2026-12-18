@@ -20,7 +20,7 @@ def main():
     init.add_argument("--name", required=True,
                       help="the habitat's display name, e.g. Kolkata")
     init.add_argument("--operator",
-                      help="the human who operates this habitat and convenes its rooms; "
+                      help="who operates this habitat and convenes its rooms; "
                            "required unless --name is one of the original pilot names")
     adopt = actions.add_parser("adopt-snug",
                                help="Explicitly identify existing Snug; never migrate its memories")

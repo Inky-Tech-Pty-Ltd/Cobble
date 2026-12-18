@@ -36,15 +36,22 @@ For a fresh disposable pilot store (choose a new path that does not exist):
 
 Use a different new store and --name Joe for a reciprocal pilot.
 
-A habitat outside the pilot names its human operator separately (#160, D5):
+A habitat outside the pilot names its operator separately (#160, D5):
 
     PYTHONPATH=src:../VillageLink/prototype .venv/bin/python scripts/cobble_peer.py init --name "Inky Office" --operator Bernie --store ~/cobble-office
 
 The operator convenes that habitat's rooms under their own name. Both names
 are display labels of one to three words; neither is proof of identity or a
 grant of authority, which come from the instance ID and from holding the
-store and its console. An operator may not take an intelligence's seat name
-(Puck, Rosalind, Snug). The named
+store and its console. An operator need not be human: a habitat's own
+governance may require human accountability, but the architecture does not.
+An operator may not take a reserved seat name (Puck, Rosalind, Snug, in any
+letter case). That avoids only the plainest collisions; confusable spellings
+still pass, so roles and seats must be distinguished by more than spelling.
+Only a legacy store, the original Joe pilot and adopted Snug may issue the
+legacy Puck bridge invitation; an operator named Joe on a new habitat may not.
+An operator named Sankarshan collides with today's default guest seat; that
+is left to the guest-seat change (#160 item 8). The named
 operator server uses its own index automatically. For example:
 
     PYTHONPATH=src:../VillageLink/prototype .venv/bin/python scripts/snug_demo_web.py --store ~/cobble-puck-pilot --port 8877 --guest-port 8878
