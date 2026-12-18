@@ -21,7 +21,7 @@ from cobble.snug_demo import DemoService
 from cobble.snug_live import LiveChatService, OutcomeUnknown
 from cobble.meeting_rooms import MeetingCatalog, DEFAULT_ORDERS
 from cobble.meeting_door import MeetingDoor
-from cobble.instance_identity import load as load_instance, require_index
+from cobble.instance_identity import legacy_bridge_eligible, load as load_instance, require_index
 from cobble.invitation_inbox import InvitationInbox, local_request, recipient
 from cobble.town_square import TownSquare
 from cobble.puck_meeting_bridge import bind_invitation, unbind_invitation
@@ -39,6 +39,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                   live_adapter=None, live_adapters=None, guest_port=None):
     identity = load_instance(Path(store).expanduser().resolve())
     operator_name = identity.get("operator_name", identity["name"]) if identity else "Joe"
+    legacy_bridge = legacy_bridge_eligible(identity)
     if identity:
         require_index(store, index)
     inbox = InvitationInbox(store) if identity else None
@@ -185,7 +186,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                  "live_providers": [p for p in ("openai", "claude", "mistral")
                                                     if p in requested],
                                  "source": "github", "instance": identity,
-                                 "operator_name": operator_name})
+                                 "operator_name": operator_name,
+                                 "legacy_puck_bridge": legacy_bridge})
             elif self.path == "/api/town-square":
                 try:
                     self.reply(200, town_square.read())
@@ -368,8 +370,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                     peer = data.get("mode") == "peer"
                     if "mode" in data and (not peer or not identity):
                         raise PermissionError("Peer mode requires a named host instance")
-                    if speaker == "Puck" and not peer and operator_name != "Joe":
-                        raise PermissionError("Legacy Puck bridge belongs to Joe-hosted rooms only")
+                    if speaker == "Puck" and not peer and not legacy_bridge:
+                        raise PermissionError("Legacy Puck bridge belongs to the original Joe-hosted deployments only")
                     if guest_server is None:
                         raise PermissionError("Room guest Door is disabled on this local server")
                     meeting_id = catalog.require(data["room_id"])

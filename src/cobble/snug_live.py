@@ -30,7 +30,7 @@ from cobble.openai_adapter import (
     prepare_message as make_openai,
 )
 from cobble.snug_exchange import ExchangeRequest, request_context_digest
-from cobble.instance_identity import PILOT_NAMES
+from cobble.instance_identity import PILOT_NAMES, operator_allowed, room_speakers
 
 TURN_ID = re.compile(r"[0-9]{20}-[0-9a-f]{12}\Z")
 ROOM_ID = re.compile(r"[0-9a-f]{16}\Z")
@@ -64,7 +64,7 @@ class OutcomeUnknown(RuntimeError):
 class LiveChatService:
     def __init__(self, store, *, adapter=None, adapters=None, meeting_id="default",
                  operator_name="Joe"):
-        if operator_name not in PILOT_NAMES:
+        if operator_name not in PILOT_NAMES and not operator_allowed(operator_name):
             raise ValueError("Unknown local operator")
         self.operator_name = operator_name
         self.store = Path(store).expanduser().resolve()
@@ -249,7 +249,7 @@ class LiveChatService:
             raise ValueError("Post must contain 1–2000 characters")
         if speaker is None:
             speaker = self.operator_name
-        if speaker not in PILOT_NAMES:
+        if speaker not in room_speakers(self.operator_name):
             raise PermissionError("Unrecognised meeting contributor")
         with self._lock:
             if self._inflight:

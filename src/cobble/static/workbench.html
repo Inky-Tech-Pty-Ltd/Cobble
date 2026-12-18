@@ -795,7 +795,7 @@ const PROVIDERS=[
 const states=Object.fromEntries(PROVIDERS.map(p=>[p.id,{active:false,live:false,cost:0}]));
 let turns=[],busy=false,lastProvider='openai',selectedProvider='openai',inspectorMode='model',inspectorTab='corpus',inspectionIndex=0;
 let serverReady=false,currentScreen='meetings',dragging=false;
-let operatorName='Joe',namedInstance=null,peerEntries=[],activePeer=null,peerBusy=false,peerCanPost=false,peerTitle='',peerSignature='';
+let operatorName='Joe',legacyPuckBridge=false,namedInstance=null,peerEntries=[],activePeer=null,peerBusy=false,peerCanPost=false,peerTitle='',peerSignature='';
 let meetingCosts={},meetingInfo=null,roomFloor=null,joeFloor=false,providerOrder=['openai','claude','mistral'],defaultOrders='';
 const make=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
 async function copyText(text,label,button){
@@ -1442,7 +1442,7 @@ async function refreshDoorStatus(){
   if(roomId!==currentRoomId)return;
   doorSnapshot=data;
   $('door-room-title').textContent=currentMeetingTitle;
-  $('invite-human').disabled=operatorName==='Sankarshan';$('invite-puck').disabled=operatorName!=='Joe';
+  $('invite-human').disabled=operatorName==='Sankarshan';$('invite-puck').disabled=!legacyPuckBridge;
   $('puck-room-id').textContent=roomId;
   $('puck-room-instructions').hidden=!data.puck?.open;
   const puck=data.puck||{};
@@ -1873,7 +1873,7 @@ $('peer-send').onclick=async()=>{
   const healthResponse=await fetch('/api/health',{cache:'no-store'});
   if(!healthResponse.ok)throw Error('Local server unavailable');
   const health=await healthResponse.json();
-  operatorName=health.operator_name||'Joe';namedInstance=health.instance||null;
+  operatorName=health.operator_name||'Joe';legacyPuckBridge=health.legacy_puck_bridge===true;namedInstance=health.instance||null;
   $('operator-name').textContent=operatorName;$('joe-card').title=operatorName+(namedInstance?.name!==operatorName&&namedInstance?.name?' — operating '+namedInstance.name:' — local speaking weight');
   $('peer-invite-controls').hidden=!namedInstance;
   for(const name of ['Joe','Puck','Sankarshan','Rosalind','Snug'].filter(n=>n!==operatorName&&n!==namedInstance?.name)){const opt=make('option',name);opt.value=name;$('peer-seat').append(opt)}
