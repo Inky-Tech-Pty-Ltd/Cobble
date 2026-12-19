@@ -235,3 +235,43 @@ class InvitationLifetimeTests(unittest.TestCase):
             remaining = expires - datetime.now(timezone.utc)
             self.assertGreater(remaining, timedelta(days=13, hours=23))
             self.assertLessEqual(remaining, timedelta(days=14))
+
+
+class NewColleagueSeatTests(unittest.TestCase):
+    """Alma and Horatio can hold seats exactly as Rosalind and Puck do (#163)."""
+
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def test_each_can_have_its_own_seat_store(self):
+        from cobble.peer_seat import Seat
+        for name in ("Alma", "Horatio"):
+            with self.subTest(name=name):
+                store = self.root / name.lower()
+                provision(store, name)
+                seat = Seat(store, name)
+                self.assertEqual(seat.require_habitat()["name"], name)
+                self.assertEqual(seat.opt_in, f"COBBLE_MCP_ALLOW_{name.upper()}_PEER_MEETINGS")
+
+    def test_a_host_can_invite_them(self):
+        store = self.root / "office"
+        provision(store, "Inky Office", "Bernie")
+        door = MeetingDoor(store, convenor="Bernie")
+        for name in ("Alma", "Horatio"):
+            with self.subTest(name=name):
+                self.assertIn("token", door.issue(room_id="default", speaker=name))
+
+    def test_names_are_reserved_from_operators(self):
+        for name in ("Alma", "horatio"):
+            with self.subTest(name=name):
+                self.assertFalse(operator_allowed(name))
+
+    def test_the_roster_stays_closed(self):
+        from cobble.peer_seat import Seat
+        store = self.root / "mallory"
+        with self.assertRaises(ValueError):
+            provision(store, "Mallory")
+        with self.assertRaises(ValueError):
+            Seat(self.root / "x", "Mallory")

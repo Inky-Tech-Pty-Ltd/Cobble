@@ -15,7 +15,7 @@ from cobble.instance_identity import ID_PATTERN, PILOT_NAMES, load
 
 
 # Seats a local adapter may take. Changed only in code, never through MCP or an invitation.
-SEATS = ("Puck", "Rosalind")
+SEATS = ("Puck", "Rosalind", "Alma", "Horatio")
 
 # By default, a habitat holds its own seat (Puck in Puck's habitat, Rosalind
 # in Rosalind's). An explicit binding in a store is authoritative for its seat
