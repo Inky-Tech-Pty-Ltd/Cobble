@@ -222,3 +222,16 @@ class ConveningTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InvitationLifetimeTests(unittest.TestCase):
+    def test_invitations_last_fourteen_days(self):
+        from datetime import datetime, timedelta, timezone
+        with TemporaryDirectory() as tmp:
+            store = Path(tmp) / "office"
+            provision(store, "Inky Office", "Bernie")
+            issued = MeetingDoor(store, convenor="Bernie").issue(room_id="default", speaker="Sankarshan")
+            expires = datetime.fromisoformat(issued["expires_utc"])
+            remaining = expires - datetime.now(timezone.utc)
+            self.assertGreater(remaining, timedelta(days=13, hours=23))
+            self.assertLessEqual(remaining, timedelta(days=14))
