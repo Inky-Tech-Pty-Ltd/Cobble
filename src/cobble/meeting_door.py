@@ -19,7 +19,7 @@ from cobble.instance_identity import PILOT_NAMES, operator_allowed
 
 ROOM_ID = re.compile(r"(?:default|[0-9a-f]{16})\Z")
 TOKEN = re.compile(r"[A-Za-z0-9_-]{32,128}\Z")
-VALID_DAYS = 7
+VALID_DAYS = 14  # standing rooms such as the staff room; 7 until 20 Dec 2026
 MAX_INVITES = 128
 
 
