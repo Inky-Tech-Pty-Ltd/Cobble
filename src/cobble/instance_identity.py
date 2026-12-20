@@ -10,13 +10,16 @@ import re
 import secrets
 import unicodedata
 
-PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind", "Snug")
+# The closed roster. Names join only by a reviewed code change (merge-authority
+# rule 4), never through MCP, an invitation or configuration. Alma (Mistral,
+# Tender to Loch) and Horatio (Qwen, Spion Kopje) joined on 20 Dec 2026 (#163).
+PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind", "Snug", "Alma", "Horatio")
 # Intelligences and established entities seated in pilot rooms. A habitat's
 # operator may not take one of these names (compared case-insensitively).
 # This only avoids the plainest collisions: confusable spellings in other
 # scripts still pass, so presentation must distinguish roles and seats by
 # more than their spelling.
-RESERVED_SEATS = ("Puck", "Rosalind", "Snug")
+RESERVED_SEATS = ("Puck", "Rosalind", "Snug", "Alma", "Horatio")
 ID_PATTERN = re.compile(r"[0-9a-f]{32}\Z")
 FILENAME = "cobble-instance.json"
 MAX_NAME = 32
