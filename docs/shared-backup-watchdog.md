@@ -81,3 +81,56 @@ archives, historical gaps and a real native Windows metadata call on a plain
 file. The sender's offline test covers both report formats, mixed states,
 stale and malformed/contradictory reports, and process failure. No real
 archive or network operation is involved.
+
+## Acknowledge a historical missing cloud copy (#132)
+
+The raw watchdog report, archive evidence, retention and history stay unchanged.
+The heartbeat sender can now separately identify an acknowledged historical
+missing cloud copy as `OK*` when no other actionable or pending findings exist
+for that target. `*` is not a recovery claim: the raw condition is still WARNING,
+and the lost copy is still listed as ACKNOWLEDGED (unresolved) in the email.
+New findings, current missing backups, size mismatches, pending/unknown cloud
+states, failed inspections, missing reports and unrelated health faults are not
+silenced. The raw watchdog exit code remains 2 when historical warnings persist;
+the Windows wrapper's task result can therefore still be 2 even with a green
+email. Do not interpret it as an SMTP failure (see heartbeat-last.json).
+
+In the operator's Ubuntu WSL session, set `REPORT` to the **current** Windows
+watchdog report's mounted path (for example the account's
+`/mnt/c/Users/.../AppData/Local/Cobble/backup-watchdog/latest.json`). From the
+installed sender's directory:
+
+```bash
+python3 send_mckay_backup_heartbeat.py --ack-review --report "$REPORT"
+# Example only: choose a real eligible finding shown by the review.
+python3 send_mckay_backup_heartbeat.py --acknowledge --report "$REPORT" \
+  --target McKay --date 2026-11-12 --reason 'Reviewed historical gap'
+python3 send_mckay_backup_heartbeat.py --revoke-acknowledgement \
+  --target McKay --date 2026-11-12 --reason 'Review reopened'
+```
+
+No mail is sent by these commands. The review reports both raw and effective
+backup alert state, the exact eligible target/date pairs and the local event
+history; it does not claim the other health checks that run when sending email.
+The first implementation deliberately permits only an exact overdue `missing`
+cloud-copy finding for a date earlier than the newest expected archive. It
+requires a fresh, structurally consistent report and positive corroboration
+from its archive records. It never acknowledges an entire target or category.
+
+The private ledger at `~/.config/cobble/backup-acknowledgements.json` retains
+timestamped acknowledgements, reversals and automatic retirements. It is
+operator-owned, outside Git; keep it private and protect it with the same care
+as other local configuration. Reasons are never sent in heartbeat email.
+Trustworthy evidence that a finding resolved, changed type or aged out retires
+the acknowledgement (during review or sending). A recurrence then requires a
+new explicit acknowledgement. A malformed ledger fails safely: no findings
+are suppressed and the email reports an additional warning. If the report is
+stale or inspection is unavailable, no acknowledgements apply to that evidence.
+
+**Rollout:** after review, back up the installed Python sender, replace it with
+the reviewed version and run `--self-test` offline. No PowerShell checker,
+task schedule, credential, backup retention or archive changes are needed.
+Review today's raw report, explicitly acknowledge only findings Joe has
+assessed, then run the existing heartbeat wrapper and check inbox delivery.
+No live acknowledgement is created by merging the code.
+
