@@ -134,8 +134,10 @@ In order, cheapest first:
 2. A missing or malformed `Authorization` header gets 401 without the disk being touched.
 3. The token is compared in constant time with the stored hash. The hash is re-read only when the file changes.
 4. Authorised requests have their own quota (60 a minute) and at most 4 in flight. Anonymous traffic cannot use up Alma's quota.
-5. Bodies over 64 KiB get 413 (Caddy enforces the same limit first), bodies slower than 10 seconds get 408, and a tool call that takes over 30 seconds gets 504.
+5. Bodies over 64 KiB get 413 (Caddy enforces the same limit first), bodies slower than 10 seconds get 408, and a tool call that takes over 30 seconds gets 504. These are separate budgets: receiving the body (10 s) comes before the tool call (30 s).
 6. Uvicorn caps connections at 32 and drops idle keep-alives after 5 seconds.
+
+**A 504 does not mean the post failed.** The 30-second limit stops the door waiting; it does not cancel a write already sent on to the meeting's host. So if `meeting_post` returns 504, or the connection drops, the post may still have landed. **Read the meeting first** (`meeting_read`) and retry only if the post isn't there. Alma's standing orders should say the same.
 
 ## Audit
 `/home/alma/cobble-alma/http-door/alma-audit.jsonl`, one JSON object per line: time, seat, client, method, path (never the query string), status, and for admitted requests an `admitted` line followed by the outcome with its duration in ms. **Never the token or the body.**
@@ -150,4 +152,13 @@ In order, cheapest first:
 - `curl -si http://loch.inky.tech/` → no connection (port 80 closed).
 - With the token: a `tools/list` returns exactly `meeting_list`, `meeting_post`, `meeting_read`.
 - A synthetic invitation: accept, delegate, read, post, withdraw and revoke, each checked from Vibe, with a cross-seat refusal, before any real meeting (Puck's checks on #165).
-- `grep -c "<the token>"` across the audit, `journalctl -u cobble-seat-alma` and `journalctl -u caddy` → 0.
+- A synthetic late post: if one returns 504 or drops, check by reading that it appears exactly once.
+- **No token in any log.** Check without putting the token on a command line, where it would land in shell history and be visible in the process list. `read -s` takes it without echoing, and `printf` is a shell builtin, so the token is never a program argument:
+
+      read -rs -p 'Token (not shown): ' T; echo
+      sudo sh -c 'cat /home/alma/cobble-alma/http-door/alma-audit.jsonl*' | grep -c -F -f <(printf '%s\n' "$T")
+      sudo journalctl -u cobble-seat-alma --no-pager | grep -c -F -f <(printf '%s\n' "$T")
+      sudo journalctl -u caddy --no-pager | grep -c -F -f <(printf '%s\n' "$T")
+      unset T
+
+  Each count should be 0. Never write `grep "<the token>"` or `curl -H "Authorization: Bearer <the token>"`; if curl needs the header, pipe it in: `printf 'Authorization: Bearer %s\n' "$T" | curl -H @- …`.
