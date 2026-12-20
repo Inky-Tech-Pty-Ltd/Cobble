@@ -217,6 +217,22 @@ def _require_email(value):
     return value
 
 
+def _require_recipients(value):
+    """Legacy single address or an explicit list of bare mailbox addresses."""
+    values = [value] if isinstance(value, str) else value
+    if not isinstance(values, list) or not 1 <= len(values) <= 16:
+        raise ValueError("Expected one to sixteen recipients")
+    addresses = []
+    for address in values:
+        _require_email(address)
+        if not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+", address):
+            raise ValueError("Recipients must be bare mailbox addresses")
+        addresses.append(address)
+    if len({a.casefold() for a in addresses}) != len(addresses):
+        raise ValueError("Duplicate recipient")
+    return addresses
+
+
 def _write_private(path, value):
     path = Path(path)
     if path.exists() or path.is_symlink():
@@ -242,7 +258,7 @@ def configure(args):
         raise FileExistsError("Existing heartbeat configuration; refusing to overwrite")
     username = _require_email(args.username)
     sender = _require_email(args.sender)
-    recipient = _require_email(args.recipient)
+    recipient = _require_recipients(args.recipient)
     if not args.smtp_host or not re.fullmatch(r"[a-zA-Z0-9.-]+", args.smtp_host):
         raise ValueError("Invalid SMTP hostname")
     if not 1 <= args.smtp_port <= 65535:
@@ -274,14 +290,15 @@ def _read_private(path):
     return path.read_text(encoding="utf-8")
 
 
-def load_config(path):
+def _load_config_metadata(path):
     cfg = json.loads(_read_private(path))
     if not isinstance(cfg, dict) or set(cfg) != {
         "smtp_host", "smtp_port", "username", "sender", "recipient", "password_file"
     }:
         raise ValueError("Unexpected heartbeat configuration")
-    for k in ("username", "sender", "recipient"):
+    for k in ("username", "sender"):
         _require_email(cfg[k])
+    cfg["recipient"] = _require_recipients(cfg["recipient"])
     if not isinstance(cfg["smtp_host"], str) or not re.fullmatch(r"[a-zA-Z0-9.-]+", cfg["smtp_host"]):
         raise ValueError("Invalid SMTP hostname")
     if not isinstance(cfg["smtp_port"], int) or not 1 <= cfg["smtp_port"] <= 65535:
@@ -289,8 +306,32 @@ def load_config(path):
     secret = Path(cfg["password_file"])
     if not secret.is_absolute() or secret.parent != path.parent:
         raise ValueError("Password file must be next to the private configuration")
-    cfg["password"] = _read_private(secret)
     return cfg
+
+
+def load_config(path):
+    cfg = _load_config_metadata(path)
+    cfg["password"] = _read_private(Path(cfg["password_file"]))
+    return cfg
+
+
+def set_recipients(path, recipients):
+    """Replace only the recipient list; no password read, mail or network call."""
+    recipients = _require_recipients(recipients)
+    cfg = _load_config_metadata(path)
+    cfg["recipient"] = recipients
+    fd, temp = tempfile.mkstemp(prefix=".heartbeat-recipients-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump(cfg, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+    print("Configured heartbeat recipients: " + ", ".join(recipients))
 
 
 def collect_local_health():
@@ -559,9 +600,10 @@ def report_summary(report_path, today, forced_warning=None, local_health=None,
 
 
 def send_mail(config, subject, body):
+    recipients = _require_recipients(config["recipient"])
     message = EmailMessage()
     message["From"] = config["sender"]
-    message["To"] = config["recipient"]
+    message["To"] = ", ".join(recipients)
     message["Subject"] = subject
     message.set_content(body)
     with smtplib.SMTP_SSL(
@@ -569,11 +611,11 @@ def send_mail(config, subject, body):
         context=ssl.create_default_context(), timeout=25,
     ) as server:
         server.login(config["username"], config["password"])
-        refused = server.send_message(message)
+        refused = server.send_message(message, to_addrs=recipients)
         if refused:
             raise RuntimeError("SMTP recipient refused")
     # Accepted for delivery by SMTP is not proof of arrival in the inbox.
-    print("Heartbeat accepted by SMTP server; inbox delivery unverified")
+    print(f"Heartbeat accepted by SMTP server for {len(recipients)} recipient(s); inbox delivery unverified")
 
 
 def self_test():
@@ -651,7 +693,51 @@ def self_test():
         report.unlink()
         assert report_summary(report, today)[0] == "WARNING"
         acknowledgement_self_test(Path(d), today)
-    print("BACKUP EMAIL SELF-TEST PASS: healthy, warning, stale, forced error, missing, historical acknowledgements")
+        recipients_self_test(Path(d))
+    print("BACKUP EMAIL SELF-TEST PASS: healthy, warning, stale, forced error, missing, historical acknowledgements, recipients")
+
+
+def recipients_self_test(folder):
+    from unittest.mock import patch
+
+    path = folder / "recipients.json"
+    secret = path.with_suffix(".password")
+    original = {"smtp_host": "example.test", "smtp_port": 465,
+                "username": "sender@example.test", "sender": "sender@example.test",
+                "recipient": "operator@example.test", "password_file": str(secret)}
+    _write_private(path, json.dumps(original))
+    # Configuration change must not require or touch a password file.
+    assert _load_config_metadata(path)["recipient"] == [original["recipient"]]
+    recipients = [original["recipient"], "chair1@example.test", "chair2@example.test"]
+    set_recipients(path, recipients)
+    updated = json.loads(path.read_text())
+    assert updated == {**original, "recipient": recipients} and not secret.exists()
+    assert path.stat().st_mode & 0o077 == 0
+    for invalid in ([], ["operator@example.test", "OPERATOR@example.test"],
+                    ["operator@example.test,other@example.test"], ["a\nb@example.test"]):
+        try:
+            set_recipients(path, invalid)
+        except ValueError:
+            assert json.loads(path.read_text()) == updated
+        else:
+            raise AssertionError("Invalid recipients accepted")
+    _write_private(secret, "synthetic-password")
+    config = load_config(path)
+    with patch.object(smtplib, "SMTP_SSL") as smtp:
+        server = smtp.return_value.__enter__.return_value
+        server.send_message.return_value = {}
+        send_mail(config, "Test", "Synthetic body")
+        message = server.send_message.call_args.args[0]
+        assert [a.addr_spec for a in message["To"].addresses] == recipients
+        assert server.send_message.call_args.kwargs["to_addrs"] == recipients
+        server.send_message.return_value = {recipients[-1]: (550, b"Refused")}
+        try:
+            send_mail(config, "Test", "Synthetic body")
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("Partial delivery reported as success")
+    assert secret.read_text() == "synthetic-password"
 
 
 def acknowledgement_self_test(folder, today):
@@ -735,6 +821,7 @@ def main():
     mode.add_argument("--self-test", action="store_true")
     mode.add_argument("--test-mail", action="store_true")
     mode.add_argument("--send", action="store_true")
+    mode.add_argument("--set-recipients", action="store_true", help="Replace the configured recipient list without touching credentials")
     mode.add_argument("--ack-review", action="store_true", help="Review current eligible findings and local history")
     mode.add_argument("--acknowledge", action="store_true", help="Acknowledge one dated historical missing cloud copy")
     mode.add_argument("--revoke-acknowledgement", action="store_true", help="Restore alerting for one acknowledged finding")
@@ -747,12 +834,17 @@ def main():
     parser.add_argument("--smtp-port", type=int, default=465)
     parser.add_argument("--username")
     parser.add_argument("--sender")
-    parser.add_argument("--recipient")
+    parser.add_argument("--recipient", action="append", help="Bare email address; repeat for multiple recipients")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--watchdog-error", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return
+    if args.set_recipients:
+        if not args.recipient:
+            parser.error("--set-recipients requires at least one --recipient")
+        set_recipients(args.config, args.recipient)
         return
     today = datetime.now().astimezone().date().isoformat()
     if args.ack_review or args.acknowledge or args.revoke_acknowledgement:
