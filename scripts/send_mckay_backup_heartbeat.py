@@ -6,7 +6,8 @@ Credentials are provisioned interactively to a mode-0600 local file
 outside Git and outside the five-directory encrypted backup set.
 """
 import argparse
-from datetime import datetime
+from datetime import date, datetime, timezone
+import fcntl
 from email.message import EmailMessage
 import getpass
 import http.client
@@ -23,7 +24,158 @@ import tempfile
 
 
 DEFAULT_CONFIG = Path.home() / ".config" / "cobble" / "backup-heartbeat.json"
+DEFAULT_ACKS = DEFAULT_CONFIG.with_name("backup-acknowledgements.json")
 EMAIL_RE = re.compile(r"^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$")
+TARGET_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}")
+MISSING_RE = re.compile(r"Cloud delivery unconfirmed \(missing\): (\d{4}-\d{2}-\d{2})")
+
+
+def historical_missing(report, today):
+    """Only exact, overdue historical missing cloud copies can be acknowledged.
+
+    Require a fresh consistent raw shared report and corroborating archive record.
+    Never acknowledge the newest expected archive, pending copies, local failures,
+    size mismatches, unavailable observation, or other types of warning.
+    """
+    if (report.get("schema") != "cobble.backup-watchdog.v1"
+            or not isinstance(report.get("checked_at_local"), str)
+            or report["checked_at_local"][:10] != today):
+        raise ValueError("Not a fresh shared report")
+    targets = report.get("targets")
+    if not isinstance(targets, list) or not 1 <= len(targets) <= 32:
+        raise ValueError("Invalid targets")
+    eligible, observations, raw_alerts, states = set(), {}, [], []
+    names = set()
+    for target in targets:
+        name, state = target["name"], target["status"]
+        if not isinstance(name, str) or not TARGET_RE.fullmatch(name) or name.casefold() in names:
+            raise ValueError("Invalid target name")
+        names.add(name.casefold())
+        alerts, pending, archives = target["alerts"], target["pending"], target["archives"]
+        if not all(isinstance(items, list) for items in (alerts, pending, archives)) or not all(
+                isinstance(item, str) for item in alerts + pending):
+            raise ValueError("Invalid target evidence")
+        expected = "WARNING" if alerts else "PENDING" if pending else "OK"
+        if state != expected or (state != "WARNING" and not archives):
+            raise ValueError("Contradictory target status")
+        states.append(state)
+        raw_alerts.extend(f"{name}: {alert}" for alert in alerts)
+        dates = {}
+        for item in archives:
+            day = item["date"]
+            if date.fromisoformat(day).isoformat() != day or day > today or day in dates:
+                raise ValueError("Invalid archive date")
+            dates[day] = item["cloud_state"]
+        # Do not treat an unavailable directory or failed inspection as a
+        # trustworthy observation of absence, or retire earlier acknowledgements.
+        if not dates or any("unavailable" in a or "inspection failed" in a.lower() for a in alerts):
+            continue
+        observations[name] = dates
+        latest = max(dates)
+        for alert in alerts:
+            match = MISSING_RE.fullmatch(alert)
+            if match:
+                day = match.group(1)
+                if dates.get(day) != "missing":
+                    raise ValueError("Missing-copy warning contradicts archive")
+                if day < latest and day < today:
+                    eligible.add((name, day))
+    aggregate = "WARNING" if "WARNING" in states else "PENDING" if "PENDING" in states else "OK"
+    if report.get("status") != aggregate or report.get("alerts") != raw_alerts:
+        raise ValueError("Contradictory overall report")
+    return eligible, observations
+
+
+def read_acknowledgements(path):
+    """Private append-history ledger; fail closed on malformed or unsafe data."""
+    if not path.exists() and not path.is_symlink():
+        return [], set()
+    record = json.loads(_read_private(path))
+    if not isinstance(record, dict) or set(record) != {"version", "events"} or record["version"] != 1:
+        raise ValueError("Invalid acknowledgement ledger")
+    events = record["events"]
+    if not isinstance(events, list):
+        raise ValueError("Invalid acknowledgement events")
+    active = set()
+    for event in events:
+        if not isinstance(event, dict) or set(event) != {"action", "target", "date", "finding", "at_utc", "reason"}:
+            raise ValueError("Invalid acknowledgement event")
+        name, day, action = event["target"], event["date"], event["action"]
+        if (not isinstance(name, str) or not TARGET_RE.fullmatch(name)
+                or date.fromisoformat(day).isoformat() != day or event["finding"] != "cloud-missing"
+                or datetime.fromisoformat(event["at_utc"]).tzinfo is None
+                or not isinstance(event["reason"], str) or len(event["reason"]) > 500):
+            raise ValueError("Invalid acknowledgement metadata")
+        key = name, day
+        if action == "acknowledge" and key not in active:
+            active.add(key)
+        elif action in ("revoke", "retire") and key in active:
+            active.remove(key)
+        else:
+            raise ValueError("Invalid acknowledgement transition")
+    return events, active
+
+
+def ack_event(action, key, reason):
+    return {"action": action, "target": key[0], "date": key[1], "finding": "cloud-missing",
+            "at_utc": datetime.now(timezone.utc).isoformat(), "reason": reason}
+
+
+def write_acknowledgements(path, events):
+    # Atomic replacement preserves all prior events, with no partial ledger.
+    fd, temp = tempfile.mkstemp(prefix=".backup-acknowledgements-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump({"version": 1, "events": events}, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def manage_acknowledgements(path, report=None, today=None, action=None, key=None, reason=""):
+    """Serialize local operator changes and auto-retirement on trusted observations."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if (path.parent.is_symlink() or path.parent.stat().st_mode & 0o077
+            or path.parent.stat().st_uid != os.geteuid()):
+        raise PermissionError("Unsafe acknowledgement directory")
+    lock = os.open(path.with_suffix(".lock"), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        if (not stat.S_ISREG(os.fstat(lock).st_mode) or os.fstat(lock).st_mode & 0o077
+                or os.fstat(lock).st_uid != os.geteuid()):
+            raise PermissionError("Unsafe acknowledgement lock")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        events, active = read_acknowledgements(path)
+        changed = False
+        eligible, observations = historical_missing(report, today) if report is not None else (set(), {})
+        for old in sorted(active - eligible):
+            dates = observations.get(old[0], {})
+            if dates and (old[1] in dates or old[1] < min(dates)):
+                # Recovery, changed failure type or retention expiry. A later
+                # recurrence needs a fresh explicit operator acknowledgement.
+                events.append(ack_event("retire", old, "Finding no longer observed as historical missing cloud copy"))
+                active.remove(old)
+                changed = True
+        if action == "acknowledge":
+            if key not in eligible or key in active or not reason.strip() or len(reason) > 500:
+                raise ValueError("Acknowledgement requires an unacknowledged eligible finding and reason")
+            events.append(ack_event(action, key, reason))
+            active.add(key)
+            changed = True
+        elif action == "revoke":
+            if key not in active or len(reason) > 500:
+                raise ValueError("No active acknowledgement")
+            events.append(ack_event(action, key, reason))
+            active.remove(key)
+            changed = True
+        if changed:
+            write_acknowledgements(path, events)
+        return eligible, active, events
+    finally:
+        os.close(lock)
 
 
 def control_plane_health():
@@ -231,12 +383,16 @@ def local_health_summary(check):
     return lines, alerts
 
 
-def shared_report_summary(report, today, forced_warning=None, local_health=None):
+def shared_report_summary(report, today, forced_warning=None, local_health=None,
+                          acknowledged=frozenset(), acknowledgement_error=False):
     """Render the generic observer schema without inventing recovery assurance."""
     warnings = []
     labels = []
     lines = ["Cobble nightly backup heartbeat", f"Date: {today}"]
     states = []
+    action_states = []
+    if acknowledgement_error:
+        warnings.append("Acknowledgement ledger unavailable or invalid; no findings suppressed")
     checked = report.get("checked_at_local")
     if not isinstance(checked, str) or checked[:10] != today:
         warnings.append("Watchdog report is missing or stale for today's check")
@@ -249,7 +405,7 @@ def shared_report_summary(report, today, forced_warning=None, local_health=None)
     def messages(values):
         if not isinstance(values, list) or any(not isinstance(x, str) for x in values):
             raise ValueError("Invalid watchdog messages")
-        return [x.replace("\r", " ").replace("\n", " ")[:150] for x in values[:40]]
+        return [x.replace("\r", " ").replace("\n", " ")[:150] for x in values]
 
     for target in targets:
         if not isinstance(target, dict):
@@ -271,11 +427,28 @@ def shared_report_summary(report, today, forced_warning=None, local_health=None)
             warnings.append(f"{name}: watchdog status contradicts its evidence")
             state = "WARNING"
         states.append(state)
-        labels.append(f"{name} {state}")
-        lines += ["", f"{name}: {state}", f"Archive records inspected: {len(archives)}"]
+        managed, unmanaged = [], []
         for alert in alerts:
+            match = MISSING_RE.fullmatch(alert)
+            if match and (name, match.group(1)) in acknowledged and not acknowledgement_error:
+                managed.append(alert)
+            else:
+                unmanaged.append(alert)
+        # Never override a contradictory raw state or a target inspection error.
+        action_state = ("WARNING" if unmanaged or (state == "WARNING" and not managed)
+                        else "PENDING" if pending else "OK")
+        action_states.append(action_state)
+        label = action_state + ("*" if managed else "")
+        labels.append(f"{name} {label}")
+        lines += ["", f"{name}: {label}", f"Raw backup condition: {state}",
+                  f"Archive records inspected: {len(archives)}"]
+        for alert in unmanaged[:40]:
             lines.append(f"WARNING: {alert}")
-        for item in pending:
+        for alert in managed[:40]:
+            lines.append(f"ACKNOWLEDGED (unresolved): {alert}")
+        if len(unmanaged) > 40 or len(managed) > 40:
+            lines.append("Additional findings retained in the local raw report.")
+        for item in pending[:40]:
             lines.append(f"PENDING: {item}")
         if any(a.get("success_evidence") == "historical-not-available" for a in archives):
             lines.append("Historical task success evidence is unavailable; file presence is not proof of generation success.")
@@ -294,10 +467,14 @@ def shared_report_summary(report, today, forced_warning=None, local_health=None)
     if local_health is not None:
         health_lines, health_alerts = local_health_summary(local_health)
         warnings.extend(health_alerts)
-    health = "WARNING" if warnings else aggregate
+    health = ("WARNING" if warnings or "WARNING" in action_states or not action_states else
+              "PENDING" if "PENDING" in action_states else "OK")
     if warnings:
         lines += ["", "Additional warnings:", *(f"- {a}" for a in warnings)]
     lines += health_lines
+    if any(label.endswith("*") for label in labels):
+        lines += ["", "* Historical missing cloud copies acknowledged by operator; not recovered or verified.",
+                  "Raw watchdog findings and history remain unchanged."]
     lines += ["", "Windows sync-provider state is NOT independent verification of off-machine retrieval,",
               "decryption or restoration.", "Missing a daily heartbeat is itself a reason to investigate.",
               "This message contains no corpus contents or credentials."]
@@ -309,18 +486,21 @@ def shared_report_summary(report, today, forced_warning=None, local_health=None)
     return health, subject, "\n".join(lines) + "\n"
 
 
-def report_summary(report_path, today, forced_warning=None, local_health=None):
+def report_summary(report_path, today, forced_warning=None, local_health=None,
+                   acknowledged=frozenset(), acknowledgement_error=False, report_data=None):
     """Never include private corpus contents or SMTP credentials in email."""
     alerts = []
     state = "UNKNOWN"
     checked = "not available"
     total = 0
     try:
-        report = json.loads(Path(report_path).read_text(encoding="utf-8-sig"))
+        report = (report_data if report_data is not None else
+                  json.loads(Path(report_path).read_text(encoding="utf-8-sig")))
         if not isinstance(report, dict):
             raise ValueError("Unexpected report format")
         if report.get("schema") == "cobble.backup-watchdog.v1":
-            return shared_report_summary(report, today, forced_warning, local_health)
+            return shared_report_summary(report, today, forced_warning, local_health,
+                                         acknowledged, acknowledgement_error)
         if "schema" in report:
             raise ValueError("Unsupported watchdog report schema")
         state = report.get("status", "UNKNOWN")
@@ -345,6 +525,8 @@ def report_summary(report_path, today, forced_warning=None, local_health=None):
         alerts.append("Watchdog report missing, unreadable or malformed")
     if forced_warning:
         alerts.append("Watchdog process error or unexpected exit")
+    if acknowledgement_error:
+        alerts.append("Acknowledgement ledger unavailable or invalid; no findings suppressed")
     health_lines = []
     if local_health is not None:
         health_lines, health_alerts = local_health_summary(local_health)
@@ -468,7 +650,82 @@ def self_test():
         assert report_summary(report, today)[0] == "WARNING"
         report.unlink()
         assert report_summary(report, today)[0] == "WARNING"
-    print("BACKUP EMAIL SELF-TEST PASS: healthy, warning, stale, forced error, missing")
+        acknowledgement_self_test(Path(d), today)
+    print("BACKUP EMAIL SELF-TEST PASS: healthy, warning, stale, forced error, missing, historical acknowledgements")
+
+
+def acknowledgement_self_test(folder, today):
+    old = "2026-11-12"
+    path = folder / "acknowledgements.json"
+    key = ("McKay", old)
+
+    def target(name, missing=(), pending=(), other=()):
+        alerts = [f"Cloud delivery unconfirmed (missing): {day}" for day in missing] + list(other)
+        return {"name": name, "status": "WARNING" if alerts else "PENDING" if pending else "OK",
+                "alerts": alerts, "pending": list(pending), "archives": [
+                    {"date": day, "cloud_state": "missing" if day in missing else "synced"}
+                    for day in (today, "2026-11-26", old)]}
+
+    def report(*targets):
+        states = [t["status"] for t in targets]
+        return {"schema": "cobble.backup-watchdog.v1", "checked_at_local": today + "T07:00:00+11:00",
+                "status": "WARNING" if "WARNING" in states else "PENDING" if "PENDING" in states else "OK",
+                "targets": list(targets), "alerts": [f"{t['name']}: {a}" for t in targets for a in t["alerts"]]}
+
+    initial = report(target("McKay", [old]), target("Loch"))
+    assert manage_acknowledgements(path, initial, today)[:2] == ({key}, set())
+    eligible, active, events = manage_acknowledgements(path, initial, today, "acknowledge", key, "Known gap")
+    assert eligible == active == {key} and len(events) == 1
+    assert path.stat().st_mode & 0o077 == 0
+    health, title, body = shared_report_summary(initial, today, acknowledged=active)
+    assert health == "OK" and "McKay OK*" in title and "ACKNOWLEDGED (unresolved)" in body
+    assert "Raw backup condition: WARNING" in body and initial["status"] == "WARNING"
+    assert "Known gap" not in body  # local notes never emailed
+    assert shared_report_summary(initial, today, forced_warning=True, acknowledged=active)[0] == "WARNING"
+    for changed in (
+            report(target("McKay", [old, "2026-11-26"]), target("Loch")),
+            report(target("McKay", [old]), target("Loch", [old])),
+            report(target("McKay", [old], other=[f"Cloud copy has different length: {old}"])),
+            report(target("McKay", [old, today])),
+    ):
+        e, a, _ = manage_acknowledgements(path, changed, today)
+        assert shared_report_summary(changed, today, acknowledged=e & a)[0] == "WARNING"
+        assert ("McKay", today) not in e
+    pending = report(target("McKay", [old], pending=["Current delivery pending"]))
+    assert shared_report_summary(pending, today, acknowledged=active)[0] == "PENDING"
+    unobservable = report(target("McKay", [old], other=["Cloud backup directory unavailable"]))
+    e, a, _ = manage_acknowledgements(path, unobservable, today)
+    assert not e and a == {key}
+    for bad in ({**initial, "checked_at_local": "2026-11-26"}, {**initial, "alerts": []}):
+        try:
+            manage_acknowledgements(path, bad, today)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Unsafe report accepted")
+    assert shared_report_summary(initial, today, acknowledged=active, acknowledgement_error=True)[0] == "WARNING"
+    # Recovery, recurrence, explicit reversal, ageing out, corrupt ledger.
+    recovered = report(target("McKay"))
+    _, a, history = manage_acknowledgements(path, recovered, today)
+    assert not a and history[-1]["action"] == "retire"
+    e, a, _ = manage_acknowledgements(path, initial, today)
+    assert e == {key} and not a
+    manage_acknowledgements(path, initial, today, "acknowledge", key, "Again reviewed")
+    _, a, history = manage_acknowledgements(path, action="revoke", key=key)
+    assert not a and history[-1]["action"] == "revoke"
+    manage_acknowledgements(path, initial, today, "acknowledge", key, "Known gap")
+    aged = target("McKay")
+    aged["archives"] = aged["archives"][:2]
+    _, a, history = manage_acknowledgements(path, report(aged), today)
+    assert not a and history[-1]["action"] == "retire"
+    assert [x["action"] for x in history] == ["acknowledge", "retire", "acknowledge", "revoke", "acknowledge", "retire"]
+    path.write_text("malformed", encoding="utf-8")
+    try:
+        manage_acknowledgements(path, initial, today)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Malformed ledger accepted")
 
 
 def main():
@@ -478,7 +735,14 @@ def main():
     mode.add_argument("--self-test", action="store_true")
     mode.add_argument("--test-mail", action="store_true")
     mode.add_argument("--send", action="store_true")
+    mode.add_argument("--ack-review", action="store_true", help="Review current eligible findings and local history")
+    mode.add_argument("--acknowledge", action="store_true", help="Acknowledge one dated historical missing cloud copy")
+    mode.add_argument("--revoke-acknowledgement", action="store_true", help="Restore alerting for one acknowledged finding")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--acknowledgements", type=Path, default=DEFAULT_ACKS)
+    parser.add_argument("--target")
+    parser.add_argument("--date")
+    parser.add_argument("--reason", default="")
     parser.add_argument("--smtp-host")
     parser.add_argument("--smtp-port", type=int, default=465)
     parser.add_argument("--username")
@@ -489,6 +753,27 @@ def main():
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return
+    today = datetime.now().astimezone().date().isoformat()
+    if args.ack_review or args.acknowledge or args.revoke_acknowledgement:
+        if not args.revoke_acknowledgement and args.report is None:
+            parser.error("--ack-review and --acknowledge require today's --report")
+        if (args.acknowledge or args.revoke_acknowledgement) and not (args.target and args.date):
+            parser.error("An acknowledgement change requires --target and --date")
+        if args.acknowledge and not args.reason.strip():
+            parser.error("--acknowledge requires --reason")
+        report = (json.loads(args.report.read_text(encoding="utf-8-sig"))
+                  if args.report is not None else None)
+        action = "acknowledge" if args.acknowledge else "revoke" if args.revoke_acknowledgement else None
+        eligible, active, events = manage_acknowledgements(
+            args.acknowledgements, report, today, action, (args.target, args.date), args.reason)
+        view = {"eligible_unacknowledged": sorted(eligible - active),
+                "active_acknowledgements": sorted(active), "history": events}
+        if report is not None:
+            state, subject, _ = shared_report_summary(report, today, acknowledged=eligible & active)
+            view.update(raw_status=report["status"], backup_alert_status=state,
+                        backup_alert_subject=subject, scope="Backup findings only; other local health checks still apply to email")
+        print(json.dumps(view, indent=2))
         return
     if args.setup:
         if not all((args.smtp_host, args.username, args.sender, args.recipient)):
@@ -502,9 +787,19 @@ def main():
     else:
         if args.report is None:
             parser.error("--send requires --report")
+        acknowledged, ack_error, report = set(), False, None
+        if not args.watchdog_error:
+            try:
+                report = json.loads(args.report.read_text(encoding="utf-8-sig"))
+                if isinstance(report, dict) and report.get("schema") == "cobble.backup-watchdog.v1":
+                    eligible, active, _ = manage_acknowledgements(args.acknowledgements, report, today)
+                    acknowledged = eligible & active
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                ack_error = True
+                acknowledged = set()
         _, subject, body = report_summary(
-            args.report, datetime.now().astimezone().date().isoformat(),
-            forced_warning=args.watchdog_error, local_health=collect_local_health(),
+            args.report, today, forced_warning=args.watchdog_error, local_health=collect_local_health(),
+            acknowledged=acknowledged, acknowledgement_error=ack_error, report_data=report,
         )
     send_mail(cfg, subject, body)
 
@@ -516,3 +811,4 @@ if __name__ == "__main__":
         # Never echo a credential, mail body or provider exception message.
         print(f"BACKUP HEARTBEAT ERROR: {type(exc).__name__}", file=sys.stderr)
         sys.exit(3)
+
