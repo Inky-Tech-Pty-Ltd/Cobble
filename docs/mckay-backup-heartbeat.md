@@ -171,3 +171,26 @@ invokes the watchdog.
 - **Still open:** rebuild of a running replacement-host Cobble service and
   independent off-machine monitoring. An OK email remains a local-provider
   verdict, not a daily download-and-restore proof.
+
+## Multiple heartbeat recipients
+
+The existing single-address `recipient` configuration remains valid; new
+configurations may store a list in the same field. Supply `--recipient` once
+per bare mailbox address during setup. To change an existing sender without
+re-entering the SMTP password (after deploying the reviewed sender):
+
+```bash
+python3 ~/.local/bin/send_mckay_backup_heartbeat.py --set-recipients \
+  --recipient OPERATOR_ADDRESS --recipient OTHER_CHAIR_ADDRESS
+python3 ~/.local/bin/send_mckay_backup_heartbeat.py --test-mail
+```
+
+Make a private copy of `backup-heartbeat.json` before changing it so that both
+configuration and sender can be rolled back together. `--set-recipients`
+validates and atomically replaces the complete list, preserves other settings,
+and does not access the password, send mail or change scheduled tasks. Only
+explicitly authorised mailbox addresses should be entered: reports contain
+operational health metadata, not corpus contents. Verify delivery at **each**
+recipient's inbox independently. A partially refused SMTP delivery is an
+error, even when some recipients were accepted; do not blindly retry. A receiver
+being sent the report does not imply it has read it or acted on it.
