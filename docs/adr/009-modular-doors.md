@@ -42,6 +42,23 @@ be approached through more than one Door.**
 - The receiving Room governs what an admitted participant may see, say
   or do. A Door cannot confer authority beyond its delegation.
 
+### Doors admit; Rooms authorise.
+
+| Layer | Question | Who can withdraw it? |
+| --- | --- | --- |
+| Transport | Which peer connected? | The Door operator can remove a certificate. |
+| Admission | Under which grant was the entrant admitted? | The issuing Room can revoke an invitation or token. |
+| Authority | What may the entrant do here? | The Room can change permissions under its standing orders. |
+
+Each can be withdrawn independently. The Room issues and verifies its own
+Room credentials. A Door cannot mint them. A transport peer name alone
+proves neither a seat nor the identity of the person using it.
+
+Doors should share a minimal audit format recording the admission decision,
+peer, route, outcome and a non-secret grant reference where available.
+Never record bearer tokens. A transport log alone cannot attest to the
+Room's decision.
+
 ## Consequences
 
 The receiving Room must be able to distinguish the authority exercised
@@ -65,7 +82,11 @@ That demonstrated continuity for one entrant. Multiple peers on one
 gateway and independently governed Doors into one Room remain design
 requirements to test.
 
-## Open question
+## Open questions
+
+How can the Room recognise the same principal arriving through different
+Doors with different credentials? Until that link exists, blocking a single
+credential cannot guarantee a Room-wide exclusion.
 
 May one Door serve several destination Rooms? Leave this open until a
 concrete case establishes how each Room delegates and withdraws authority.
