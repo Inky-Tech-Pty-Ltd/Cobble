@@ -6,6 +6,9 @@ verify certificates and pin the exact peer certificate. No ambient proxies,
 redirects, retries, discovery, operator routes or supplier access.
 """
 import argparse
+import base64
+import logging
+from pathlib import Path
 import hashlib
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,11 +42,56 @@ def check_pin(sock, pin):
         raise ssl.SSLError("Peer certificate mismatch")
 
 
+class PeerSet:
+    """Gateway trust snapshot with live withdrawal of named pins."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.initial, self.bundle = self.read()
+
+    def read(self):
+        pins = {}
+        names = set()
+        certificates = []
+        validator = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        for line in self.path.read_text(encoding="ascii").splitlines():
+            if not line.strip():
+                continue
+            name, filename = line.split(maxsplit=1)
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", name) or name in names:
+                raise ValueError("Invalid or duplicate peer name")
+            pem = (self.path.parent / filename).read_text(encoding="ascii").strip()
+            match = re.fullmatch(
+                r"-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=\s]+)-----END CERTIFICATE-----",
+                pem)
+            if not match:
+                raise ValueError("Expected one public certificate")
+            der = base64.b64decode("".join(match[1].split()), validate=True)
+            validator.load_verify_locations(cadata=der)
+            digest = hashlib.sha256(der).hexdigest()
+            if digest in pins:
+                raise ValueError("Duplicate peer certificate")
+            pins[digest] = name
+            names.add(name)
+            certificates.append(pem)
+        if not pins:
+            raise ValueError("Empty peer set")
+        return pins, "\n".join(certificates) + "\n"
+
+    def check_current(self, digest, name):
+        current, _ = self.read()
+        if name == "-" or current.get(digest) != name:
+            raise ssl.SSLError("Unrecognised or withdrawn peer")
+
+
 def tls_context(mode, cert, key, trust):
     if mode == "gateway":
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.verify_mode = ssl.CERT_REQUIRED
-        context.load_verify_locations(cafile=trust)
+        if isinstance(trust, PeerSet):
+            context.load_verify_locations(cadata=trust.bundle)
+        else:
+            context.load_verify_locations(cafile=trust)
     else:
         context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=trust)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -56,7 +104,9 @@ class BridgeServer(ThreadingHTTPServer):
     request_queue_size = 16
 
     def __init__(self, address, *, mode, target_host, target_port, context, pin):
-        if mode not in ("gateway", "relay") or not PIN.fullmatch(pin):
+        if mode not in ("gateway", "relay") or not (
+                (mode == "gateway" and isinstance(pin, PeerSet)) or
+                (isinstance(pin, str) and PIN.fullmatch(pin))):
             raise ValueError("Explicit mode and certificate pin required")
         if mode == "relay" and address[0] != "127.0.0.1":
             raise ValueError("Relay must listen on loopback")
@@ -82,22 +132,39 @@ class BridgeServer(ThreadingHTTPServer):
 
     def process_request_thread(self, request, address):
         active = request
+        named = isinstance(self.pin, PeerSet)
+        peer = "-"
         try:
             request.settimeout(TIMEOUT)
             if self.mode == "gateway":
                 active = self.context.wrap_socket(request, server_side=True)
-                check_pin(active, self.pin)
+                if named:
+                    digest = hashlib.sha256(active.getpeercert(binary_form=True)).hexdigest()
+                    peer = self.pin.initial.get(digest, "-")
+                    self.pin.check_current(digest, peer)
+                else:
+                    check_pin(active, self.pin)
             super().process_request_thread(active, address)
-        except (OSError, ValueError):
+        except (OSError, ValueError, OverflowError):
             self.shutdown_request(active)
         finally:
             self.slots.release()
+            if named:
+                logging.getLogger(__name__).info(
+                    "door peer=%s route=%s status=%s", peer,
+                    getattr(active, "audit_route", "-"),
+                    getattr(active, "audit_status", "refused"))
 
     def handle_error(self, request, client_address):
         pass  # Do not emit tokens, payloads or peer metadata in tracebacks.
 
 
 class Handler(BaseHTTPRequestHandler):
+    def send_response(self, code, message=None):
+        if isinstance(self.server.pin, PeerSet):
+            self.connection.audit_status = int(code)
+        super().send_response(code, message)
+
     def log_message(self, fmt, *args):
         pass
 
@@ -138,6 +205,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Sec-Fetch-Site") is not None:
                 self.fail(403)
                 return
+        if isinstance(server.pin, PeerSet):
+            self.connection.audit_route = self.path  # Exact ROUTES match above.
         headers = {}
         if kind == "peer":
             if (self.headers.get_all("X-Cobble-Peer") != ["pilot-5b"]
@@ -213,17 +282,30 @@ def main():
     parser.add_argument("--target-port", type=int, required=True)
     parser.add_argument("--cert", required=True)
     parser.add_argument("--key", required=True)
-    parser.add_argument("--peer-cert", required=True,
+    peers = parser.add_mutually_exclusive_group(required=True)
+    peers.add_argument("--peer-cert",
                         help="Verified out-of-band public certificate of the one authorised peer")
+    peers.add_argument("--peer-set", help="Gateway only: one NAME CERT_PATH per line")
     args = parser.parse_args()
+    if args.peer_set is not None and args.mode != "gateway":
+        parser.error("--peer-set requires gateway mode")
     if not all(1024 <= p <= 65535 for p in (args.port, args.target_port)):
         parser.error("Use non-privileged explicit ports")
     if args.mode == "gateway" and args.port == args.target_port:
         parser.error("Gateway and local guest port must differ")
-    context = tls_context(args.mode, args.cert, args.key, args.peer_cert)
+    if args.peer_set is not None:
+        logging.basicConfig(level=logging.INFO)
+        try:
+            pin = trust = PeerSet(args.peer_set)
+        except (OSError, ValueError, OverflowError):
+            parser.error("Cannot load peer set")
+    else:
+        trust = args.peer_cert
+        pin = certificate_pin(trust)
+    context = tls_context(args.mode, args.cert, args.key, trust)
     with BridgeServer((args.listen, args.port), mode=args.mode,
                       target_host=args.target_host, target_port=args.target_port,
-                      context=context, pin=certificate_pin(args.peer_cert)) as server:
+                      context=context, pin=pin) as server:
         print(f"Guest-only {args.mode}: {args.listen}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
