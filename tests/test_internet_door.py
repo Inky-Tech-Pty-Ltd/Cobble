@@ -1,6 +1,7 @@
 """Offline real-TLS tests; no external network or intelligence calls."""
 import importlib.util
 import json
+import logging
 import http.client
 from pathlib import Path
 import shutil
@@ -17,7 +18,7 @@ from cobble.peer_door import PeerPostOutcomeUnknown
 from cobble.snug_live import LiveChatService
 
 from cobble.instance_identity import provision
-from cobble.internet_door import BridgeServer, certificate_pin, tls_context
+from cobble.internet_door import BridgeServer, PeerSet, certificate_pin, tls_context
 from cobble.invitation_inbox import InvitationInbox
 from cobble.local_search import build
 
@@ -95,6 +96,57 @@ class InternetDoorTest(unittest.TestCase):
             "Origin": f"http://127.0.0.1:{self.app.server_port}"})
         self.assertEqual(status, 200, result)
         return result
+
+    def test_named_gateway(self):
+        path = self.root / "peers"
+        both = "Puck guest.pem\nRos other.pem\n"
+        for invalid in ("", "bad", "Puck host.key", both + "Puck host.pem",
+                        both + "Duplicate guest.pem"):
+            path.write_text(invalid)
+            with self.assertRaises(ValueError):
+                PeerSet(path)
+        path.write_text(both)
+        peers = PeerSet(path)
+        gateway = BridgeServer(
+            ("127.0.0.1", 0), mode="gateway", target_host="127.0.0.1",
+            target_port=self.app.guest_server.server_port,
+            context=tls_context("gateway", *self.host_cert, peers), pin=peers)
+        self.start(gateway)
+        third = self.cert("third")
+        token = "SECRET" * 8
+
+        def request(pair, route="/api/guest/identity"):
+            ctx = tls_context("relay", *pair, self.host_cert[0])
+            return self.call(gateway.server_port, route, context=ctx, headers={
+                "X-Cobble-Peer": "pilot-5b", "X-Cobble-Room-Token": token})[0]
+
+        def refused(pair):
+            with self.assertRaises((OSError, http.client.RemoteDisconnected)):
+                request(pair)
+
+        with self.assertLogs("cobble.internet_door", logging.INFO) as log:
+            self.assertEqual(request(self.guest_cert), 200)
+            self.assertEqual(request(self.other_cert), 200)
+            self.assertEqual(request(self.other_cert, "/" + token), 404)
+            refused(third)
+            path.write_text("Ros other.pem\nNew third.pem\n")
+            refused(self.guest_cert)
+            self.assertEqual(request(self.other_cert), 200)
+            refused(third)
+            path.write_text("Renamed other.pem\n")
+            refused(self.other_cert)
+            for invalid in ("", both + "bad", both + "Bad host.key"):
+                path.write_text(invalid)
+                refused(self.guest_cert)
+                refused(self.other_cert)
+            path.unlink()
+            refused(self.other_cert)
+        audit = "\n".join(log.output)
+        self.assertNotIn(token, audit)
+        for name in ("Puck", "Ros"):
+            self.assertIn(f"peer={name} route=/api/guest/identity status=200", audit)
+        self.assertIn("peer=Ros route=- status=404", audit)
+        self.assertIn("peer=Puck route=- status=refused", audit)
 
     def test_invite_accept_read_post_revoke(self):
         self.operator("/api/live/post", {"room_id": "default", "text": "Synthetic agenda"})
