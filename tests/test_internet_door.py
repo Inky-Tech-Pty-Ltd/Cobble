@@ -97,6 +97,17 @@ class InternetDoorTest(unittest.TestCase):
         self.assertEqual(status, 200, result)
         return result
 
+    def test_one_request_per_connection(self):
+        # Withdrawal is checked per connection; keep-alive would weaken it.
+        from cobble.internet_door import Handler
+        self.assertEqual(Handler.protocol_version, "HTTP/1.0")
+
+    def test_peer_filename_trailing_space(self):
+        path = self.root / "peers"
+        path.write_text("Puck guest.pem   \nRos other.pem\t\n")
+        peers = PeerSet(path)
+        self.assertEqual(sorted(peers.initial.values()), ["Puck", "Ros"])
+
     def test_named_gateway(self):
         path = self.root / "peers"
         both = "Puck guest.pem\nRos other.pem\n"
