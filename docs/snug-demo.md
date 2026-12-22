@@ -137,16 +137,34 @@ The initial commercial design intends to permit redistribution, including
 at zero price, and modification and resale at independently chosen prices,
 subject to the actual applicable licence and third-party rights. This is a
 design intention, not a new legal licence. It does not convey private
-memories or rights to other people's material. The prototype navigation is
-a navigable prototype: no licence registry, publishing endpoint, or payment
-mechanism is installed by opening it.
+memories or rights to other people's material. No public licence registry, publishing endpoint or payment mechanism
+is installed by opening it.
 
-##### License: Memes are self-sovereign.
+##### Licence
 
-The first child room is named **License: Memes are self-sovereign.** It
-contains the principle only, not an operative legal instrument. This
-sidebar hierarchy is a presentation prototype, not yet a persisted room
-serialization or a filesystem-backed room registry.
+The Licence Room presents three existing Rooms on its table:
+
+- `LICENSE.md`
+- `LICENSE-APACHE-2.0`
+- `LICENSE-CC-BY-SA-4.0`
+
+These are the actual repository files, not imported copies or newly
+serialized Cobble Rooms. Files and folders may be recognised as Rooms
+at their existing filesystem locations.
+
+The local operator can enter each Room and read its current contents.
+The reading endpoint admits only these three named files from the
+running repository checkout. Symlinks and non-ordinary files are refused.
+The reader displays a SHA-256 fingerprint and indicates changes observed
+between visits within the current browser session.
+
+This is read-only recognition, not publication or a grant of new rights.
+Changes to the licence files remain governed by the repository's existing
+processes. General filesystem navigation, writing, native application
+opening and Star Credential issuance are not implemented here.
+
+The earlier principle, "Memes are self-sovereign", remains part of the
+project's recorded design history.
 
 #### Calendar
 

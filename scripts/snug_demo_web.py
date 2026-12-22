@@ -4,6 +4,8 @@ Live supplier access is explicit, per-supplier, and uses the shared private
 conversation ledger; keys remain only in local server process memory.
 """
 import argparse
+import hashlib
+import stat
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -188,6 +190,37 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                                  "source": "github", "instance": identity,
                                  "operator_name": operator_name,
                                  "legacy_puck_bridge": legacy_bridge})
+            elif urlsplit(self.path).path == "/api/licence":
+                try:
+                    query = parse_qs(urlsplit(self.path).query,
+                                     keep_blank_values=True)
+                    allowed = {
+                        "LICENSE.md",
+                        "LICENSE-APACHE-2.0",
+                        "LICENSE-CC-BY-SA-4.0",
+                    }
+                    if (set(query) != {"name"}
+                            or len(query["name"]) != 1
+                            or query["name"][0] not in allowed):
+                        raise ValueError("Unknown licence Room")
+                    name = query["name"][0]
+                    root = STATIC.parents[2]
+                    fd = os.open(root / name,
+                                 os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                    with os.fdopen(fd, "rb") as stream:
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise ValueError("Not an ordinary file")
+                        raw = stream.read(131073)
+                    if len(raw) > 131072:
+                        raise ValueError("Licence file exceeds reading limit")
+                    self.reply(200, {
+                        "name": name,
+                        "path": name,
+                        "sha256": hashlib.sha256(raw).hexdigest(),
+                        "text": raw.decode("utf-8"),
+                    })
+                except (ValueError, OSError):
+                    self.reply(400, {"error": "Licence Room unavailable"})
             elif self.path == "/api/town-square":
                 try:
                     self.reply(200, town_square.read())

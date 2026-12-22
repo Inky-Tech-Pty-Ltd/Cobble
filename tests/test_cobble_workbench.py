@@ -56,16 +56,22 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_licences_and_reject_are_outside_membrane(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        self.assertRegex(spine, r'(?s)id="licences-menu".*?data-screen="licences".*?id="licence-memes".*?</details>\s*<button class="nav-item" data-screen="reject".*?</button>\s*<div class="membrane-nav-group"')
+        self.assertRegex(spine, r'(?s)id="licences-menu".*?data-screen="licences".*?id="licence".*?</details>\s*<button class="nav-item" data-screen="reject".*?</button>\s*<div class="membrane-nav-group"')
         self.assertIn("licences:'Licences'", self.page)
-        self.assertIn("'senses','licences','licence-memes','reject','delete','memories'", self.page)
+        self.assertIn("'senses','licences','licence','licence-file','reject','delete','memories'", self.page)
         screen = self.page.split('id="screen-licences"', 1)[1].split('</section>', 1)[0]
-        self.assertIn("Draft licence rooms", screen)
-        self.assertIn("License: Memes are self-sovereign.", spine)
-        self.assertIn("$('licence-memes').onclick=()=>setScreen('licence-memes')", self.page)
-        room = self.page.split('id="screen-licence-memes"', 1)[1].split('</section>', 1)[0]
-        self.assertIn("Memes are self-sovereign.", room)
-        self.assertIn("Legal terms have not yet been adopted", room)
+        self.assertIn("Licence rooms", screen)
+        self.assertIn("Licence", spine)
+        self.assertIn("$('licence').onclick=()=>setScreen('licence')", self.page)
+        room = self.page.split('id="screen-licence"', 1)[1].split('</section>', 1)[0]
+        for name in ("LICENSE.md", "LICENSE-APACHE-2.0",
+                     "LICENSE-CC-BY-SA-4.0"):
+            self.assertIn(f'data-licence="{name}"', room)
+        self.assertIn('aria-label="Rooms on the table"', room)
+        self.assertIn('id="screen-licence-file"', self.page)
+        self.assertIn("fetch('/api/licence?name='", self.page)
+        self.assertIn(".textContent=room.text", self.page)
+        self.assertIn("Changed since last visit", self.page)
         self.assertIn("neither publishes private material nor grants new rights", screen)
 
     def test_calendar_is_a_navigable_placeholder(self):

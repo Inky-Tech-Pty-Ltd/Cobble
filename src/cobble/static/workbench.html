@@ -463,6 +463,29 @@ button{color:inherit}
 .meeting-current-marker{flex:0 0 8px;width:8px;align-self:center;display:grid;place-items:center}
 .meeting-current-marker::before{content:'';display:block;width:5px;height:5px;border-radius:50%;background:transparent}
 .meeting-nav-row.current-meeting .meeting-current-marker::before{background:#47677d}
+
+.licence-table {
+ display:flex; flex-wrap:wrap; gap:16px;
+ padding:24px; border:1px solid #ccd5dc;
+ border-radius:12px; background:#edf2f6;
+}
+.licence-room {
+ display:flex; align-items:center; gap:9px;
+ padding:14px; border:1px solid #bdcbd5;
+ border-radius:8px; background:white;
+ color:var(--membrane-ink); cursor:pointer;
+ text-align:left; overflow-wrap:anywhere;
+}
+.licence-room:hover {background:#f7fbff}
+#licence-file-text {
+ white-space:pre-wrap; overflow-wrap:anywhere;
+ font-size:.88rem; line-height:1.6;
+}
+.licence-fingerprint {
+ font-size:.72rem; color:var(--muted);
+ overflow-wrap:anywhere;
+}
+
 </style>
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
 </head>
@@ -505,7 +528,7 @@ button{color:inherit}
         <details id="licences-menu" class="town-tree">
           <summary id="licences-toggle" class="nav-item" data-screen="licences" aria-label="Licences" title="Licences"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Licences</span></summary>
           <div class="town-children" aria-label="Licence rooms">
-            <button type="button" class="town-leaf" id="licence-memes" data-screen="licence-memes">License: Memes are self-sovereign.</button>
+            <button type="button" class="town-leaf" id="licence" data-screen="licence">Licence</button>
           </div>
         </details>
         <button class="nav-item" data-screen="reject"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Reject</span></button>
@@ -624,15 +647,27 @@ button{color:inherit}
       <section class="screen" id="screen-licences" aria-label="Licences">
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">A Window onto the terms under which this Cobble instance offers rooms and other artefacts.</p>
-          <div class="info-row"><span>Draft licence rooms</span><button type="button" class="link" id="licence-memes-open">License: Memes are self-sovereign.</button></div>
+          <div class="info-row"><span>Licence rooms</span><button type="button" class="link" id="licence-open">Licence</button></div>
           <p class="pane-intro">Licences are intended to be independently published, versioned rooms. The applicable licence and provenance travel with the artefact. Opening this page neither publishes private material nor grants new rights. No licence registry or public Window is implemented here yet.</p>
         </div></div>
       </section>
-      <section class="screen" id="screen-licence-memes" aria-label="License: Memes are self-sovereign.">
+      <section class="screen" id="screen-licence" aria-label="Licence">
         <div class="content-pane"><div class="reading">
-          <p class="pane-intro">Draft licence room · principle only</p>
-          <h2 class="section-title">Memes are self-sovereign.</h2>
-          <p>Legal terms have not yet been adopted. This prototype room does not grant or alter any rights.</p>
+          <h2 class="section-title">Table</h2>
+          <div class="licence-table" aria-label="Rooms on the table">
+            <button type="button" class="licence-room" data-licence="LICENSE.md">LICENSE.md</button>
+            <button type="button" class="licence-room" data-licence="LICENSE-APACHE-2.0">LICENSE-APACHE-2.0</button>
+            <button type="button" class="licence-room" data-licence="LICENSE-CC-BY-SA-4.0">LICENSE-CC-BY-SA-4.0</button>
+          </div>
+        </div></div>
+      </section>
+      <section class="screen" id="screen-licence-file" aria-label="Licence file Room">
+        <div class="content-pane"><div class="reading">
+          <button type="button" class="link" id="licence-back">‹ Licence</button>
+          <h2 class="section-title" id="licence-file-name"></h2>
+          <p class="pane-intro" id="licence-file-status" aria-live="polite"></p>
+          <pre id="licence-file-text"></pre>
+          <p class="licence-fingerprint" id="licence-file-hash"></p>
         </div></div>
       </section>
       <section class="screen" id="screen-calendar" aria-label="Calendar">
@@ -899,7 +934,7 @@ $('participants-toggle').onclick=()=>setParticipantsCollapsed(!participantsRail.
 function renderHumanSeats(){
  const seats=$('human-seat-list');seats.replaceChildren();
  const people=[...new Set(turns.filter(t=>t.provider==='operator'&&t.speaker&&t.speaker!==operatorName).map(t=>t.speaker))];
- if(!people.length){const note=make('span','No other humans at this table');note.className='human-seat-empty';seats.append(note);return}
+ if(!people.length){const note=make('span','No other intelligences at the table');note.className='human-seat-empty';seats.append(note);return}
  for(const person of people){const seat=make('div',person);seat.className='human-seat';seat.setAttribute('role','listitem');seats.append(seat)}
 }
 /* Danger highlighting is attached to the editor being used, never the Door's existence. */
@@ -1002,7 +1037,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('meeting-options').hidden){showMeetingOptions(false);$('meeting-more').focus()}
 });
 function setScreen(name){
- if(!['senses','licences','licence-memes','reject','delete','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','calendar','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
+ if(!['senses','licences','licence','licence-file','reject','delete','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','calendar','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
  currentScreen=name;
  syncDangerEditing();
  renderPeerMeetingList();
@@ -1012,8 +1047,8 @@ function setScreen(name){
   const on=el.dataset.screen===name||(el.dataset.screen==='meetings'&&['meeting-index','external'].includes(name));el.classList.toggle('active',on);
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
- if(name==='licence-memes'){$('licences-menu').open=true;$('licence-memes').setAttribute('aria-current','true');}else $('licence-memes').removeAttribute('aria-current');
- const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence-memes':'License: Memes are self-sovereign.',reject:'Reject',delete:'Delete',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
+ if(['licence','licence-file'].includes(name)){$('licences-menu').open=true;$('licence').setAttribute('aria-current','true');}else $('licence').removeAttribute('aria-current');
+ const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence':'Licence',reject:'Reject',delete:'Delete',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
@@ -1037,9 +1072,42 @@ const folderTemplate=$('villages-toggle').querySelector('.folder-icon');
 const folderGlyph=()=>folderTemplate.cloneNode(true);
 for(const label of document.querySelectorAll('#market-offers>summary,#market-wishlist>summary,#furniture-windows-menu>summary'))label.prepend(folderGlyph());
 for(const leaf of document.querySelectorAll('.village-kind'))leaf.prepend(folderGlyph());
-$('licence-memes').prepend(folderGlyph());
-$('licence-memes').onclick=()=>setScreen('licence-memes');
-$('licence-memes-open').onclick=()=>{if(sidebar.classList.contains('collapsed'))collapse(false);setScreen('licence-memes');};
+$('licence').prepend(folderGlyph());
+$('licence').onclick=()=>setScreen('licence');
+let licenceReadSequence=0;
+const licenceSeenHashes=new Map();
+async function openLicenceFile(name){
+ const sequence=++licenceReadSequence;
+ setScreen('licence-file');
+ $('page-title').textContent=name;
+ document.title='Cobble · '+name;
+ $('licence-file-name').textContent=name;
+ $('licence-file-status').textContent='Reading Room…';
+ $('licence-file-text').textContent='';
+ $('licence-file-hash').textContent='';
+ try{
+  const response=await fetch('/api/licence?name='+encodeURIComponent(name),{cache:'no-store'});
+  if(!response.ok)throw new Error('Licence Room unavailable');
+  const room=await response.json();
+  if(sequence!==licenceReadSequence||currentScreen!=='licence-file')return;
+  const previous=licenceSeenHashes.get(name);
+  $('licence-file-text').textContent=room.text;
+  $('licence-file-hash').textContent='SHA-256: '+room.sha256;
+  $('licence-file-status').textContent=previous&&previous!==room.sha256?
+   'Read-only · Changed since last visit':'Read-only · Repository file';
+  licenceSeenHashes.set(name,room.sha256);
+ }catch(error){
+  if(sequence===licenceReadSequence&&currentScreen==='licence-file')
+   $('licence-file-status').textContent=error.message;
+ }
+}
+for(const button of document.querySelectorAll('[data-licence]')){
+ button.prepend(folderGlyph());
+ button.onclick=()=>openLicenceFile(button.dataset.licence);
+}
+$('licence-back').onclick=()=>setScreen('licence');
+
+$('licence-open').onclick=()=>{if(sidebar.classList.contains('collapsed'))collapse(false);setScreen('licence');};
 $('furniture-current-windows').onclick=()=>setScreen('membrane-windows');
 $('furniture-window-templates').onclick=()=>{
  setScreen('furniture');$('furniture-windows-menu').open=true;$('furniture-windows').open=true;
