@@ -1,9 +1,9 @@
 # ADR-009: Doors as modular, composable institutions of admission
 
 **Date:** 21 December 2026 (Sydney)  
-**Status:** Proposed for review  
+**Status:** Accepted (Joe, 22 December 2026)  
 **Project:** Cobble  
-**Related:** [ADR-005 — admission to the Prototype](005-ticket-opens-the-door.md), [ADR-006 — a room furnished with rooms](006-cobble-is-a-room-furnished-with-rooms.md), [proposed ADR-008 — hosting and authority](https://github.com/Inky-Tech-Pty-Ltd/Cobble/pull/172)
+**Related:** [ADR-005 — admission to the Prototype](005-ticket-opens-the-door.md), [ADR-006 — a room furnished with rooms](006-cobble-is-a-room-furnished-with-rooms.md), [ADR-008 — a host is a landlord, not an authority](008-a-host-is-a-landlord-not-an-authority.md)
 
 ## Context
 
@@ -74,13 +74,18 @@ exclusion must hold whichever Door an entrant approaches.
 
 ## Implementation boundary
 
-The current [Internet Door](../../src/cobble/internet_door.py) gateway
-pins one peer certificate. On 21 December, after Joe's Cobble moved from
-Loch to McKay and the transport credentials changed, Puck used an existing
-delegated invitation to read *The cost of democracy* from Spion Kopje.
-That demonstrated continuity for one entrant. Multiple peers on one
-gateway and independently governed Doors into one Room remain design
-requirements to test.
+The [Internet Door](../../src/cobble/internet_door.py) gateway now admits
+multiple named peers ([#174](https://github.com/Inky-Tech-Pty-Ltd/Cobble/pull/174),
+21 December). Each peer has its own certificate. Withdrawing one refuses its
+next connection without affecting the others, adding a peer requires a
+deliberate restart, and the audit records peer names, never tokens. On
+22 December Puck (from Spion Kopje) and Rosalind (from Loch) both entered
+Joe's Room on McKay through that one gateway.
+
+That proves *several independently authenticated entrants through one Door*.
+It does not yet prove *several independently governed Doors into one Room*,
+which remains a design requirement to test, nor binding Room tokens to
+particular peers ([#175](https://github.com/Inky-Tech-Pty-Ltd/Cobble/issues/175)).
 
 ## Open questions
 
