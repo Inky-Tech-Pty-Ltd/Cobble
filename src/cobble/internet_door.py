@@ -58,6 +58,7 @@ class PeerSet:
             if not line.strip():
                 continue
             name, filename = line.split(maxsplit=1)
+            filename = filename.strip()
             if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", name) or name in names:
                 raise ValueError("Invalid or duplicate peer name")
             pem = (self.path.parent / filename).read_text(encoding="ascii").strip()
@@ -160,6 +161,11 @@ class BridgeServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    # One request per connection, on purpose. Named-peer withdrawal is checked
+    # when a connection is accepted, so keep-alive (HTTP/1.1) would let a
+    # withdrawn peer keep using a connection it already holds.
+    protocol_version = "HTTP/1.0"
+
     def send_response(self, code, message=None):
         if isinstance(self.server.pin, PeerSet):
             self.connection.audit_status = int(code)
@@ -294,7 +300,7 @@ def main():
     if args.mode == "gateway" and args.port == args.target_port:
         parser.error("Gateway and local guest port must differ")
     if args.peer_set is not None:
-        logging.basicConfig(level=logging.INFO)
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
         try:
             pin = trust = PeerSet(args.peer_set)
         except (OSError, ValueError, OverflowError):
