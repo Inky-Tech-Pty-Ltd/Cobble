@@ -125,6 +125,46 @@ instance boundary.
 
 ### Workspace navigation
 
+#### Licences
+
+The **Licences** entry sits below Senses and above Reject, outside the Membrane.
+A licence is conceived as a Window onto the terms under which an artefact
+(room, furniture, or the app itself) is offered. Licences may be competing
+rooms with their own provenance and versions, rather than a universal
+licensing policy prescribed by Cobble.
+
+The initial commercial design intends to permit redistribution, including
+at zero price, and modification and resale at independently chosen prices,
+subject to the actual applicable licence and third-party rights. This is a
+design intention, not a new legal licence. It does not convey private
+memories or rights to other people's material. The prototype navigation is
+a navigable prototype: no licence registry, publishing endpoint, or payment
+mechanism is installed by opening it.
+
+##### License: Memes are self-sovereign.
+
+The first child room is named **License: Memes are self-sovereign.** It
+contains the principle only, not an operative legal instrument. This
+sidebar hierarchy is a presentation prototype, not yet a persisted room
+serialization or a filesystem-backed room registry.
+
+#### Calendar
+
+**Calendar** sits below Furniture and immediately above My meetings, inside the
+Membrane. It opens an empty prototype room; no scheduling, external calendar
+connection or event storage is implemented yet.
+
+#### Reject and Delete
+
+**Reject** sits immediately outside the Membrane, below Licences; **Delete**
+is the last entry in the ordered sidebar, below Memories. They are verbs:
+Reject is for objects not admitted across this membrane, and Delete is for
+objects previously admitted. The initial rooms are empty navigable prototypes,
+not disposal controls. Future Reject piles and Bins may have distinct standing
+orders for retention, restoration and eventual destruction. Drag and drop,
+validation of admission state, restoration, policy persistence and purge
+remain open in #139. Opening either room does not change any stored data.
+
 #### Membrane
 
 **Furniture is the catalogue; Membrane is the installation.** The Membrane
