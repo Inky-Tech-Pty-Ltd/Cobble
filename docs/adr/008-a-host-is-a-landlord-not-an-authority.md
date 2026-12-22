@@ -1,7 +1,7 @@
 # ADR-008: A host is a landlord, not an authority
 
 **Date:** 20 December 2026  
-**Status:** Proposed  
+**Status:** Accepted (Joe, 22 December 2026)  
 **Project:** Cobble  
 **Related:** [ADR-002](002-memory-native-membrane-and-social-economy.md), [ADR-005](005-ticket-opens-the-door.md) (point 7), [ADR-006](006-cobble-is-a-room-furnished-with-rooms.md)
 
@@ -21,7 +21,7 @@ which device they hold or which intelligence they're talking to.
 Three ideas had been running together, and they come apart cleanly:
 
 - **Identity:** *Joe's Cobble*. This persists.
-- **Habitat:** the machine that currently hosts it (now McKay). This can change.
+- **Host:** the machine that currently hosts it (now McKay). This can change.
 - **Place of interaction:** wherever its owner opens a client. There can be many.
 
 Email solved a version of this problem: one authoritative mailbox, many
@@ -35,7 +35,7 @@ servers" acting as pseudo-central authorities.
 **A Cobble has one authoritative host at a time, reached from many clients.
 The host is a landlord, never an authority.**
 
-1. **One authoritative host.** At any moment one habitat holds the Cobble's
+1. **One authoritative host.** At any moment one host holds the Cobble's
    memory and answers for it. Replication and failover are deferred, because
    they raise governance questions about conflicting memories and competing
    authorities that we haven't answered yet.
@@ -54,7 +54,7 @@ The host is a landlord, never an authority.**
 5. **The box, not the key.** If anyone ever hosts Cobbles for other people,
    the host should hold the container and not be able to read it. This is a
    direction, not yet a capability.
-6. **Placement follows use.** The habitat should be wherever the Cobble needs
+6. **Placement follows use.** The host should be wherever the Cobble needs
    to be awake and reachable. Choosing a better-placed host is a cheaper
    answer than replication, and should be tried first.
 
@@ -74,6 +74,10 @@ The host is a landlord, never an authority.**
 ## Open questions
 
 - How a client behaves when the host is asleep or offline. Does it show an
-  honest "habitat unreachable" message, or keep a read-only cache?
+  honest "host unreachable" message, or keep a read-only cache?
 - How device keys are issued, listed and revoked from the console.
 - What replication would mean for memory authority, if we ever do it.
+
+## Terminology note
+
+Accepted on 22 December 2026, after the naming session in *Work list 22 December 2026*. There, *habitat* came to mean the enduring entity (for example Snug, Study Inky, Nook Inky), and *host* the machine it currently lives on. This ADR uses *host* in that sense.
