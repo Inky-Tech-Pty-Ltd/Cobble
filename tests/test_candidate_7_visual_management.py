@@ -93,9 +93,25 @@ class Candidate7VisualManagementTests(unittest.TestCase):
 
     def test_root_navigation_uses_stateful_folder_glyphs(self):
         nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        self.assertEqual(nav.count('class="folder-icon"'), 8)
-        self.assertEqual(nav.count('class="folder-closed"'), 8)
-        self.assertEqual(nav.count('class="folder-open"'), 8)
+        import re
+
+        expected = {
+            "Villages", "Cobble markets", "Contacts",
+            "Meetings", "Senses", "Licences", "Reject",
+            "Furniture", "Calendar", "My meetings",
+            "Memories", "Delete",
+        }
+        folders = re.findall(
+            r'<span class="folder-icon"[^>]*>(.*?)</span>'
+            r'\s*<span class="nav-label">([^<]+)</span>',
+            nav, re.DOTALL,
+        )
+        self.assertEqual({label for _, label in folders}, expected)
+        self.assertEqual(len(folders), len(expected))
+        for glyph, label in folders:
+            with self.subTest(folder=label):
+                self.assertEqual(glyph.count('class="folder-closed"'), 1)
+                self.assertEqual(glyph.count('class="folder-open"'), 1)
         self.assertIn('.primary-nav .town-tree[open]>summary .folder-open', self.html)
         self.assertNotIn('.primary-nav .nav-item.active .folder-open', self.html)
         self.assertNotIn('.primary-nav .nav-item.active .folder-closed', self.html)

@@ -638,7 +638,7 @@ button{color:inherit}
           <div id="memory-results" class="results" aria-live="polite"></div>
         </div></div>
       </section>
-      <section class="screen" id="screen-intelligences" aria-label="Intelligences">
+      <section class="screen" id="screen-intelligences" aria-label="Contacts">
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">The configured suppliers are shown here. Credentials, model selection and connection settings remain on McKay; changing the meeting controls below does not change server permissions.</p>
           <div id="intelligence-list"></div>
@@ -1048,7 +1048,7 @@ function setScreen(name){
   if(on)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
  if(['licence','licence-file'].includes(name)){$('licences-menu').open=true;$('licence').setAttribute('aria-current','true');}else $('licence').removeAttribute('aria-current');
- const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence':'Licence',reject:'Reject',delete:'Delete',memories:'Memories',intelligences:'Intelligences',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Cobble markets',villages:'Villages',senses:'Senses',licences:'Licences','licence':'Licence',reject:'Reject',delete:'Delete',memories:'Memories',intelligences:'Contacts',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
