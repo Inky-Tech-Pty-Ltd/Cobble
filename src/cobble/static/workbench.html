@@ -1617,23 +1617,37 @@ $('invite-human').onclick=()=>{
  refreshDoorStatus();
 };
 $('invite-open').onclick=async()=>{
+ // A bearer link must only ever be shown under the seat and Room it admits.
+ const roomId=currentRoomId,seat=guestSeat();
+ $('guest-seat').disabled=true;$('invite-open').disabled=true;$('invite-revoke').disabled=true;
  try{
-  const result=await api('live/rooms/invite',{room_id:currentRoomId,speaker:guestSeat()});
-  $('invite-url').value=result.guest_url;
-  $('invite-status').textContent='Door open until '+result.expires_utc+'. Keep this link private. Reissuing revokes any previous one.';
+  const result=await api('live/rooms/invite',{room_id:roomId,speaker:seat});
   await refreshDoorStatus();
- }catch(error){$('invite-status').textContent=error.message}
+  if(roomId!==currentRoomId||seat!==guestSeat()){
+   $('invite-url').value='';
+   $('invite-status').textContent='An invitation for '+seat+' was issued in a previous meeting view, so its link is not shown here. Return to that meeting and replace it if you need the link.';
+  }else{
+   $('invite-url').value=result.guest_url;
+   $('invite-status').textContent='Door open until '+result.expires_utc+'. Keep this link private. Reissuing revokes any previous one.';
+  }
+ }catch(error){await refreshDoorStatus();if(roomId===currentRoomId&&seat===guestSeat())$('invite-status').textContent=error.message}
+ finally{$('guest-seat').disabled=false;$('invite-open').disabled=false}
 };
 $('invite-copy').onclick=()=>{
  if($('invite-url').value)copyText($('invite-url').value,'Room invitation',$('invite-copy'));
 };
 $('invite-revoke').onclick=async()=>{
+ const roomId=currentRoomId,seat=guestSeat();
+ $('guest-seat').disabled=true;$('invite-open').disabled=true;$('invite-revoke').disabled=true;
  try{
-  const result=await api('live/rooms/revoke',{room_id:currentRoomId,speaker:guestSeat()});
-  $('invite-url').value='';
+  const result=await api('live/rooms/revoke',{room_id:roomId,speaker:seat});
+  if(roomId===currentRoomId&&seat===guestSeat())$('invite-url').value='';
   await refreshDoorStatus();
-  $('invite-status').textContent='Door closed · '+result.revoked_count+' active invitation(s) revoked.';
- }catch(error){$('invite-status').textContent=error.message}
+  if(roomId===currentRoomId&&seat===guestSeat()){
+   $('invite-status').textContent='Door closed · '+result.revoked_count+' active invitation(s) revoked.';
+  }
+ }catch(error){await refreshDoorStatus();if(roomId===currentRoomId&&seat===guestSeat())$('invite-status').textContent=error.message}
+ finally{$('guest-seat').disabled=false;$('invite-open').disabled=false}
 };
 $('invite-close').onclick=()=>$('invite-dialog').close();
 $('view-output').onclick=async()=>{

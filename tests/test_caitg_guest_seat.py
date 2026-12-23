@@ -6,6 +6,8 @@ guest Door must still admit, scope and revoke a CAITG guest.
 """
 import hashlib
 import http.client
+import shutil
+import subprocess
 import importlib.util
 import json
 from datetime import datetime, timedelta, timezone
@@ -16,7 +18,8 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from cobble.instance_identity import (HUMAN_GUEST_SEATS, MEETING_NAMES,
-                                      PILOT_NAMES, room_speakers)
+                                      PILOT_NAMES, load, operator_allowed,
+                                      provision, room_speakers)
 from cobble.local_search import build
 from cobble.meeting_door import MeetingDoor
 from cobble.snug_live import LiveChatService
@@ -34,6 +37,28 @@ class CaitgGuestSeatTests(unittest.TestCase):
         self.assertIn("CAITG", HUMAN_GUEST_SEATS)
         self.assertNotIn("CAITG", PILOT_NAMES)  # never a habitat, host or peer seat
         self.assertIn("CAITG", room_speakers("Joe"))
+
+    def test_caitg_cannot_be_a_habitat_operator(self):
+        """Puck's #186 finding 1: the guest seat is reserved from operator names."""
+        for name in ("CAITG", "caitg", "Caitg"):
+            with self.subTest(name=name):
+                self.assertFalse(operator_allowed(name))
+        with self.assertRaises(ValueError):
+            provision(self.store.parent / "impostor", "Seminar Room", operator_name="CAITG")
+        self.assertFalse((self.store.parent / "impostor").exists())
+        # Sankarshan is a guest elsewhere but legitimately operates his own habitat.
+        self.assertTrue(operator_allowed("Sankarshan"))
+        self.assertTrue(operator_allowed("Joe"))
+
+    def test_existing_identity_forms_still_load(self):
+        """Reserving CAITG changes no existing identity: none names it as operator."""
+        for name, kwargs in (("Joe", {}), ("Sankarshan", {}),
+                             ("Kolkata Snug", {"operator_name": "Sankarshan"}),
+                             ("Study", {"operator_name": "Joe"})):
+            with self.subTest(name=name):
+                store = self.store.parent / name.replace(" ", "-").lower()
+                created = provision(store, name, **kwargs)
+                self.assertEqual(load(store)["instance_id"], created["instance_id"])
 
     def test_registry_written_by_1d260c2_still_loads(self):
         """A CAITG record in the 1d260c2 on-disk format must not corrupt the registry."""
@@ -151,6 +176,66 @@ class CaitgGuestSeatTests(unittest.TestCase):
                 server.shutdown()
                 guest_server.shutdown()
 
+
+class InviteDialogRaceTests(unittest.TestCase):
+    """Puck's #186 finding 2: a bearer link is shown only under its own seat and Room."""
+
+    def test_stale_invite_and_revoke_responses_are_not_shown(self):
+        if not shutil.which("node"):
+            self.skipTest("Node.js required for the browser-function regression")
+        page = (Path(__file__).resolve().parents[1] / "src" / "cobble" / "static"
+                / "workbench.html").read_text(encoding="utf-8")
+        begin = page.index("$('invite-open').onclick=async()=>{")
+        end = page.index("$('invite-close').onclick=", begin)
+        handlers = page[begin:end]
+        harness = r"""
+const nodes={};
+const node=id=>nodes[id]||(nodes[id]={id,value:'',textContent:'',disabled:false});
+const $=id=>node(id);
+node('guest-seat').value='CAITG';
+const guestSeat=()=>$('guest-seat').value;
+let currentRoomId='aaaaaaaaaaaaaaaa', pending=null, refreshes=0;
+async function refreshDoorStatus(){refreshes++}
+function copyText(){}
+function api(route,data){return new Promise((resolve,reject)=>{pending={route,data,resolve,reject}})}
+""" + handlers + r"""
+async function check(){
+ // 1. Room changes while an invitation is being issued: link must not appear.
+ let done=$('invite-open').onclick();
+ if(!$('guest-seat').disabled)throw Error('Seat selector not locked while pending');
+ if(pending.data.room_id!=='aaaaaaaaaaaaaaaa'||pending.data.speaker!=='CAITG')throw Error('Wrong request');
+ currentRoomId='bbbbbbbbbbbbbbbb';
+ pending.resolve({guest_url:'http://127.0.0.1:9/#invite=SECRET-A',expires_utc:'x'});await done;
+ if($('invite-url').value.includes('SECRET'))throw Error('Stale bearer link shown in another Room');
+ if(!$('invite-status').textContent.includes('previous meeting view'))throw Error('No explanation');
+ if($('guest-seat').disabled||$('invite-open').disabled)throw Error('Controls left locked');
+ // 2. Seat changes (programmatically) while pending: link must not appear.
+ done=$('invite-open').onclick();
+ $('guest-seat').value='Sankarshan';
+ pending.resolve({guest_url:'http://127.0.0.1:9/#invite=SECRET-B',expires_utc:'x'});await done;
+ if($('invite-url').value.includes('SECRET'))throw Error('Stale bearer link shown under another seat');
+ // 3. Unchanged view: the link is shown.
+ done=$('invite-open').onclick();
+ pending.resolve({guest_url:'http://127.0.0.1:9/#invite=SECRET-C',expires_utc:'x'});await done;
+ if($('invite-url').value!=='http://127.0.0.1:9/#invite=SECRET-C')throw Error('Current link not shown');
+ // 4. Stale revoke result does not overwrite the current view.
+ $('invite-status').textContent='current';
+ done=$('invite-revoke').onclick();
+ currentRoomId='cccccccccccccccc';
+ pending.resolve({revoked_count:1});await done;
+ if($('invite-status').textContent!=='current')throw Error('Stale revoke result shown');
+ if($('invite-url').value!=='http://127.0.0.1:9/#invite=SECRET-C')throw Error('Stale revoke cleared current link');
+ // 5. Stale error is not shown either.
+ done=$('invite-open').onclick();currentRoomId='dddddddddddddddd';
+ pending.reject(Error('refused'));await done;
+ if($('invite-status').textContent==='refused')throw Error('Stale error shown');
+ if($('guest-seat').disabled)throw Error('Controls left locked after error');
+}
+check().catch(e=>{console.error(e);process.exitCode=1});
+"""
+        result = subprocess.run(["node", "-"], input=harness, capture_output=True,
+                                text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 if __name__ == "__main__":
     unittest.main()
