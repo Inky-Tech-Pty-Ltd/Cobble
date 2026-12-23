@@ -14,12 +14,24 @@ import unicodedata
 # rule 4), never through MCP, an invitation or configuration. Alma (Mistral,
 # Tender to Loch) and Horatio (Qwen, Spion Kopje) joined on 20 Dec 2026 (#163).
 PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind", "Snug", "Alma", "Horatio")
+# Human guests admitted to a meeting Room through a guest invitation. CAITG
+# (Sydney Uni Centre for AI, Trust and Governance) was first admitted on
+# 15 Dec 2026; its meeting and invitation records must stay readable. CAITG
+# is a meeting seat only: it is not in PILOT_NAMES, so it is not a peer seat
+# or invitation-envelope host. (PILOT_NAMES does not limit habitat display
+# names; see RESERVED_SEATS for operator names.)
+HUMAN_GUEST_SEATS = ("Sankarshan", "CAITG")
+MEETING_NAMES = PILOT_NAMES + ("CAITG",)
 # Intelligences and established entities seated in pilot rooms. A habitat's
 # operator may not take one of these names (compared case-insensitively).
+# CAITG is reserved because it is a guest seat, not a habitat operator.
+# Sankarshan is deliberately not reserved: he operates his own habitat
+# (Kolkata) and is also a guest in others. If CAITG ever runs its own Cobble,
+# move it out of this list in the same way.
 # This only avoids the plainest collisions: confusable spellings in other
 # scripts still pass, so presentation must distinguish roles and seats by
 # more than their spelling.
-RESERVED_SEATS = ("Puck", "Rosalind", "Snug", "Alma", "Horatio")
+RESERVED_SEATS = ("Puck", "Rosalind", "Snug", "Alma", "Horatio", "CAITG")
 ID_PATTERN = re.compile(r"[0-9a-f]{32}\Z")
 FILENAME = "cobble-instance.json"
 MAX_NAME = 32
@@ -77,7 +89,7 @@ def legacy_bridge_eligible(identity):
 
 def room_speakers(operator_name):
     """Names that may speak in a room this habitat convenes."""
-    return frozenset(PILOT_NAMES) | {operator_name}
+    return frozenset(MEETING_NAMES) | {operator_name}
 
 
 def _root(store):
