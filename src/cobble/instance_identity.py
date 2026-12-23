@@ -14,6 +14,12 @@ import unicodedata
 # rule 4), never through MCP, an invitation or configuration. Alma (Mistral,
 # Tender to Loch) and Horatio (Qwen, Spion Kopje) joined on 20 Dec 2026 (#163).
 PILOT_NAMES = ("Joe", "Puck", "Sankarshan", "Rosalind", "Snug", "Alma", "Horatio")
+# Human guests admitted to a meeting Room through a guest invitation. CAITG
+# (Sydney Uni Centre for AI, Trust and Governance) was first admitted on
+# 15 Dec 2026; its meeting and invitation records must stay readable. These
+# are meeting seats only, never peer seats, habitats or hosts.
+HUMAN_GUEST_SEATS = ("Sankarshan", "CAITG")
+MEETING_NAMES = PILOT_NAMES + ("CAITG",)
 # Intelligences and established entities seated in pilot rooms. A habitat's
 # operator may not take one of these names (compared case-insensitively).
 # This only avoids the plainest collisions: confusable spellings in other
@@ -77,7 +83,7 @@ def legacy_bridge_eligible(identity):
 
 def room_speakers(operator_name):
     """Names that may speak in a room this habitat convenes."""
-    return frozenset(PILOT_NAMES) | {operator_name}
+    return frozenset(MEETING_NAMES) | {operator_name}
 
 
 def _root(store):

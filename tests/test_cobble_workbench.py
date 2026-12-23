@@ -458,8 +458,8 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         for required in (
             'id="invite-human"', 'id="invite-dialog"', 'id="invite-open"',
             'id="invite-revoke"', 'id="invite-copy"',
-            "api('live/rooms/invite',{room_id:currentRoomId})",
-            "api('live/rooms/revoke',{room_id:currentRoomId})",
+            "api('live/rooms/invite',{room_id:currentRoomId,speaker:guestSeat()})",
+            "api('live/rooms/revoke',{room_id:currentRoomId,speaker:guestSeat()})",
             "This one-room invitation permits its bearer",
             "Local test only:",
             "#invite-human.membrane-cue.door-open{border-left:var(--weight-edge-border)!important}",

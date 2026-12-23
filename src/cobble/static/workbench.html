@@ -714,7 +714,7 @@ button{color:inherit}
           <h2 class="section-title">Meeting Doors</h2>
           <div class="info-row"><span id="door-room-title">Current meeting</span><button type="button" class="link" id="door-return">Return to meeting</button></div>
           <p class="pane-intro">These Doors admit participants to this meeting Room only, not to the host entity's outer membrane. The pilot uses its existing invitation mechanism.</p>
-          <div class="meeting-door-actions"><button type="button" id="invite-human" class="membrane-cue" disabled>Invite Sankarshan</button><button type="button" id="invite-puck" class="membrane-cue" disabled>Invite Puck</button></div>
+          <div class="meeting-door-actions"><button type="button" id="invite-human" class="membrane-cue" disabled>Invite human</button><button type="button" id="invite-puck" class="membrane-cue" disabled>Invite Puck</button></div>
           <div id="peer-invite-controls" hidden>
             <h2 class="section-title">Invite a neighbouring Cobble</h2>
             <label for="peer-seat">Participant</label> <select id="peer-seat"></select>
@@ -846,9 +846,14 @@ button{color:inherit}
 </dialog>
 <dialog id="invite-dialog" class="room-dialog" aria-labelledby="invite-heading">
   <div class="room-dialog-body">
-    <h2 id="invite-heading">Room Door · Sankarshan</h2>
-    <p class="room-dialog-note">This one-room invitation permits its bearer to read this meeting's entire discussion history and post as Sankarshan. It never opens the operator console, private memories or other meetings.</p>
+    <h2 id="invite-heading">Room Door · Human guest</h2>
+    <p class="room-dialog-note">This one-room invitation permits its bearer to read this meeting's entire discussion history and post as the selected guest. It never opens the operator console, private memories or other meetings.</p>
     <p class="room-dialog-note"><strong>Local test only:</strong> this URL works on McKay. Do not share it remotely until we configure authenticated HTTPS for the separate guest port.</p>
+    <label for="guest-seat">Guest seat</label>
+    <select id="guest-seat">
+      <option value="Sankarshan">Sankarshan</option>
+      <option value="CAITG">CAITG</option>
+    </select>
     <label for="invite-url">Invitation URL (shown once when issued)</label>
     <textarea id="invite-url" readonly rows="3" placeholder="Open the Door to generate a link"></textarea>
     <p id="invite-status" class="room-dialog-note" role="status"></p>
@@ -1546,23 +1551,29 @@ $('output-copy').onclick=()=>{
 };
 $('output-close').onclick=()=>$('room-output-dialog').close();
 let doorSnapshot={open:false,arrived:false};
+const guestSeat=()=>$('guest-seat').value;
+$('guest-seat').onchange=()=>{
+ $('invite-url').value='';
+ refreshDoorStatus();
+};
 async function refreshDoorStatus(){
  const roomId=currentRoomId;
+ const speaker=guestSeat();
  try{
-  const response=await fetch('/api/live/rooms/door?room_id='+encodeURIComponent(roomId),{cache:'no-store'});
+  const response=await fetch('/api/live/rooms/door?room_id='+encodeURIComponent(roomId)+'&speaker='+encodeURIComponent(speaker),{cache:'no-store'});
   if(!response.ok)throw Error('Door status unavailable');
   const data=await response.json();
-  if(roomId!==currentRoomId)return;
+  if(roomId!==currentRoomId||speaker!==guestSeat())return;
   doorSnapshot=data;
   $('door-room-title').textContent=currentMeetingTitle;
-  $('invite-human').disabled=operatorName==='Sankarshan';$('invite-puck').disabled=!legacyPuckBridge;
+  $('invite-human').disabled=operatorName===speaker;$('invite-puck').disabled=!legacyPuckBridge;
   $('puck-room-id').textContent=roomId;
   $('puck-room-instructions').hidden=!data.puck?.open;
   const puck=data.puck||{};
   $('invite-puck').classList.toggle('door-open',Boolean(puck.open));
   $('invite-puck').textContent=puck.open?(puck.arrived?'Door: Puck admitted':'Door: awaiting Puck'):'Invite Puck';
   $('invite-human').classList.toggle('door-open',Boolean(data.open));
-  $('invite-human').textContent=data.open?(data.arrived?'Door: invitation used':'Door: awaiting guest'):'Invite Sankarshan';
+  $('invite-human').textContent=data.open?(data.arrived?'Door: invitation used':'Door: awaiting guest'):'Invite human';
   $('invite-open').textContent=data.open?'Replace invitation':'Open Door';
   $('invite-revoke').disabled=!data.open;
   if($('invite-dialog').open&&!$('invite-url').value){
@@ -1607,7 +1618,7 @@ $('invite-human').onclick=()=>{
 };
 $('invite-open').onclick=async()=>{
  try{
-  const result=await api('live/rooms/invite',{room_id:currentRoomId});
+  const result=await api('live/rooms/invite',{room_id:currentRoomId,speaker:guestSeat()});
   $('invite-url').value=result.guest_url;
   $('invite-status').textContent='Door open until '+result.expires_utc+'. Keep this link private. Reissuing revokes any previous one.';
   await refreshDoorStatus();
@@ -1618,7 +1629,7 @@ $('invite-copy').onclick=()=>{
 };
 $('invite-revoke').onclick=async()=>{
  try{
-  const result=await api('live/rooms/revoke',{room_id:currentRoomId});
+  const result=await api('live/rooms/revoke',{room_id:currentRoomId,speaker:guestSeat()});
   $('invite-url').value='';
   await refreshDoorStatus();
   $('invite-status').textContent='Door closed · '+result.revoked_count+' active invitation(s) revoked.';

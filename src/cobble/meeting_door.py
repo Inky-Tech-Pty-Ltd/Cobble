@@ -14,7 +14,7 @@ import secrets
 import tempfile
 import threading
 
-from cobble.instance_identity import PILOT_NAMES, operator_allowed
+from cobble.instance_identity import MEETING_NAMES, PILOT_NAMES, operator_allowed
 
 
 ROOM_ID = re.compile(r"(?:default|[0-9a-f]{16})\Z")
@@ -56,7 +56,7 @@ class MeetingDoor:
                 or any(not re.fullmatch(r"[0-9a-f]{64}", k) or
                        not isinstance(v, dict) or
                        not ROOM_ID.fullmatch(v.get("room_id", "")) or
-                       v.get("speaker") not in PILOT_NAMES or
+                       v.get("speaker") not in MEETING_NAMES or
                        v.get("speaker") == self.convenor or
                        not isinstance(v.get("expires_utc"), str) or
                        not isinstance(v.get("revoked"), bool) or
@@ -143,7 +143,7 @@ class MeetingDoor:
             return {"room_id": record["room_id"], "speaker": record["speaker"]}
 
     def _speaker(self, speaker):
-        if speaker not in PILOT_NAMES or speaker == self.convenor:
+        if speaker not in MEETING_NAMES or speaker == self.convenor:
             raise ValueError("Unrecognised guest seat")
 
     def status(self, *, room_id, speaker="Sankarshan"):

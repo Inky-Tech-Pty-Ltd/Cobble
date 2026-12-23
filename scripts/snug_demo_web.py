@@ -23,7 +23,7 @@ from cobble.snug_demo import DemoService
 from cobble.snug_live import LiveChatService, OutcomeUnknown
 from cobble.meeting_rooms import MeetingCatalog, DEFAULT_ORDERS
 from cobble.meeting_door import MeetingDoor
-from cobble.instance_identity import legacy_bridge_eligible, load as load_instance, require_index
+from cobble.instance_identity import HUMAN_GUEST_SEATS, legacy_bridge_eligible, load as load_instance, require_index
 from cobble.invitation_inbox import InvitationInbox, local_request, recipient
 from cobble.town_square import TownSquare
 from cobble.puck_meeting_bridge import bind_invitation, unbind_invitation
@@ -241,11 +241,15 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             elif urlsplit(self.path).path == "/api/live/rooms/door":
                 try:
                     query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
-                    if set(query) != {"room_id"} or len(query["room_id"]) != 1:
+                    if (set(query) not in ({"room_id"}, {"room_id", "speaker"})
+                            or any(len(v) != 1 for v in query.values())):
                         raise ValueError("One room ID required")
+                    speaker = query.get("speaker", ["Sankarshan"])[0]
+                    if speaker not in HUMAN_GUEST_SEATS:
+                        raise ValueError("Unknown human guest")
                     with governance_lock:
                         room_id = catalog.require(query["room_id"][0])
-                        result = (door.status(room_id=room_id) if operator_name != "Sankarshan"
+                        result = (door.status(room_id=room_id, speaker=speaker) if operator_name != speaker
                                   else {"room_id": room_id, "open": False, "arrived": False, "expires_utc": None})
                         result["puck"] = (door.status(room_id=room_id, speaker="Puck")
                                           if operator_name != "Puck" else
