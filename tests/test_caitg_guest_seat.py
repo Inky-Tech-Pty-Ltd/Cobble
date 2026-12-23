@@ -185,23 +185,39 @@ class InviteDialogRaceTests(unittest.TestCase):
             self.skipTest("Node.js required for the browser-function regression")
         page = (Path(__file__).resolve().parents[1] / "src" / "cobble" / "static"
                 / "workbench.html").read_text(encoding="utf-8")
-        begin = page.index("$('invite-open').onclick=async()=>{")
+        begin = page.index("let doorSnapshot={open:false,arrived:false};")
         end = page.index("$('invite-close').onclick=", begin)
         handlers = page[begin:end]
         harness = r"""
 const nodes={};
-const node=id=>nodes[id]||(nodes[id]={id,value:'',textContent:'',disabled:false});
+const node=id=>nodes[id]||(nodes[id]={id,value:'',textContent:'',disabled:false,hidden:false,open:true,
+  classList:{toggle(){}},showModal(){},onchange:null,onclick:null});
 const $=id=>node(id);
 node('guest-seat').value='CAITG';
-const guestSeat=()=>$('guest-seat').value;
-let currentRoomId='aaaaaaaaaaaaaaaa', pending=null, refreshes=0;
-async function refreshDoorStatus(){refreshes++}
+let currentRoomId='aaaaaaaaaaaaaaaa', pending=null, currentMeetingTitle='T';
+let operatorName='Joe', legacyPuckBridge=false;
+const confirm=()=>true;
 function copyText(){}
+async function fetch(url){
+ const room=new URLSearchParams(url.split('?')[1]).get('room_id');
+ return {ok:true,json:async()=>({room_id:room,open:true,arrived:false,expires_utc:'x',puck:{}})};
+}
 function api(route,data){return new Promise((resolve,reject)=>{pending={route,data,resolve,reject}})}
 """ + handlers + r"""
 async function check(){
+ await refreshDoorStatus();
+ if($('invite-revoke').disabled)throw Error('Fixture: an open Door should allow Close');
+ // 0. A concurrent status refresh must not unlock controls owned by a pending request.
+ let done=$('invite-revoke').onclick();
+ await refreshDoorStatus();
+ if(!$('invite-revoke').disabled||!$('invite-open').disabled||!$('guest-seat').disabled)
+  throw Error('Concurrent refresh defeated the pending lock');
+ pending.resolve({revoked_count:1});await done;
+ if($('invite-revoke').disabled)throw Error('Close not restored from the Door state');
  // 1. Room changes while an invitation is being issued: link must not appear.
- let done=$('invite-open').onclick();
+ done=$('invite-open').onclick();
+ await refreshDoorStatus();
+ if(!$('invite-revoke').disabled)throw Error('Concurrent refresh re-enabled Close during issue');
  if(!$('guest-seat').disabled)throw Error('Seat selector not locked while pending');
  if(pending.data.room_id!=='aaaaaaaaaaaaaaaa'||pending.data.speaker!=='CAITG')throw Error('Wrong request');
  currentRoomId='bbbbbbbbbbbbbbbb';

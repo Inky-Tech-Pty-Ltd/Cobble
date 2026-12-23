@@ -1551,6 +1551,9 @@ $('output-copy').onclick=()=>{
 };
 $('output-close').onclick=()=>$('room-output-dialog').close();
 let doorSnapshot={open:false,arrived:false};
+// While an invite or revoke is in flight its handler owns the Door controls;
+// a concurrent status refresh must not re-enable them.
+let doorPending=false;
 const guestSeat=()=>$('guest-seat').value;
 $('guest-seat').onchange=()=>{
  $('invite-url').value='';
@@ -1575,7 +1578,7 @@ async function refreshDoorStatus(){
   $('invite-human').classList.toggle('door-open',Boolean(data.open));
   $('invite-human').textContent=data.open?(data.arrived?'Door: invitation used':'Door: awaiting guest'):'Invite human';
   $('invite-open').textContent=data.open?'Replace invitation':'Open Door';
-  $('invite-revoke').disabled=!data.open;
+  $('invite-revoke').disabled=doorPending||!data.open;
   if($('invite-dialog').open&&!$('invite-url').value){
    $('invite-status').textContent=data.open?
     (data.arrived?'This invitation has been used. The bearer entered this Room.':'Door open; invitation not yet used.')+
@@ -1619,6 +1622,7 @@ $('invite-human').onclick=()=>{
 $('invite-open').onclick=async()=>{
  // A bearer link must only ever be shown under the seat and Room it admits.
  const roomId=currentRoomId,seat=guestSeat();
+ doorPending=true;
  $('guest-seat').disabled=true;$('invite-open').disabled=true;$('invite-revoke').disabled=true;
  try{
   const result=await api('live/rooms/invite',{room_id:roomId,speaker:seat});
@@ -1631,13 +1635,14 @@ $('invite-open').onclick=async()=>{
    $('invite-status').textContent='Door open until '+result.expires_utc+'. Keep this link private. Reissuing revokes any previous one.';
   }
  }catch(error){await refreshDoorStatus();if(roomId===currentRoomId&&seat===guestSeat())$('invite-status').textContent=error.message}
- finally{$('guest-seat').disabled=false;$('invite-open').disabled=false}
+ finally{doorPending=false;$('guest-seat').disabled=false;$('invite-open').disabled=false;$('invite-revoke').disabled=!doorSnapshot.open}
 };
 $('invite-copy').onclick=()=>{
  if($('invite-url').value)copyText($('invite-url').value,'Room invitation',$('invite-copy'));
 };
 $('invite-revoke').onclick=async()=>{
  const roomId=currentRoomId,seat=guestSeat();
+ doorPending=true;
  $('guest-seat').disabled=true;$('invite-open').disabled=true;$('invite-revoke').disabled=true;
  try{
   const result=await api('live/rooms/revoke',{room_id:roomId,speaker:seat});
@@ -1647,7 +1652,7 @@ $('invite-revoke').onclick=async()=>{
    $('invite-status').textContent='Door closed · '+result.revoked_count+' active invitation(s) revoked.';
   }
  }catch(error){await refreshDoorStatus();if(roomId===currentRoomId&&seat===guestSeat())$('invite-status').textContent=error.message}
- finally{$('guest-seat').disabled=false;$('invite-open').disabled=false}
+ finally{doorPending=false;$('guest-seat').disabled=false;$('invite-open').disabled=false;$('invite-revoke').disabled=!doorSnapshot.open}
 };
 $('invite-close').onclick=()=>$('invite-dialog').close();
 $('view-output').onclick=async()=>{
