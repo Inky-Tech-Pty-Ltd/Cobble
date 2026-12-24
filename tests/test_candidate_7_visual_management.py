@@ -245,6 +245,44 @@ assert.equal(tree.hidden,false);
         result = subprocess.run(["node", "-"], input=script, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js required")
+    def test_furniture_context_uses_native_buttons_and_restores_focus(self):
+        menu = self.html[self.html.index("function furnitureMenu("):
+                         self.html.index("$('sidebar').addEventListener('contextmenu'")]
+        script = menu + r"""
+const assert=require('node:assert/strict');
+const innerWidth=800,innerHeight=600;
+let popup,focused;
+const document={getElementById:()=>popup,body:{append(el){popup=el}}};
+const make=(tag,text)=>({
+ tag,text,style:{},children:[],
+ append(child){this.children.push(child)},
+ querySelector(selector){return this.children.find(child=>child.tag===selector)},
+ addEventListener(type,handler){this[type]=handler},
+ focus(){focused=this},
+ remove(){popup=null}
+});
+const folder=make('summary');
+folder.getBoundingClientRect=()=>({left:72,bottom:180});
+folder.closest=()=>folder;
+const furnitureId=()=> 'example', furnitureContainer=()=>true;
+function invoke(clientX,clientY){
+ furnitureMenu({clientX,clientY,preventDefault(){},stopPropagation(){}},folder);
+ return [popup.style.left,popup.style.top];
+}
+assert.deepEqual(invoke(0,0),['72px','180px']);
+assert.equal(focused.tag,'button');
+assert.equal(focused.text,'New folder');
+assert.equal(popup.role,undefined);
+popup.keydown({key:'Escape'});
+assert.equal(popup,null);
+assert.equal(focused,folder);
+assert.deepEqual(invoke(225,300),['225px','300px']);
+assert.deepEqual(invoke(799,599),['610px','440px']);
+"""
+        result = subprocess.run(["node", "-"], input=script, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_inline_script_parses(self):
         if not shutil.which("node"):
             self.skipTest("Node.js unavailable")
