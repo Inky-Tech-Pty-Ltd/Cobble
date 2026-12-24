@@ -1024,16 +1024,28 @@ memoryDrop.ondrop=e=>{
  if(!meetings.some(room=>room.id===id))return;
  e.preventDefault();fileMeetingInMemories(id);
 };
+function orderedMeetingRooms(){
+ let ids=[];try{const saved=JSON.parse(safeStorageGet('cobble.meetings.sidebar-order')||'[]');if(Array.isArray(saved))ids=saved}catch(_){}
+ const rank=new Map(ids.map((id,i)=>[id,i]));return [...meetings].sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
+}
+function reorderMeeting(source,target,after){
+ if(source===target||!meetings.some(m=>m.id===source)||!meetings.some(m=>m.id===target)||filedMeetingIds.has(source)||filedMeetingIds.has(target))return;
+ const ids=orderedMeetingRooms().map(m=>m.id).filter(id=>id!==source);ids.splice(ids.indexOf(target)+(after?1:0),0,source);safeStorageSet('cobble.meetings.sidebar-order',JSON.stringify(ids));renderMeetingList();
+}
 function renderMeetingList(){
  const target=$('meeting-list');target.replaceChildren();
- for(const room of meetings){
+ for(const room of orderedMeetingRooms()){
   if(filedMeetingIds.has(room.id))continue;
   const item=make('button');item.className='meeting-item'+(room.id===currentRoomId&&currentScreen==='meetings'?' active':'');
   if(room.id===currentRoomId&&currentScreen==='meetings')item.setAttribute('aria-current','page');
   item.append(make('strong',room.title));const cost=make('small',money(meetingCosts[room.id]||0));cost.className='meeting-cost';cost.title='Recorded supplier cost estimate for this meeting';item.append(cost);item.title=room.title;
   item.onclick=()=>switchMeeting(room.id);
   const row=make('div');row.className='meeting-nav-row'+(room.id===currentRoomId&&['meetings','meeting-doors'].includes(currentScreen)?' current-meeting':'');row.dataset.roomId=room.id;row.draggable=true;
-  row.title='Drag to Memories to file locally';
+  row.title='Drag to reorder meetings, or to Memories to file locally';
+  row.ondragover=e=>{if(!e.dataTransfer.types.includes('application/x-cobble-meeting'))return;e.preventDefault();e.dataTransfer.dropEffect='move';const after=e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2;row.style.boxShadow=after?'inset 0 -2px #527b99':'inset 0 2px #527b99'};
+  row.ondragleave=()=>{row.style.boxShadow=''};
+  row.ondrop=e=>{const source=e.dataTransfer.getData('application/x-cobble-meeting');if(!source)return;e.preventDefault();e.stopPropagation();row.style.boxShadow='';memoryDrop.classList.remove('memory-drop-active');reorderMeeting(source,room.id,e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2)};
+  item.onkeydown=e=>{if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;const visible=orderedMeetingRooms().filter(m=>!filedMeetingIds.has(m.id));const other=visible[visible.findIndex(m=>m.id===room.id)+(e.key==='ArrowUp'?-1:1)];if(!other)return;e.preventDefault();reorderMeeting(room.id,other.id,e.key==='ArrowDown');[...target.children].find(x=>x.dataset.roomId===room.id)?.querySelector('.meeting-item')?.focus()};
   row.ondragstart=e=>{e.dataTransfer.setData('application/x-cobble-meeting',room.id);e.dataTransfer.effectAllowed='move';row.classList.add('dragging')};
   row.ondragend=()=>{row.classList.remove('dragging');memoryDrop.classList.remove('memory-drop-active')};
   const doorButton=make('button');doorButton.type='button';doorButton.className='meeting-door-edge';
@@ -1111,7 +1123,7 @@ for(const el of document.querySelectorAll('.nav-item[data-screen]'))el.onclick=(
  if(sidebar.classList.contains('collapsed')&&el.dataset.screen.startsWith('membrane-'))collapse(false);
  if(el.dataset.screen==='meetings'&&namedInstance){setScreen('meeting-index');refreshPeerInbox();return}
  if((el.dataset.screen==='town-square'||el.dataset.screen==='villages'||el.dataset.screen==='licences')&&sidebar.classList.contains('collapsed'))collapse(false);
- setScreen(el.dataset.screen,el);
+ setScreen(el.dataset.screen,el.dataset.screen==='meetings'?null:el);
 };
 // Folders use a single visual grammar, irrespective of tree depth.
 for(const [id,screen] of [['my-windows','membrane-windows'],['offered-licences','licences']])$(id).onclick=()=>setScreen(screen,$(id));
@@ -1292,6 +1304,7 @@ async function loadMeetings(){
 }
 async function switchMeeting(roomId){
  if(busy)return;
+ showMyMeetings(true);
  if(roomId===currentRoomId){setScreen('meetings');return}
  const room=meetings.find(m=>m.id===roomId);if(!room)return;
  roomDrafts.set(currentRoomId,$('question').value);
