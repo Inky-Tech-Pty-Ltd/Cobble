@@ -1150,6 +1150,16 @@ $('licence').onclick=()=>setScreen('licence');
 const furnitureKey='cobble.preview.furniture.v1';
 function readFurniture(){try{const x=JSON.parse(safeStorageGet(furnitureKey)||'{}');return {folders:Array.isArray(x.folders)?x.folders:[],names:x.names||{},placements:x.placements||{}}}catch(_){return {folders:[],names:{},placements:{}}}}
 const furniture=readFurniture();
+// Empty ordinary folders use the same expandable structure as populated ones.
+// Keep specialist content accessible as an explicit Table action.
+for(const [selector,id] of [['#all-contacts-menu button[data-screen="intelligences"]','directory-folder'],['#my-contacts','my-contacts'],['#default-room','default-room'],['#my-tables','my-tables']]){
+ const old=document.querySelector(selector);if(!old)continue;
+ const d=make('details');d.className='town-branch';d.id=id;
+ const summary=make('summary');summary.className='nav-item';
+ if(old.dataset.screen)summary.dataset.screen=old.dataset.screen;
+ while(old.firstChild)summary.append(old.firstChild);
+ const children=make('div');children.className='town-children';d.append(summary,children);old.replaceWith(d);
+}
 function saveFurniture(){safeStorageSet(furnitureKey,JSON.stringify(furniture))}
 function furnitureId(el){return el?.dataset.furnitureId||el?.id||el?.parentElement?.matches('details')&&el.parentElement.id||null}
 function furnitureLabel(el){return el.querySelector('.nav-label,strong')?.textContent||el.textContent.trim()}
@@ -1165,7 +1175,7 @@ function mountFurniture(){
 }
 function refreshFurniture(){const id=furnitureId(selectedPlace);const expanded=[...$('meeting-list').querySelectorAll('details[open]>summary')].map(furnitureId);renderMeetingList();for(const key of expanded){const el=document.querySelector('[data-furniture-id="'+CSS.escape(key)+'"]');if(el)el.parentElement.open=true}if(currentScreen==='folder'&&id){const el=document.querySelector('[data-furniture-id="'+CSS.escape(id)+'"]')||$(id)||$(id)?.querySelector('summary');if(el)openFolder(el.matches('details')?el.querySelector('summary'):el)}}
 function furnitureMenu(e,el){
- const id=furnitureId(el);if(!id)return;const allowed=el.closest('#all-contacts-menu,#my-cobble-menu,#meeting-list')||id==='my-meetings-toggle';if(!allowed)return;
+ const id=furnitureId(el);if(!id)return;const allowed=el.closest('#all-contacts-menu,#my-cobble-menu,#meeting-list,#my-contacts')||id==='my-meetings-toggle';if(!allowed)return;
  e.preventDefault();e.stopPropagation();document.getElementById('furniture-context')?.remove();
  const menu=make('div');menu.id='furniture-context';menu.setAttribute('role','menu');Object.assign(menu.style,{position:'fixed',zIndex:'10000',left:Math.min(e.clientX,innerWidth-190)+'px',top:Math.min(e.clientY,innerHeight-160)+'px',background:'white',color:'#344354',border:'1px solid #b6c9d8',borderRadius:'8px',padding:'6px',boxShadow:'0 4px 16px #0002'});
  const action=(name,fn)=>{const b=make('button',name);b.type='button';b.className='secondary';b.style.display='block';b.style.width='100%';b.onclick=()=>{menu.remove();fn()};menu.append(b)};
@@ -1183,7 +1193,7 @@ function openFolder(place){
  const children=parent?[...parent.children].filter(x=>x.classList.contains('town-children')).flatMap(x=>[...x.children]):place.id==='my-meetings-toggle'?[...$('meeting-list').children]:[];
  const entries=children.flatMap(x=>x.matches('details')?[x.querySelector(':scope > summary')]:x.matches('button')?[x]:[...x.querySelectorAll(':scope > button,:scope > details > summary')]).filter(Boolean);
  const visibleEntries=entries.filter(entry=>!entry.classList.contains('meeting-door-edge'));
- const specialistLabels={'town-square':'Edit noticeboard','senses':'Search sensory archive','furniture':'Template catalogue','villages':'Village information','licences':'Licence catalogue'};
+ const specialistLabels={'town-square':'Edit noticeboard','senses':'Search sensory archive','furniture':'Template catalogue','villages':'Village information','licences':'Licence catalogue','intelligences':'Supplier directory'};
  const specialist=place.dataset.screen;
  if(!visibleEntries.length)target.append(make('p','This folder is empty.'));
  if(specialistLabels[specialist]){const action=make('button',specialistLabels[specialist]);action.type='button';action.className='secondary';action.onclick=()=>setScreen(specialist,place);target.append(action);}
