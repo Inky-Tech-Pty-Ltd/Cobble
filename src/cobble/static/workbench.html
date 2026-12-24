@@ -1044,7 +1044,7 @@ function reorderMeeting(source,target,after){
  const ids=orderedMeetingRooms().map(m=>m.id).filter(id=>id!==source);ids.splice(ids.indexOf(target)+(after?1:0),0,source);safeStorageSet('cobble.meetings.sidebar-order',JSON.stringify(ids));renderMeetingList();
 }
 function renderMeetingList(){
- const target=$('meeting-list');target.replaceChildren();
+ const target=$('meeting-list');const openFolders=[...target.querySelectorAll('details[open]>summary')].map(el=>el.dataset.furnitureId);target.replaceChildren();
  for(const room of orderedMeetingRooms()){
   if(filedMeetingIds.has(room.id))continue;
   const item=make('button');item.className='meeting-item'+(room.id===currentRoomId&&currentScreen==='meetings'?' active':'');
@@ -1067,7 +1067,7 @@ function renderMeetingList(){
   const marker=make('span');marker.className='meeting-current-marker';marker.setAttribute('aria-hidden','true');
   row.append(doorButton,marker,item);target.append(row);
  }
- syncDangerEditing();renderMemoryRooms();
+ syncDangerEditing();renderMemoryRooms();mountFurniture();for(const id of openFolders){const el=document.querySelector('[data-furniture-id="'+CSS.escape(id)+'"]');if(el)el.parentElement.open=true}
 }
 function setCurrentMeetingName(title){
  currentMeetingTitle=title;
@@ -1110,6 +1110,7 @@ function setScreen(name,place=null){
  syncDangerEditing();
  renderMeetingList();
  renderPeerMeetingList();
+ if(place?.dataset.furnitureId){place=document.querySelector('[data-furniture-id="'+CSS.escape(place.dataset.furnitureId)+'"]')||place;selectedPlace=place;}
  for(const el of document.querySelectorAll('.screen'))el.classList.toggle('active',el.id==='screen-'+name);
  if(name==='external')resizePeerComposer();
  for(const el of sidebar.querySelectorAll('.nav-item,.town-leaf,summary,.village-kind')){el.classList.remove('active');el.removeAttribute('aria-current');}
@@ -1145,8 +1146,38 @@ for(const label of document.querySelectorAll('#market-offers>summary,#market-wis
 for(const leaf of document.querySelectorAll('.village-kind'))leaf.prepend(folderGlyph());
 $('licence').prepend(folderGlyph());
 $('licence').onclick=()=>setScreen('licence');
+// Preview furniture metadata: local presentation only, never a grant.
+const furnitureKey='cobble.preview.furniture.v1';
+function readFurniture(){try{const x=JSON.parse(safeStorageGet(furnitureKey)||'{}');return {folders:Array.isArray(x.folders)?x.folders:[],names:x.names||{},placements:x.placements||{}}}catch(_){return {folders:[],names:{},placements:{}}}}
+const furniture=readFurniture();
+function saveFurniture(){safeStorageSet(furnitureKey,JSON.stringify(furniture))}
+function furnitureId(el){return el?.dataset.furnitureId||el?.id||el?.parentElement?.matches('details')&&el.parentElement.id||null}
+function furnitureLabel(el){return el.querySelector('.nav-label,strong')?.textContent||el.textContent.trim()}
+function applyFurnitureName(el){const id=furnitureId(el);if(!id)return;let label=el.querySelector('.nav-label');if(!label)return;if(!label.dataset.defaultName)label.dataset.defaultName=label.textContent;label.textContent=furniture.names[id]||label.dataset.defaultName}
+function furnitureContainer(id){if(!id)return null;if(id==='my-meetings-toggle')return $('meeting-list');const el=document.querySelector('[data-furniture-id="'+CSS.escape(id)+'"]')||$(id);const details=el?.matches('details')?el:el?.closest('summary')?.parentElement;return details?.querySelector(':scope > .town-children')||null}
+function mountFurniture(){
+ for(const record of furniture.folders){if(!record||typeof record.id!=='string'||!record.id.startsWith('local-folder-'))continue;const parent=furnitureContainer(record.parent);if(!parent||document.querySelector('[data-furniture-id="'+CSS.escape(record.id)+'"]'))continue;
+ const d=make('details');d.className='town-branch';const summary=make('summary');summary.className='nav-item';summary.dataset.furnitureId=record.id;const label=make('span',record.name);label.className='nav-label';summary.append(folderGlyph(),label);const children=make('div');children.className='town-children';d.append(summary,children);parent.append(d);applyFurnitureName(summary);
+ if(record.parent==='my-meetings-toggle'||parent.closest('#meeting-list')){summary.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-cobble-meeting'))e.preventDefault()};summary.ondrop=e=>{const id=e.dataTransfer.getData('application/x-cobble-meeting');if(!meetings.some(m=>m.id===id)||filedMeetingIds.has(id))return;e.preventDefault();e.stopPropagation();furniture.placements[id]=record.id;saveFurniture();refreshFurniture()};}
+ }
+ for(const el of $('sidebar').querySelectorAll('summary,.nav-item,.town-leaf'))applyFurnitureName(el);
+ for(const row of [...$('meeting-list').querySelectorAll('.meeting-nav-row')]){const dest=furnitureContainer(furniture.placements[row.dataset.roomId]||'');if(dest&&$('meeting-list').contains(dest))dest.append(row)}
+}
+function refreshFurniture(){const id=furnitureId(selectedPlace);const expanded=[...$('meeting-list').querySelectorAll('details[open]>summary')].map(furnitureId);renderMeetingList();for(const key of expanded){const el=document.querySelector('[data-furniture-id="'+CSS.escape(key)+'"]');if(el)el.parentElement.open=true}if(currentScreen==='folder'&&id){const el=document.querySelector('[data-furniture-id="'+CSS.escape(id)+'"]')||$(id)||$(id)?.querySelector('summary');if(el)openFolder(el.matches('details')?el.querySelector('summary'):el)}}
+function furnitureMenu(e,el){
+ const id=furnitureId(el);if(!id)return;const allowed=el.closest('#all-contacts-menu,#my-cobble-menu,#meeting-list')||id==='my-meetings-toggle';if(!allowed)return;
+ e.preventDefault();e.stopPropagation();document.getElementById('furniture-context')?.remove();
+ const menu=make('div');menu.id='furniture-context';menu.setAttribute('role','menu');Object.assign(menu.style,{position:'fixed',zIndex:'10000',left:Math.min(e.clientX,innerWidth-190)+'px',top:Math.min(e.clientY,innerHeight-160)+'px',background:'white',color:'#344354',border:'1px solid #b6c9d8',borderRadius:'8px',padding:'6px',boxShadow:'0 4px 16px #0002'});
+ const action=(name,fn)=>{const b=make('button',name);b.type='button';b.className='secondary';b.style.display='block';b.style.width='100%';b.onclick=()=>{menu.remove();fn()};menu.append(b)};
+ if(furnitureContainer(id))action('New folder',()=>{const name=prompt('Folder name');if(!name?.trim())return;furniture.folders.push({id:'local-folder-'+crypto.randomUUID(),parent:id,name:name.trim().slice(0,100)});saveFurniture();mountFurniture();if(el.matches('summary'))el.parentElement.open=true;if(id==='my-meetings-toggle')showMyMeetings(true);if(currentScreen==='folder'&&selectedPlace===el)openFolder(el)});
+ if(el.querySelector('.nav-label')){action('Rename',()=>{const name=prompt('Display name',furnitureLabel(el));if(!name?.trim())return;furniture.names[id]=name.trim().slice(0,100);saveFurniture();applyFurnitureName(el);if(selectedPlace===el&&currentScreen==='folder')openFolder(el);else if(currentScreen==='folder'&&selectedPlace)openFolder(selectedPlace)});if(furniture.names[id])action('Restore default name',()=>{delete furniture.names[id];saveFurniture();applyFurnitureName(el);if(currentScreen==='folder'&&selectedPlace)openFolder(selectedPlace)})}
+ if(!menu.children.length)return;document.body.append(menu);menu.querySelector('button')?.focus();
+}
+$('sidebar').addEventListener('contextmenu',e=>{const el=e.target.closest('summary,.nav-item,.town-leaf');if(el)furnitureMenu(e,el)});
+document.addEventListener('pointerdown',e=>{const m=$('furniture-context');if(m&&!m.contains(e.target))m.remove()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('furniture-context')?.remove()});
 function openFolder(place){
- setScreen('folder',place);
+ setScreen('folder',place);place=selectedPlace||place;
  const target=$('folder-contents');target.replaceChildren();
  const parent=place.closest('summary')?.parentElement;
  const children=parent?[...parent.children].filter(x=>x.classList.contains('town-children')).flatMap(x=>[...x.children]):place.id==='my-meetings-toggle'?[...$('meeting-list').children]:[];
@@ -1156,7 +1187,7 @@ function openFolder(place){
  const specialist=place.dataset.screen;
  if(!visibleEntries.length)target.append(make('p','This folder is empty.'));
  if(specialistLabels[specialist]){const action=make('button',specialistLabels[specialist]);action.type='button';action.className='secondary';action.onclick=()=>setScreen(specialist,place);target.append(action);}
- for(const entry of visibleEntries){const button=make('button');button.type='button';button.className='licence-room';button.append(folderGlyph(),make('span',entry.querySelector('.nav-label,strong')?.textContent||entry.textContent.trim()));button.onclick=()=>entry.click();target.append(button);}
+ for(const entry of visibleEntries){const button=make('button');button.type='button';button.className='licence-room';button.append(folderGlyph(),make('span',entry.querySelector('.nav-label,strong')?.textContent||entry.textContent.trim()));button.onclick=()=>entry.click();button.oncontextmenu=e=>furnitureMenu(e,entry);target.append(button);}
 }
 $('sidebar').addEventListener('click',e=>{
  const place=e.target.closest('summary,.nav-item,.town-leaf');
