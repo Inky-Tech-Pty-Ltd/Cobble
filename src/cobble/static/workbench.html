@@ -94,7 +94,7 @@ button{color:inherit}
 .my-meetings-row{gap:3px}
 .my-meetings-row .nav-item{flex:1;min-width:0}
 .my-meetings-row .new-meeting{flex-shrink:0;margin-right:4px}
-#my-meetings-toggle[aria-expanded="false"]{color:var(--muted)}
+#my-meetings-toggle[aria-expanded="false"]{color:#344354}
 .new-meeting{border:0;background:transparent;font-size:1.32rem;line-height:1;border-radius:7px;color:var(--slate);padding:2px 7px;cursor:pointer}
 .new-meeting:hover{background:#e2ebf3}
 #meeting-list{display:grid;gap:4px;max-height:min(28dvh,280px);overflow-y:auto;padding:0 4px 2px 22px;scrollbar-width:thin}
@@ -1138,10 +1138,11 @@ $('sidebar').addEventListener('click',e=>{
  if(place.matches('summary')){
   if(e.target.closest('.folder-icon')){e.preventDefault();e.stopImmediatePropagation();place.parentElement.open=!place.parentElement.open;return}
   e.preventDefault();
+  place.parentElement.open=true;
   if(!place.dataset.screen){e.stopImmediatePropagation();openFolder(place);}
  }else if(place.id==='my-meetings-toggle'){
   e.preventDefault();e.stopImmediatePropagation();
-  if(e.target.closest('.folder-icon'))showMyMeetings($('meeting-list').hidden);else openFolder(place);
+  if(e.target.closest('.folder-icon'))showMyMeetings($('meeting-list').hidden);else{showMyMeetings(true);openFolder(place);}
  }else if(place.dataset.placeholder){e.preventDefault();e.stopImmediatePropagation();openFolder(place);}
 },true);
 let licenceReadSequence=0;
