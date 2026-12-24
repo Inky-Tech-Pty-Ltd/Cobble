@@ -503,6 +503,14 @@ button{color:inherit}
 .primary-nav :is(.nav-item,.town-leaf,summary).active:not(.editing-danger),.primary-nav :is(.nav-item,.town-leaf,summary)[aria-current]:not(.editing-danger){background:#dce8f1;border-radius:10px;color:#23475d}
 .primary-nav :is(.nav-item,.town-leaf,summary).active:not(.editing-danger):hover,.primary-nav :is(.nav-item,.town-leaf,summary)[aria-current]:not(.editing-danger):hover{background:#dce8f1;box-shadow:inset 0 0 0 1px #b6c9d8}
 #folder-contents{align-items:flex-start;min-height:100px}
+#memory-tree{padding-left:16px;max-height:240px;overflow:auto;flex-shrink:0}
+#memory-tree[hidden]{display:none}
+#memories-drop-target[aria-expanded=true] .folder-closed{display:none}
+#memories-drop-target[aria-expanded=true] .folder-open{display:block}
+#memory-meeting-list .folder-icon{width:22px;height:22px;flex:none}
+.memory-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.memory-tile .memory-restore{font-size:.72rem;padding:3px 6px}
+
 #folder-contents>.licence-room{max-width:100%}
 #folder-contents>p{margin:0;color:var(--muted)}
 .primary-nav :is(.nav-item,.town-leaf,summary,.meeting-item):not(:disabled):not(.editing-danger){color:#344354;opacity:1}
@@ -596,7 +604,7 @@ button{color:inherit}
           </div>
           <div id="meeting-list" aria-label="My meetings"></div>
         </div>
-        <button id="memories-drop-target" class="nav-item" data-screen="memories" title="Drop a meeting here to file it in Memories"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Memories</span></button>
+        <button id="memories-drop-target" class="nav-item" data-screen="memories" title="Drop a meeting here to file it in Memories"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Memories</span></button><div id="memory-tree" class="town-children" hidden></div>
         <button class="nav-item" data-screen="delete"><span class="bin-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg></span><span class="nav-label">Forget</span></button>
       </nav>
       <nav class="utility-nav" aria-label="Workspace utilities">
@@ -716,13 +724,13 @@ button{color:inherit}
       <section class="screen" id="screen-reject" aria-label="Reject">
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">Objects not admitted across this membrane. Reject piles may eventually have their own retention and restoration policies.</p>
-          <p class="pane-intro">Empty prototype room. No move, restore, retention or deletion operations are implemented.</p>
+          <div class="licence-table"><p class="pane-intro">This folder is empty.</p></div>
         </div></div>
       </section>
       <section class="screen" id="screen-delete" aria-label="Forget">
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">Objects previously admitted across this membrane. Bins may eventually have their own retention and restoration policies.</p>
-          <p class="pane-intro">Empty prototype room. No move, restore, retention or deletion operations are implemented.</p>
+          <div class="licence-table"><p class="pane-intro">This folder is empty.</p></div>
         </div></div>
       </section>
       <section class="screen" id="screen-membrane" aria-label="This Cobble instance's membrane">
@@ -801,8 +809,8 @@ button{color:inherit}
       </section>
       <section class="screen" id="screen-memories" aria-label="Memories">
         <div class="content-pane"><div class="reading">
-          <p class="pane-intro">Filed meetings · local navigation only</p>
-          <div id="memory-meeting-list" aria-label="Meetings filed in Memories"></div>
+          
+          <div id="memory-meeting-list" class="licence-table" aria-label="Meetings filed in Memories"></div>
           <p class="pane-intro" id="memory-empty">Drag meetings here.</p>
           <p class="pane-intro" id="memory-status" role="status" aria-live="polite"></p>
         </div></div>
@@ -996,12 +1004,14 @@ const filedMeetingIds=new Set(storedMemoryMeetingIds());
 function saveMemoryFiling(){safeStorageSet('cobble.meetings.filed-in-memories',JSON.stringify([...filedMeetingIds]))}
 function renderMemoryRooms(){
  const list=$('memory-meeting-list');list.replaceChildren();
+ const tree=$('memory-tree');tree.replaceChildren();
  const filed=meetings.filter(room=>filedMeetingIds.has(room.id));
  $('memory-empty').hidden=filed.length>0;
  for(const room of filed){
-  const row=make('div');row.className='memory-meeting-row';
-  const open=make('button',room.title);open.className='memory-open';open.title='Open '+room.title;
+  const row=make('div');row.className='memory-tile';
+  const open=make('button');open.type='button';open.className='licence-room';open.append(folderGlyph(),make('span',room.title));open.title='Open '+room.title;
   open.onclick=()=>switchMeeting(room.id);
+  const leaf=make('button',room.title);leaf.type='button';leaf.className='town-leaf';leaf.prepend(folderGlyph());leaf.onclick=()=>switchMeeting(room.id);tree.append(leaf);
   const restore=make('button','Restore to My meetings');restore.className='secondary memory-restore';
   restore.onclick=()=>{filedMeetingIds.delete(room.id);saveMemoryFiling();renderMeetingList();$('memory-status').textContent=room.title+' restored to My meetings.'};
   row.append(open,restore);list.append(row);
@@ -1009,7 +1019,8 @@ function renderMemoryRooms(){
 }
 function fileMeetingInMemories(id){
  const room=meetings.find(x=>x.id===id);if(!room)return;
- filedMeetingIds.add(id);saveMemoryFiling();renderMeetingList();setScreen('memories');
+ filedMeetingIds.add(id);saveMemoryFiling();renderMeetingList();
+ if(currentScreen==='folder'&&selectedPlace?.id==='my-meetings-toggle')openFolder(selectedPlace);
  $('memory-status').textContent=room.title+' filed in Memories. The underlying meeting and Doors were not changed.';
 }
 const memoryDrop=$('memories-drop-target');
@@ -1152,6 +1163,8 @@ $('sidebar').addEventListener('click',e=>{
   e.preventDefault();
   place.parentElement.open=true;
   if(!place.dataset.screen){e.stopImmediatePropagation();openFolder(place);}
+ }else if(place.id==='memories-drop-target'){
+  e.preventDefault();e.stopImmediatePropagation();const tree=$('memory-tree');const iconOnly=Boolean(e.target.closest('.folder-icon'));tree.hidden=iconOnly?!tree.hidden:false;place.setAttribute('aria-expanded',String(!tree.hidden));if(!iconOnly)setScreen('memories',place);
  }else if(place.id==='my-meetings-toggle'){
   e.preventDefault();e.stopImmediatePropagation();
   if(e.target.closest('.folder-icon'))showMyMeetings($('meeting-list').hidden);else{showMyMeetings(true);openFolder(place);}
@@ -1304,7 +1317,7 @@ async function loadMeetings(){
 }
 async function switchMeeting(roomId){
  if(busy)return;
- showMyMeetings(true);
+ if(filedMeetingIds.has(roomId)){$('memory-tree').hidden=false;$('memories-drop-target').setAttribute('aria-expanded','true')}else showMyMeetings(true);
  if(roomId===currentRoomId){setScreen('meetings');return}
  const room=meetings.find(m=>m.id===roomId);if(!room)return;
  roomDrafts.set(currentRoomId,$('question').value);
