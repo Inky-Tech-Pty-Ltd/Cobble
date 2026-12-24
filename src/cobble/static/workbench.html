@@ -1152,7 +1152,10 @@ function openFolder(place){
  const children=parent?[...parent.children].filter(x=>x.classList.contains('town-children')).flatMap(x=>[...x.children]):place.id==='my-meetings-toggle'?[...$('meeting-list').children]:[];
  const entries=children.flatMap(x=>x.matches('details')?[x.querySelector(':scope > summary')]:x.matches('button')?[x]:[...x.querySelectorAll(':scope > button,:scope > details > summary')]).filter(Boolean);
  const visibleEntries=entries.filter(entry=>!entry.classList.contains('meeting-door-edge'));
- if(!visibleEntries.length){target.append(make('p','This folder is empty.'));return}
+ const specialistLabels={'town-square':'Edit noticeboard','senses':'Search sensory archive','furniture':'Template catalogue','villages':'Village information','licences':'Licence catalogue'};
+ const specialist=place.dataset.screen;
+ if(!visibleEntries.length)target.append(make('p','This folder is empty.'));
+ if(specialistLabels[specialist]){const action=make('button',specialistLabels[specialist]);action.type='button';action.className='secondary';action.onclick=()=>setScreen(specialist,place);target.append(action);}
  for(const entry of visibleEntries){const button=make('button');button.type='button';button.className='licence-room';button.append(folderGlyph(),make('span',entry.querySelector('.nav-label,strong')?.textContent||entry.textContent.trim()));button.onclick=()=>entry.click();target.append(button);}
 }
 $('sidebar').addEventListener('click',e=>{
@@ -1162,7 +1165,7 @@ $('sidebar').addEventListener('click',e=>{
   if(e.target.closest('.folder-icon')){e.preventDefault();e.stopImmediatePropagation();place.parentElement.open=!place.parentElement.open;return}
   e.preventDefault();
   place.parentElement.open=true;
-  if(!place.dataset.screen){e.stopImmediatePropagation();openFolder(place);}
+  e.stopImmediatePropagation();openFolder(place);
  }else if(place.id==='memories-drop-target'){
   e.preventDefault();e.stopImmediatePropagation();const tree=$('memory-tree');const iconOnly=Boolean(e.target.closest('.folder-icon'));tree.hidden=iconOnly?!tree.hidden:false;place.setAttribute('aria-expanded',String(!tree.hidden));if(!iconOnly)setScreen('memories',place);
  }else if(place.id==='my-meetings-toggle'){
