@@ -33,6 +33,7 @@ HTML = STATIC / "workbench.html"
 BOARDROOM_HTML = STATIC / "snug_demo.html"
 GUEST_HTML = STATIC / "guest_room.html"
 LOGO = Path(__file__).resolve().parent.parent / "docs" / "assets" / "cobble-logo.png"
+FAVICON = STATIC / "cobble-favicon.png"
 MAX_BYTES = 8192
 
 
@@ -182,6 +183,9 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 self.reply(200, BOARDROOM_HTML.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/assets/cobble-logo.png":
                 self.reply(200, LOGO.read_bytes(), "image/png")
+            elif self.path == "/assets/cobble-favicon.png":
+                # Served as a file: the console CSP (img-src 'self') blocks data: URIs.
+                self.reply(200, FAVICON.read_bytes(), "image/png")
             elif self.path == "/api/health":
                 self.reply(200, {"ok": True, "live_suppliers": bool(requested),
                                  "live_gpt": "openai" in requested,
