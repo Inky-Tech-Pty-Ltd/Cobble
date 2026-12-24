@@ -15,12 +15,12 @@ class Candidate7VisualManagementTests(unittest.TestCase):
 
     def test_villages_and_cobble_markets_have_the_agreed_visual_order(self):
         nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        marks = ('id="villages-menu"', 'id="town-square-menu"',
-                 'data-screen="intelligences"', 'data-screen="meetings"')
+        marks = ('id="town-square-menu"', 'id="all-contacts-menu"',
+                 'data-screen="intelligences"', 'id="villages-menu"', 'data-screen="meetings"')
         positions = [nav.index(x) for x in marks]
         self.assertEqual(positions, sorted(positions))
         self.assertIn('>Villages</span>', nav)
-        self.assertIn('>Cobble markets</span>', nav)
+        self.assertIn('>Cobble Markets</span>', nav)
         self.assertLess(nav.index('id="market-offers"'),
                         nav.index('id="market-wishlist"'))
         for name in ("Town squares", "Towns", "Cities", "Countries",
@@ -88,26 +88,31 @@ class Candidate7VisualManagementTests(unittest.TestCase):
     def test_no_new_network_routes_or_automatic_supplier_calls(self):
         self.assertIn("const preview=await api('live/preview'", self.html)
         self.assertIn("await api('live/send'", self.html)
-        self.assertIn('local navigation only', self.html)
+        local = self.html.split('// Preview furniture metadata:', 1)[1].split('let licenceReadSequence', 1)[0]
+        self.assertIn('safeStorageSet(furnitureKey', local)
+        for forbidden in ('api(', 'fetch(', 'innerHTML'):
+            self.assertNotIn(forbidden, local)
         self.assertNotIn("<script src=\"https://", self.html)
 
     def test_root_navigation_uses_stateful_folder_glyphs(self):
         nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         import re
 
-        expected = {
-            "Villages", "Cobble markets", "Contacts",
-            "Meetings", "Senses", "Licences", "Reject",
-            "Furniture", "Calendar", "My meetings",
-            "Memories", "Delete",
-        }
+        expected = (
+            'Cobble Markets|Licences|All Contacts|Directory|Villages|Meetings|Senses|'
+            'Filesystems|Databases|Email|Socials|Web|Streams|Eyes|Cameras|Ears|'
+            'Microphones|Noses|Geiger Counters|Taste Buds|Thermometers|Accelerometers|'
+            'My Cobble|Default Room|Windows|Tables|Calendars|Furniture|Licences|'
+            'Setup|Help|My Contacts|My Meetings|Memories'
+        ).split('|')
         folders = re.findall(
             r'<span class="folder-icon"[^>]*>(.*?)</span>'
             r'\s*<span class="nav-label">([^<]+)</span>',
             nav, re.DOTALL,
         )
-        self.assertEqual({label for _, label in folders}, expected)
-        self.assertEqual(len(folders), len(expected))
+        self.assertCountEqual([label for _, label in folders], expected)
+        self.assertEqual(nav.count('class="bin-icon"'), 2)
+
         for glyph, label in folders:
             with self.subTest(folder=label):
                 self.assertEqual(glyph.count('class="folder-closed"'), 1)
@@ -127,7 +132,7 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertIn("const folderGlyph=()=>folderTemplate.cloneNode(true)", self.html)
         self.assertIn('class="membrane-door-icon"', nav)
         self.assertNotIn('id="membrane-toggle"', nav)
-        self.assertIn('class="membrane-title">Membrane</span>', nav)
+        self.assertIn('class="membrane-title">Doors</span>', nav)
 
     def test_consistent_typography_and_contextual_bubbles(self):
         self.assertIn('/* Candidate 7 visual refinement:', self.html)
@@ -151,8 +156,6 @@ class Candidate7VisualManagementTests(unittest.TestCase):
                       self.html)
         self.assertNotIn("make('button','▢')", self.html)
         self.assertIn('.meeting-door-glyph{width:16px;height:17px;', self.html)
-
-
     def test_nested_folders_and_current_window_navigation(self):
         nav = self.html.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         self.assertIn('id="furniture-menu"', nav)
@@ -163,7 +166,8 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertIn("label.prepend(folderGlyph())", self.html)
         self.assertIn("label.append(folderGlyph(),make('span',node.label))", self.html)
         self.assertIn(".town-tree>summary::after,.town-branch>summary::after{content:none}", self.html)
-        self.assertIn("if(name==='membrane-windows'){$('furniture-menu').open=true;$('furniture-windows-menu').open=true;}", self.html)
+        self.assertIn("['my-windows','membrane-windows']", self.html)
+        self.assertIn("setScreen('membrane-windows',$('furniture-current-windows'))", self.html)
         self.assertIn("const editingInstance=currentScreen==='membrane-doors';", self.html)
         self.assertNotIn('id="membrane-submenu"', nav)
 
@@ -175,7 +179,7 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertIn("id=\"market-offers-branches\"", self.html)
 
     def test_current_meeting_has_quiet_independent_selection_indicator(self):
-        self.assertIn("row.className='meeting-nav-row'+(room.id===currentRoomId?' current-meeting':'')", self.html)
+        self.assertIn("row.className='meeting-nav-row'+(room.id===currentRoomId&&['meetings','meeting-doors'].includes(currentScreen)?' current-meeting':'')", self.html)
         self.assertIn("marker.className='meeting-current-marker'", self.html)
         self.assertIn("marker.setAttribute('aria-hidden','true')", self.html)
         self.assertIn("row.append(doorButton,marker,item)", self.html)
@@ -186,11 +190,60 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertIn("function setCurrentMeetingName(title){", self.html)
         self.assertIn("renderMeetingList();", self.html)
 
-    def test_menu_labels_use_sentence_case(self):
-        self.assertIn('<span class="nav-label">Cobble markets</span>', self.html)
-        self.assertIn('<span class="nav-label">My meetings</span>', self.html)
-        self.assertIn("const titles={'town-square':'Cobble markets'", self.html)
-        self.assertNotIn('Cobble Markets', self.html)
+    def test_named_rooms_and_actions(self):
+        for label in ('Cobble Markets', 'My Meetings', 'My Contacts', 'My Cobble',
+                      'All Contacts', 'Default Room', 'Forget'):
+            self.assertIn(f'<span class="nav-label">{label}</span>', self.html)
+        self.assertIn('<span class="membrane-title">Doors</span>', self.html)
+        for action in ('New folder', 'Restore default name', 'Edit noticeboard'):
+            self.assertIn(f"'{action}'", self.html)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required")
+    def test_local_folder_preferences_ids_and_keyboard(self):
+        prefs = self.html[self.html.index("const furnitureKey="):
+                          self.html.index("const furniture=readFurniture()")]
+        keys = self.html[self.html.index("function expandFolder("):
+                         self.html.index("$('sidebar').addEventListener('keydown',expandFolder)")]
+        script = prefs + keys + r"""
+const assert=require('node:assert/strict');
+const long='x'.repeat(140);
+const folder={id:'local-folder-a',parent:'my-meetings-toggle',name:long};
+let raw=JSON.stringify({names:{a:long,b:{},c:42,d:' '},folders:[
+ folder,{...folder,name:[]},{...folder,name:null},{...folder,name:'  '}]});
+const safeStorageGet=()=>raw;
+const saved=readFurniture();
+assert.deepEqual(Object.keys(saved.names),['a']);
+assert.equal(saved.names.a,long.slice(0,100));
+assert.equal(saved.names.toString,undefined);
+assert.deepEqual(saved.folders,[{...folder,name:long.slice(0,100)}]);
+for(raw of ['null','{','42'])assert.deepEqual(readFurniture().folders,[]);
+const crypto={getRandomValues:bytes=>bytes.fill(10)};
+assert.equal(newFolderId(),'local-folder-'+'0a'.repeat(16));
+crypto.randomUUID=()=>'uuid';
+assert.equal(newFolderId(),'local-folder-uuid');
+const place={matches:()=>true,parentElement:{}};
+const event={target:{closest:()=>place},preventDefault(){this.handled=true}};
+for(const key of ['ArrowRight','ArrowRight','ArrowLeft','ArrowLeft']){
+ expandFolder({...event,key});
+ assert.equal(place.parentElement.open,key==='ArrowRight');
+}
+expandFolder({...event,key:'ArrowRight',altKey:true});
+assert.equal(place.parentElement.open,false);
+let meetings;
+const showMyMeetings=open=>meetings=open;
+place.matches=()=>false;
+place.id='my-meetings-toggle';
+expandFolder({...event,key:'ArrowLeft'});
+assert.equal(meetings,false);
+const tree={};
+const $=()=>tree;
+place.id='memories-drop-target';
+place.setAttribute=(key,value)=>assert.equal(value,'true');
+expandFolder({...event,key:'ArrowRight'});
+assert.equal(tree.hidden,false);
+"""
+        result = subprocess.run(["node", "-"], input=script, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_inline_script_parses(self):
         if not shutil.which("node"):

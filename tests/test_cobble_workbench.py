@@ -17,10 +17,11 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_distance_navigation_membrane_and_room_list_remain_functional(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        expected = ('data-screen="town-square"', 'data-screen="intelligences"',
-                    'data-screen="meetings"', 'data-screen="senses"', 'data-screen="licences"',
-                    'data-screen="reject"',
-                    'data-screen="membrane-doors"', 'data-screen="furniture"', 'data-screen="calendar"',
+        expected = ('data-screen="town-square"', 'id="offered-licences"', 'id="all-contacts-menu"',
+                    'data-screen="intelligences"', 'data-screen="meetings"', 'data-screen="senses"',
+                    'data-screen="reject"', 'class="membrane-divider"', 'id="my-cobble-menu"',
+                    'data-screen="membrane-doors"', 'id="my-windows"', 'data-screen="calendar"',
+                    'data-screen="furniture"', 'id="licences-menu"', 'id="my-contacts"',
                     'id="my-meetings-toggle"', 'data-screen="memories"', 'data-screen="delete"')
         positions = [spine.index(marker) for marker in expected]
         self.assertEqual(positions, sorted(positions))
@@ -54,15 +55,24 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("#invite-human.membrane-cue", self.page)
         self.assertIn('class="furniture-doors"', self.page)
 
-    def test_licences_and_reject_are_outside_membrane(self):
+    def test_offered_and_installed_licences_have_distinct_rooms(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        self.assertRegex(spine, r'(?s)id="licences-menu".*?data-screen="licences".*?id="licence".*?</details>\s*<button class="nav-item" data-screen="reject".*?</button>\s*<div class="membrane-nav-group"')
+        outside, inside = spine.split('class="membrane-divider"')
+        offers = outside.split('id="market-offers"', 1)[1].split('id="market-wishlist"', 1)[0]
+        self.assertIn('data-screen="offered-licences"', offers)
+        installed = inside.split('id="my-cobble-menu"', 1)[1].split('id="my-contacts"', 1)[0]
+        self.assertIn('id="licences-menu"', installed)
+        self.assertIn('data-screen="licences"', installed)
+        self.assertNotIn('id="licences-menu"', outside)
+        self.assertNotIn('id="offered-licences"', inside)
+        self.assertIn('id="screen-offered-licences"', self.page)
+        self.assertIn("setScreen('licence',$('offered-licences'))", self.page)
         self.assertIn("licences:'Licences'", self.page)
         self.assertIn("'senses','licences','licence','licence-file','reject','delete','memories'", self.page)
         screen = self.page.split('id="screen-licences"', 1)[1].split('</section>', 1)[0]
         self.assertIn("Licence rooms", screen)
         self.assertIn("Licence", spine)
-        self.assertIn("$('licence').onclick=()=>setScreen('licence')", self.page)
+        self.assertIn("$('licence').onclick=()=>setScreen('licence',$('licence'))", self.page)
         room = self.page.split('id="screen-licence"', 1)[1].split('</section>', 1)[0]
         for name in ("LICENSE.md", "LICENSE-APACHE-2.0",
                      "LICENSE-CC-BY-SA-4.0"):
@@ -76,7 +86,7 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_calendar_is_a_navigable_placeholder(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        self.assertRegex(spine, r'(?s)data-screen="calendar".*?</button>\s*<div class="tree" id="my-meetings-menu"')
+        self.assertLess(spine.index('data-screen="calendar"'), spine.index('id="furniture-menu"'))
         self.assertIn("calendar:'Calendar'", self.page)
         self.assertIn("'furniture','calendar','setup'", self.page)
         self.assertEqual(self.page.count('id="screen-calendar"'), 1)
@@ -87,13 +97,14 @@ class WorkbenchTests(unittest.TestCase):
 
     def test_disposal_rooms_are_navigable_placeholders(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
-        self.assertRegex(spine, r'(?s)data-screen="reject".*?</button>\s*<div class="membrane-nav-group"')
+        self.assertLess(spine.index('data-screen="reject"'), spine.index('class="membrane-divider"'))
         self.assertRegex(spine, r'(?s)data-screen="delete".*?</button>\s*$')
-        for name, label in (("reject", "Reject"), ("delete", "Delete")):
+        for name, label in (("reject", "Reject"), ("delete", "Forget")):
             self.assertIn(f"{name}:'{label}'", self.page)
             screen = self.page.split(f'id="screen-{name}"', 1)[1].split('</section>', 1)[0]
-            self.assertIn("Empty prototype room", screen)
-            self.assertIn("No move, restore, retention or deletion operations", screen)
+            self.assertIn("This folder is empty.", screen)
+            self.assertIn("not admitted" if name == "reject" else "previously admitted", screen)
+
             self.assertNotIn("<button", screen)
             self.assertNotIn("<form", screen)
 
@@ -116,7 +127,8 @@ class WorkbenchTests(unittest.TestCase):
             'id="screen-membrane"', 'id="screen-membrane-doors"',
             'id="screen-membrane-windows"',
             'id="membrane-doors-open"', 'id="membrane-windows-open"',
-            "if(name==='membrane-windows'){$('furniture-menu').open=true;$('furniture-windows-menu').open=true;}",
+            "if(name.startsWith('membrane-')", "$('my-cobble-menu').open=true",
+            "setScreen('membrane-windows',$('furniture-current-windows'))",
             "$('furniture-current-windows').onclick=",
             "$('furniture-window-templates').onclick=",
             "This Cobble instance's membrane",
@@ -144,7 +156,7 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("Furniture is the template catalogue.", furniture)
         self.assertIn("Doors · templates", furniture)
         self.assertIn("Windows · templates", furniture)
-        self.assertIn("Deployed meeting Doors are operated from the left edge of the meeting in My meetings.", furniture)
+        self.assertIn("Deployed meeting Doors are operated from the left edge of the meeting in My Meetings.", furniture)
         self.assertIn("Invite human", furniture)
         self.assertIn("Invite ChatGPT bot", furniture)
         self.assertNotIn('id="invite-puck"', furniture)
@@ -585,6 +597,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         update = self.page[self.page.index("async function setVoice("):
                            self.page.index("$('meeting-state').onchange")]
         harness = r"""
+const currentScreen='meetings';
 const scroll={scrollTop:240,scrollHeight:1800};
 const nodes={'chat-scroll':scroll,'thread':{replaceChildren(){scroll.scrollTop=0},append(){}},'question':{},'human-seat-list':{replaceChildren(){},append(){}}};
 const $=id=>nodes[id];
@@ -645,7 +658,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
         self.assertIn('id="town-save"', self.page)
         self.assertIn("const townBranchNames=['Wishlist of rooms','Wishlist intelligence connectors','Offering']", self.page)
         self.assertIn("api('town-square',{revision:townSnapshot.revision", self.page)
-        self.assertIn("setScreen('town-square')", self.page)
+        self.assertIn("setScreen('town-square',leaf||$('town-square-toggle'))", self.page)
         self.assertIn("Saved locally. Nothing published.", self.page)
 
     def test_meeting_opening_and_jump_controls(self):
