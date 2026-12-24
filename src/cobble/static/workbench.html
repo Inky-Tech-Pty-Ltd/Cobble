@@ -1127,7 +1127,7 @@ function openFolder(place){
  if(!entries.length){target.append(make('p','This folder is empty.'));return}
  for(const entry of entries){const button=make('button');button.className='town-leaf';button.append(folderGlyph(),make('span',entry.querySelector('.nav-label,strong')?.textContent||entry.textContent.trim()));button.onclick=()=>entry.click();target.append(button);}
 }
-sidebar.addEventListener('click',e=>{
+$('sidebar').addEventListener('click',e=>{
  const place=e.target.closest('summary,.nav-item,.town-leaf');
  if(!place||!sidebar.contains(place))return;
  if(place.matches('summary')){
