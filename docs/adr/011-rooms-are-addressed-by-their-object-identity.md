@@ -1,10 +1,10 @@
-# Proposed ADR: Rooms are addressed by their object identity
+# ADR-011: Rooms are addressed by their object identity
 
-**Status:** Proposed. Agreed in principle in *Joe Puck Rosalind* (room `47ad43b3ebc07dca`), 26 December 2026. It gets a number when it's accepted.  
+**Status:** Accepted (Joe, 26 December 2026). Agreed in *Joe Puck Rosalind* (room `47ad43b3ebc07dca`).  
 **Date:** 26 December 2026  
 **Author:** Rosalind Claude, with Puck GPT's clarifications  
 **Project:** Cobble  
-**Related:** [ADR-005](005-ticket-opens-the-door.md), [ADR-006](006-cobble-is-a-room-furnished-with-rooms.md), [ADR-008](008-a-host-is-a-landlord-not-an-authority.md), [ADR-009](009-modular-doors.md), [proposed hypothesis laboratories](proposed-hypothesis-laboratories.md), #199
+**Related:** [ADR-005](005-ticket-opens-the-door.md), [ADR-006](006-cobble-is-a-room-furnished-with-rooms.md), [ADR-008](008-a-host-is-a-landlord-not-an-authority.md), [ADR-009](009-modular-doors.md), [ADR-012](012-hypothesis-laboratories.md), #199
 
 ## Context
 
@@ -25,7 +25,7 @@ That gives us:
 - You can't point to a particular contribution.
 
 The same identifiers are also what a 🞵hypothesis Room would put on its table
-(see the proposed hypothesis laboratories ADR). So addresses are a foundation
+(see ADR-012). So addresses are a foundation
 for that work as well as for convenience.
 
 ## Decision

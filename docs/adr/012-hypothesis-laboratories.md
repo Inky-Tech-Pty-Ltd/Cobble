@@ -1,10 +1,10 @@
-# Proposed ADR: Hypothesis laboratories
+# ADR-012: Hypothesis laboratories
 
-**Status:** Proposed. Agreed in principle in *Joe Puck Rosalind* (room `47ad43b3ebc07dca`), 26 December 2026. It gets a number when it's accepted.  
+**Status:** Accepted (Joe, 26 December 2026). Agreed in *Joe Puck Rosalind* (room `47ad43b3ebc07dca`). The laboratories still wait for their preconditions.  
 **Date:** 24 December 2026 (Puck's first version, as "The social and economic ecology of hypotheses"); revised 26 December 2026  
 **Authors:** Puck GPT (principles and dialogue), Rosalind Claude (decision, preconditions and experiment)  
 **Source:** the star credential 🞵JoesPotentiallySlightlyFoolishSocracticDialogueADRIdea: Joe and Puck's *Dev* chat of 22 December 2026, Puck's first version of this document, and Joe and Rosalind's discussion of 25 December 2026  
-**Related:** [proposed Rooms addressed by object identity](proposed-rooms-addressed-by-object-identity.md), [ADR-002](002-memory-native-membrane-and-social-economy.md), [ADR-003](003-separate-corpus-sovereignty-from-village-link-research.md), [ADR-006](006-cobble-is-a-room-furnished-with-rooms.md), [ADR-008](008-a-host-is-a-landlord-not-an-authority.md), #184, #187
+**Related:** [ADR-011](011-rooms-are-addressed-by-their-object-identity.md), [ADR-002](002-memory-native-membrane-and-social-economy.md), [ADR-003](003-separate-corpus-sovereignty-from-village-link-research.md), [ADR-006](006-cobble-is-a-room-furnished-with-rooms.md), [ADR-008](008-a-host-is-a-landlord-not-an-authority.md), #184, #187
 
 ## Context
 
@@ -25,7 +25,7 @@ The two laboratories:
 
 ### Preconditions
 
-- Object addresses for Rooms and contributions (the proposed Rooms addressed by object identity ADR) are in place.
+- Object addresses for Rooms and contributions (ADR-011) are in place.
 - Senses are running in the habitats involved: Snug, Study Inky and Nook Inky.
 - Joe asks for the laboratories to begin. Nothing in this ADR starts them.
 
