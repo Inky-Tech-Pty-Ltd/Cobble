@@ -36,8 +36,15 @@ it as the habitat user, and it is separate from the mail adapter's five tools
   read unless `--folder` names some. Messages over `--max-bytes` (default
   50 MB) are recorded as too large, not silently ignored. A later run with a
   higher limit fetches them.
-- **Quiet.** Output and run records hold counts only: no subjects, addresses,
-  bodies or folder names.
+- **Honest about gaps** (from Puck's review). Losing a letter while keeping
+  the bookkeeper is noticed: a mapped message whose file is missing is
+  restored from the same UID and `UIDVALIDITY` if the server still has it and
+  its digest still matches, and is otherwise counted as `missing_unresolved`.
+  A message whose size the server doesn't report is never fetched; it is
+  counted as `size_unknown` and retried next run. `complete` is true only
+  when neither gap remains.
+- **Quiet.** Output and run records hold counts only: no subjects, addresses
+  (not even the mailbox's own), bodies or folder names.
 
 ## Storage
 

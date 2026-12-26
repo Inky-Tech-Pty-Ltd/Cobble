@@ -160,11 +160,64 @@ class MailImportTests(unittest.TestCase):
         self.assertEqual(box.fetched, [])              # Vanishing never records uid 2 as fetched
 
     def test_summary_and_run_manifest_hold_counts_not_content(self):
+        dry = self.run_import(dry_run=True)
         summary = self.run_import()
         manifest = next((self.root / "imports").iterdir()).read_text()
-        for secret in ("Saffron", "Hello Ros", "joe@inky.tech", "INBOX.Sent", "not-a-real-secret"):
-            self.assertNotIn(secret, json.dumps(summary))
-            self.assertNotIn(secret, manifest)
+        for secret in ("Saffron", "Hello Ros", "joe@inky.tech", "INBOX.Sent", "not-a-real-secret",
+                       "rosalind.claude", "Rosalind.Claude", "inky.tech"):
+            for text in (json.dumps(dry), json.dumps(summary), manifest):
+                self.assertNotIn(secret, text)
+        self.assertTrue(summary["complete"])
+
+    def test_lost_letter_is_restored_from_the_same_uid(self):
+        self.run_import()
+        fmap = json.loads((self.root / "folders" / folder_id("INBOX") / "uidvalidity-7.json")
+                          .read_text())
+        lost = self.root / "messages" / (fmap["uids"]["2"] + ".eml")
+        lost.unlink()
+        self.assertEqual(self.run_import(dry_run=True)["missing"], 1)
+        self.box.fetched.clear()
+        summary = self.run_import()
+        self.assertEqual(self.box.fetched, [("INBOX", 2)])
+        self.assertEqual((summary["missing"], summary["restored"], summary["missing_unresolved"]),
+                         (1, 1, 0))
+        self.assertEqual(lost.read_bytes(), self.box.data["INBOX"][2])
+        self.assertTrue(summary["complete"])
+
+    def test_lost_letter_gone_from_server_is_reported_unresolved(self):
+        self.run_import()
+        fmap = json.loads((self.root / "folders" / folder_id("INBOX") / "uidvalidity-7.json")
+                          .read_text())
+        (self.root / "messages" / (fmap["uids"]["2"] + ".eml")).unlink()
+        del self.box.data["INBOX"][2]
+        summary = self.run_import()
+        self.assertEqual((summary["missing"], summary["restored"], summary["missing_unresolved"]),
+                         (1, 0, 1))
+        self.assertFalse(summary["complete"])
+
+    def test_lost_letter_with_changed_content_is_not_accepted(self):
+        self.run_import()
+        fmap = json.loads((self.root / "folders" / folder_id("INBOX") / "uidvalidity-7.json")
+                          .read_text())
+        expected = fmap["uids"]["2"]
+        (self.root / "messages" / (expected + ".eml")).unlink()
+        self.box.data["INBOX"][2] = letter("Second", "Tampered koala")
+        summary = self.run_import()
+        self.assertEqual(summary["missing_unresolved"], 1)
+        self.assertFalse((self.root / "messages" / (expected + ".eml")).exists())
+
+    def test_unknown_size_is_never_fetched_and_stays_retryable(self):
+        class NoSizes(FakeMailbox):
+            def sizes(self, uids):
+                return {}
+        box = NoSizes({"INBOX": {1: self.hello, 2: letter("Second", "Koala")}})
+        summary = self.run_import(mailbox_factory=box, max_bytes=1)
+        self.assertEqual(box.fetched, [])
+        self.assertEqual((summary["size_unknown"], summary["stored"]), (2, 0))
+        self.assertFalse(summary["complete"])
+        self.assertFalse((self.root / "messages").exists())
+        later = self.run_import(mailbox_factory=self.box)
+        self.assertEqual(later["new"], 4)           # nothing was recorded, so all retried
 
     def test_refuses_a_store_inside_git(self):
         (self.store.parent / ".git").mkdir()

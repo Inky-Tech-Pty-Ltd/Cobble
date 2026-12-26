@@ -17,8 +17,14 @@ user. It reuses the credentials the mail adapter already keeps in the habitat
   read unless the operator names some. Messages above max_bytes are recorded
   as too large rather than silently ignored, and a later run with a higher
   limit fetches them.
-- **Quiet.** Results are counts only. No subject, address, body or folder
-  content is printed or logged.
+- **Honest about gaps.** A letter the folder map records but whose file has
+  gone is reported as missing, restored from the same UID when the server
+  still has it (and its digest still matches), and otherwise counted as
+  unresolved. A message whose size the server doesn't report is never
+  fetched; it's counted and retried next run. "complete" is true only when
+  neither gap remains.
+- **Quiet.** Results are counts only. No subject, address (not even the
+  mailbox's own), body or folder name is printed or logged.
 
 Retiring this importer loses nothing already stored: the archive is plain
 files, and local_search rebuilds its index from them without it.
@@ -220,39 +226,62 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
     clock = clock or (lambda: datetime.now(timezone.utc))
     started = clock().strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    totals = {"folders": 0, "messages_seen": 0, "new": 0, "stored": 0,
-              "duplicates": 0, "too_large": 0, "vanished": 0}
+    totals = {"folders": 0, "messages_seen": 0, "new": 0, "stored": 0, "duplicates": 0,
+              "too_large": 0, "size_unknown": 0, "vanished": 0,
+              "missing": 0, "restored": 0, "missing_unresolved": 0}
     per_folder = []
     with mailbox_factory() as box:
         available = box.folders()
         chosen = available if folders is None else list(folders)
-        missing = sorted(set(chosen) - set(available))
-        if missing:
-            raise ValueError(f"{len(missing)} named folder(s) not on the server")
+        missing_folders = sorted(set(chosen) - set(available))
+        if missing_folders:
+            raise ValueError(f"{len(missing_folders)} named folder(s) not on the server")
         for folder in chosen:
             validity = box.examine(folder)
             map_path = root / "folders" / folder_id(folder) / f"uidvalidity-{validity}.json"
             fmap = _load_map(map_path, folder, validity)
             known = fmap["uids"]
             uids = box.uids()
+            on_server = set(uids)
             pending = [u for u in uids
                        if str(u) not in known
                        or (isinstance(known[str(u)], dict)
                            and known[str(u)].get("too_large", 0) <= max_bytes)]
+            # The bookkeeper is not the archive: a mapped letter whose file has
+            # gone is missing, and is restored from the same UID if still there.
+            lost = sorted(int(u) for u, d in known.items()
+                          if isinstance(d, str) and not (messages / (d + ".eml")).is_file())
+            repair = [u for u in lost if u in on_server]
             counts = {"folder_id": folder_id(folder), "uidvalidity": validity,
                       "messages": len(uids), "new": len(pending), "stored": 0,
-                      "duplicates": 0, "too_large": 0, "vanished": 0}
+                      "duplicates": 0, "too_large": 0, "size_unknown": 0, "vanished": 0,
+                      "missing": len(lost), "restored": 0,
+                      "missing_unresolved": len(lost) - len(repair)}
             totals["folders"] += 1
             totals["messages_seen"] += len(uids)
             totals["new"] += len(pending)
-            if dry_run or not pending:
+            totals["missing"] += len(lost)
+            if dry_run or not (pending or repair):
+                totals["missing_unresolved"] += counts["missing_unresolved"]
                 per_folder.append(counts)
                 continue
-            sizes = box.sizes(pending)
+            sizes = box.sizes(sorted(set(pending) | set(repair)))
             since_save = 0
+            for uid in repair:
+                expected = known[str(uid)]
+                size = sizes.get(uid)
+                raw = box.fetch(uid) if size is not None and size <= max_bytes else None
+                if raw is not None and sha256(raw).hexdigest() == expected:
+                    _store_message(_private_dir(messages), raw)
+                    counts["restored"] += 1
+                else:                   # gone, changed, or not safely fetchable now
+                    counts["missing_unresolved"] += 1
             for uid in pending:
                 size = sizes.get(uid)
-                if size is not None and size > max_bytes:
+                if size is None:        # never fetch a body whose size is unknown
+                    counts["size_unknown"] += 1
+                    continue
+                if size > max_bytes:
                     known[str(uid)] = {"too_large": size}
                     counts["too_large"] += 1
                 else:
@@ -268,11 +297,14 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
                     _atomic_write(map_path, _encoded(fmap))
                     since_save = 0
             _atomic_write(map_path, _encoded(fmap))
-            for key in ("stored", "duplicates", "too_large", "vanished"):
+            for key in ("stored", "duplicates", "too_large", "size_unknown", "vanished",
+                        "restored", "missing_unresolved"):
                 totals[key] += counts[key]
             per_folder.append(counts)
 
-    summary = {"account": account, "dry_run": dry_run, "started": started, **totals}
+    # Counts only. Not even this mailbox's own address: the store path holds it.
+    summary = {"dry_run": dry_run, "started": started, **totals,
+               "complete": totals["missing_unresolved"] == 0 and totals["size_unknown"] == 0}
     if not dry_run:
         manifest = {"format": "mail-import-run-1", **summary,
                     "max_bytes": max_bytes, "folders_detail": per_folder,
