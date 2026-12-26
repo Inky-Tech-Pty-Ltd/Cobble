@@ -41,8 +41,15 @@ it as the habitat user, and it is separate from the mail adapter's five tools
   restored from the same UID and `UIDVALIDITY` if the server still has it and
   its digest still matches, and is otherwise counted as `missing_unresolved`.
   A message whose size the server doesn't report is never fetched; it is
-  counted as `size_unknown` and retried next run. `complete` is true only
-  when neither gap remains.
+  counted as `size_unknown` and retried next run.
+- **A whole-store verdict, carefully scoped.** `missing` covers the folder
+  maps this run read. `store_missing` covers every retained map, in every
+  folder and every `UIDVALIDITY` generation, after repairs. `complete` is true
+  only when `store_missing` is 0 and nothing has an unknown size. A dry run
+  fetches nothing, so its `complete` is `null`: unverified. An old
+  generation's UID is never used to fetch from a new generation, so a loss
+  survives a rollover unless the new generation genuinely brings the same
+  message back.
 - **Quiet.** Output and run records hold counts only: no subjects, addresses
   (not even the mailbox's own), bodies or folder names.
 

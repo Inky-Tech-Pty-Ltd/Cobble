@@ -206,6 +206,44 @@ class MailImportTests(unittest.TestCase):
         self.assertEqual(summary["missing_unresolved"], 1)
         self.assertFalse((self.root / "messages" / (expected + ".eml")).exists())
 
+    def test_rollover_does_not_clear_a_loss(self):
+        # Puck's regression: lose a letter, lose it from the server, then the
+        # folder's UIDVALIDITY changes. The old map still names it.
+        self.run_import()
+        fmap = json.loads((self.root / "folders" / folder_id("INBOX") / "uidvalidity-7.json")
+                          .read_text())
+        lost = self.root / "messages" / (fmap["uids"]["2"] + ".eml")
+        lost.unlink()
+        del self.box.data["INBOX"][2]
+        self.assertFalse(self.run_import()["complete"])
+        self.box.validity_of["INBOX"] = 8
+        self.box.fetched.clear()
+        rolled = self.run_import()
+        self.assertEqual(rolled["missing"], 0)          # nothing missing in the new generation
+        self.assertEqual(rolled["store_missing"], 1)    # but the store is not whole
+        self.assertFalse(rolled["complete"])
+        self.assertNotIn(("INBOX", 2), self.box.fetched)  # old UID never used on new generation
+
+    def test_rollover_heals_when_the_new_generation_still_has_the_letter(self):
+        self.run_import()
+        fmap = json.loads((self.root / "folders" / folder_id("INBOX") / "uidvalidity-7.json")
+                          .read_text())
+        lost = self.root / "messages" / (fmap["uids"]["2"] + ".eml")
+        lost.unlink()
+        self.box.validity_of["INBOX"] = 8
+        rolled = self.run_import()
+        self.assertEqual((rolled["store_missing"], rolled["complete"]), (0, True))
+        self.assertTrue(lost.exists())
+
+    def test_dry_run_never_claims_completeness(self):
+        self.run_import()
+        fmap = json.loads((self.root / "folders" / folder_id("INBOX") / "uidvalidity-7.json")
+                          .read_text())
+        (self.root / "messages" / (fmap["uids"]["2"] + ".eml")).unlink()
+        dry = self.run_import(dry_run=True)
+        self.assertEqual((dry["missing"], dry["restored"], dry["complete"]), (1, 0, None))
+        self.assertIsNone(self.run_import(dry_run=True, mailbox_factory=FakeMailbox({}))["complete"])
+
     def test_unknown_size_is_never_fetched_and_stays_retryable(self):
         class NoSizes(FakeMailbox):
             def sizes(self, uids):

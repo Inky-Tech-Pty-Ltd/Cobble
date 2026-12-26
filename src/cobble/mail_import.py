@@ -22,7 +22,10 @@ user. It reuses the credentials the mail adapter already keeps in the habitat
   still has it (and its digest still matches), and otherwise counted as
   unresolved. A message whose size the server doesn't report is never
   fetched; it's counted and retried next run. "complete" is true only when
-  neither gap remains.
+  no message named by any retained map, in any folder or UIDVALIDITY
+  generation, is missing and no size is unknown. A dry run fetches nothing,
+  so its "complete" is None: unverified. An old generation's UID is never
+  used to fetch from a new generation.
 - **Quiet.** Results are counts only. No subject, address (not even the
   mailbox's own), body or folder name is printed or logged.
 
@@ -302,9 +305,15 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
                 totals[key] += counts[key]
             per_folder.append(counts)
 
+    # The whole-store verdict reads every retained map, every folder and every
+    # UIDVALIDITY generation, after repairs. A dry run fetched nothing, so it
+    # can't vouch for anything: its verdict is None (unverified).
+    store_missing = _store_missing(root, messages)
+    totals["store_missing"] = store_missing
+    complete = (None if dry_run else
+                store_missing == 0 and totals["size_unknown"] == 0)
     # Counts only. Not even this mailbox's own address: the store path holds it.
-    summary = {"dry_run": dry_run, "started": started, **totals,
-               "complete": totals["missing_unresolved"] == 0 and totals["size_unknown"] == 0}
+    summary = {"dry_run": dry_run, "started": started, **totals, "complete": complete}
     if not dry_run:
         manifest = {"format": "mail-import-run-1", **summary,
                     "max_bytes": max_bytes, "folders_detail": per_folder,
@@ -312,6 +321,23 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
         _atomic_write(root / "imports" / (started.replace(":", "") + ".json"),
                       _encoded(manifest))
     return summary
+
+
+def _store_missing(root, messages):
+    """Distinct digests named by any retained folder map whose file is absent."""
+    expected = set()
+    folders = root / "folders"
+    if folders.is_symlink():
+        raise ValueError("Folder maps must not be a symlink")
+    if folders.is_dir():
+        for path in sorted(folders.glob("*/uidvalidity-*.json")):
+            if path.is_symlink():
+                raise ValueError("Folder map must not be a symlink")
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data.get("format") != FORMAT or not isinstance(data.get("uids"), dict):
+                raise ValueError("Unrecognised folder map")
+            expected.update(d for d in data["uids"].values() if isinstance(d, str))
+    return sum(not (messages / (d + ".eml")).is_file() for d in expected)
 
 
 def stored_messages(store):
