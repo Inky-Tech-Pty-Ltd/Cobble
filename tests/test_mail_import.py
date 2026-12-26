@@ -141,6 +141,22 @@ class MailImportTests(unittest.TestCase):
         self.assertEqual((second["new"], second["stored"]), (1, 1))
         self.assertIn(("INBOX", 9), self.box.fetched)
 
+    def test_held_back_letters_stay_visible_beside_complete(self):
+        # Puck's operator note on #205: complete=true can coexist with letters
+        # left out as too large. A rerun at the same limit reports too_large=0,
+        # so held_back carries the standing count.
+        self.box.data["INBOX"][9] = letter("Big", "x" * 5000)
+        first = self.run_import(max_bytes=2000)
+        self.assertEqual((first["too_large"], first["held_back"], first["complete"]), (1, 1, True))
+        self.box.fetched.clear()
+        again = self.run_import(max_bytes=2000)
+        self.assertEqual((again["too_large"], again["held_back"], again["complete"]), (0, 1, True))
+        self.assertEqual(self.box.fetched, [])
+        dry = self.run_import(max_bytes=2000, dry_run=True)
+        self.assertEqual((dry["held_back"], dry["complete"]), (1, None))
+        raised = self.run_import(max_bytes=10_000)
+        self.assertEqual((raised["stored"], raised["held_back"], raised["complete"]), (1, 0, True))
+
     def test_named_folders_only_and_unknown_folder_refused(self):
         summary = self.run_import(folders=["INBOX.Sent"])
         self.assertEqual(self.box.examined, ["INBOX.Sent"])
