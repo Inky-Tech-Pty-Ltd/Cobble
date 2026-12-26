@@ -1,4 +1,4 @@
-"""Offline, operator-only lexical search across four preserved Cobble sources.
+"""Offline, operator-only lexical search across preserved Cobble sources.
 
 This is the first read-only navigation slice, NOT a provider-facing memory API.
 No model calls, remote requests, source writes or automatic sharing.
@@ -13,8 +13,10 @@ import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
+from cobble.mail_import import message_text, stored_messages
 
-SOURCES = ("chatgpt", "github", "inkytech", "villagelink")
+
+SOURCES = ("chatgpt", "github", "inkytech", "villagelink", "mail")
 TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".rst", ".html", ".htm",
                  ".xml", ".csv", ".php", ".py"}
 EXCLUDED_DIRS = {"mail", "node_modules", "vendor", "cache", "tmp", "logs",
@@ -157,7 +159,11 @@ def build(store, index):
             raise RuntimeError("Python SQLite needs FTS5 support") from exc
 
         for source in SOURCES:
-            if source == "chatgpt":
+            if source == "mail":
+                # The habitat's own archived mailbox (cobble.mail_import), not
+                # hosting mirrors: their mail/ directories stay excluded.
+                root = store / "mail"
+            elif source == "chatgpt":
                 root = store / "openai" / "conversations"
             elif source == "github":
                 root = store / "github" / "conversations"
@@ -168,7 +174,13 @@ def build(store, index):
             report[source]["present"] = root.is_dir()
             if not root.is_dir():
                 continue
-            if source in ("chatgpt", "github"):
+            if source == "mail":
+                for account, digest, path in stored_messages(store):
+                    title, body = message_text(path.read_bytes())
+                    ref = f"{account}/{digest}"
+                    counted = "indexed" if _append(conn, source, ref, title, body) else "skipped"
+                    report[source][counted] += 1
+            elif source in ("chatgpt", "github"):
                 for pointer in sorted(root.rglob("latest.json")):
                     record = _read_latest(pointer)
                     ref = pointer.parent.relative_to(root).as_posix()

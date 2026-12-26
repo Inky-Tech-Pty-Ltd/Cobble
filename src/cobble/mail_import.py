@@ -1,0 +1,338 @@
+"""Email sense: archive one habitat's own mailbox into its private source store.
+
+A sense, not a tool for the intelligence. An operator runs it as the habitat
+user. It reuses the credentials the mail adapter already keeps in the habitat
+(mail/credentials.json), so it adds no new secret anywhere.
+
+- **Read-only.** Every folder is opened with EXAMINE (a read-only SELECT) and
+  every message is fetched with BODY.PEEK[]. Nothing is marked read, moved,
+  flagged or deleted, and nothing is sent.
+- **Whole messages.** Each message is kept byte for byte as RFC 822, named
+  by its SHA-256: messages/SHA256.eml. A message filed in two folders, or
+  seen again after a UIDVALIDITY change, is stored once.
+- **Resumable.** Each folder keeps a UID map per UIDVALIDITY. A rerun fetches
+  only UIDs it hasn't recorded, and it records progress as it goes, so an
+  interrupted run can simply be run again.
+- **Completist by default, filtered by choice.** All selectable folders are
+  read unless the operator names some. Messages above max_bytes are recorded
+  as too large rather than silently ignored, and a later run with a higher
+  limit fetches them.
+- **Quiet.** Results are counts only. No subject, address, body or folder
+  content is printed or logged.
+
+Retiring this importer loses nothing already stored: the archive is plain
+files, and local_search rebuilds its index from them without it.
+See docs/mail-ingestion.md.
+"""
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+import os
+import re
+from pathlib import Path
+
+from cobble.mail_adapter import (CREDENTIAL_KEYS, OPTIONAL_CREDENTIAL_KEYS, ImapMailbox,
+                                 _check_private_dir, _read_private, parse_fetch_meta)
+from cobble.mail_policy import normalise_address
+
+DEFAULT_MAX_BYTES = 50 * 1024 * 1024
+SAVE_EVERY = 25                 # record progress after this many new messages
+FORMAT = "mail-folder-map-1"
+SHA_NAME = re.compile(r"[0-9a-f]{64}\.eml\Z")
+_LIST = re.compile(rb'\((?P<flags>[^)]*)\) (?P<delim>"(?:[^"\\]|\\.)*"|NIL) (?P<name>.+)\Z')
+_UNSELECTABLE = {b"\\noselect", b"\\nonexistent"}
+
+
+# --------------------------------------------------------------------------
+# Credentials: the adapter's own file, with the adapter's own checks.
+# --------------------------------------------------------------------------
+
+def load_credentials(habitat):
+    """Read <habitat>/mail/credentials.json with the mail adapter's safety checks."""
+    root = Path(habitat).expanduser().absolute() / "mail"
+    _check_private_dir(root)
+    try:
+        creds = json.loads(_read_private(root / "credentials.json"))
+    except json.JSONDecodeError:
+        raise ValueError("credentials.json is not valid JSON") from None
+    if not isinstance(creds, dict):
+        raise ValueError("credentials.json must be an object")
+    if CREDENTIAL_KEYS - set(creds) or set(creds) - CREDENTIAL_KEYS - OPTIONAL_CREDENTIAL_KEYS:
+        raise ValueError("credentials.json has missing or unknown keys")
+    if normalise_address(creds["address"]) is None:
+        raise ValueError("credentials.json has no usable address")
+    return creds
+
+
+# --------------------------------------------------------------------------
+# IMAP: the adapter's connection, plus read-only folder access.
+# --------------------------------------------------------------------------
+
+def parse_list_line(line):
+    """One LIST response line -> (name, selectable), or None if unparseable."""
+    if not isinstance(line, bytes):
+        return None                       # literal-form names are not supported
+    match = _LIST.match(line.strip())
+    if not match:
+        return None
+    flags = {f.lower() for f in match.group("flags").split()}
+    raw = match.group("name")
+    if raw.startswith(b'"') and raw.endswith(b'"') and len(raw) >= 2:
+        raw = re.sub(rb'\\(.)', rb'\1', raw[1:-1])
+    try:
+        name = raw.decode("ascii")        # IMAP folder names are modified UTF-7
+    except UnicodeDecodeError:
+        return None
+    return name, not (flags & _UNSELECTABLE)
+
+
+def _quoted(name):
+    return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+class ArchiveMailbox(ImapMailbox):
+    """Read-only access to every folder. No STORE, APPEND, COPY or EXPUNGE."""
+
+    def folders(self):
+        names = []
+        for line in self._call(self.conn.list) or []:
+            parsed = parse_list_line(line)
+            if parsed and parsed[1]:
+                names.append(parsed[0])
+        return sorted(set(names))
+
+    def examine(self, folder):
+        """Open a folder read-only and return its UIDVALIDITY."""
+        self._call(self.conn.select, _quoted(folder), True)
+        try:
+            _, data = self.conn.response("UIDVALIDITY")
+            self.validity = int(data[0])
+        except (TypeError, ValueError, IndexError):
+            raise RuntimeError("IMAP server gave no UIDVALIDITY") from None
+        return self.validity
+
+    def uids(self):
+        data = self._call(self.conn.uid, "SEARCH", None, "ALL")
+        return sorted(int(u) for u in (data[0] or b"").split())
+
+    def sizes(self, uids):
+        if not uids:
+            return {}
+        out = {}
+        for start in range(0, len(uids), 500):
+            chunk = ",".join(str(u) for u in uids[start:start + 500])
+            for item in self._call(self.conn.uid, "FETCH", chunk, "(UID RFC822.SIZE)") or []:
+                head = item[0] if isinstance(item, tuple) else item
+                if isinstance(head, bytes):
+                    uid, _, size = parse_fetch_meta(head)
+                    if uid is not None and size is not None:
+                        out[uid] = size
+        return out
+
+    # fetch(uid) is inherited: BODY.PEEK[], and only the requested UID's data.
+
+
+# --------------------------------------------------------------------------
+# The private store.
+# --------------------------------------------------------------------------
+
+def _encoded(value):
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def _private_dir(path):
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError(f"{path.name} must be a real directory")
+    return path
+
+
+def _atomic_write(path, content):
+    _private_dir(path.parent)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def account_slug(address):
+    slug = normalise_address(address)
+    if slug is None or not re.fullmatch(r"[a-z0-9._%+@-]{3,254}", slug):
+        raise ValueError("Mailbox address is not usable as a store name")
+    return slug
+
+
+def folder_id(folder):
+    return sha256(folder.encode("utf-8")).hexdigest()[:16]
+
+
+def _refuse_git(store):
+    if any((p / ".git").exists() for p in (store, *store.parents)):
+        raise ValueError("Refusing to store private mail inside a Git checkout")
+
+
+def _load_map(path, folder, validity):
+    if path.is_symlink():
+        raise ValueError("Folder map must not be a symlink")
+    if not path.exists():
+        return {"format": FORMAT, "folder": folder, "uidvalidity": validity, "uids": {}}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if (data.get("format") != FORMAT or data.get("folder") != folder
+            or data.get("uidvalidity") != validity or not isinstance(data.get("uids"), dict)):
+        raise ValueError("Folder map does not match its folder")
+    return data
+
+
+def _store_message(messages, raw):
+    digest = sha256(raw).hexdigest()
+    path = messages / (digest + ".eml")
+    if path.is_symlink():
+        raise ValueError("Stored message must not be a symlink")
+    if path.exists():
+        if path.read_bytes() != raw:
+            raise ValueError("Stored message digest collision or corruption")
+        return digest, False
+    _atomic_write(path, raw)
+    return digest, True
+
+
+# --------------------------------------------------------------------------
+# The import.
+# --------------------------------------------------------------------------
+
+def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
+                   dry_run=False, mailbox_factory=None, clock=None):
+    """Archive new messages from every (or each named) folder. Returns counts only."""
+    store = Path(store).expanduser().resolve()
+    _refuse_git(store)
+    account = account_slug(creds["address"])
+    root = store / "mail" / account
+    messages = root / "messages"
+    mailbox_factory = mailbox_factory or (lambda: ArchiveMailbox(creds))
+    clock = clock or (lambda: datetime.now(timezone.utc))
+    started = clock().strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    totals = {"folders": 0, "messages_seen": 0, "new": 0, "stored": 0,
+              "duplicates": 0, "too_large": 0, "vanished": 0}
+    per_folder = []
+    with mailbox_factory() as box:
+        available = box.folders()
+        chosen = available if folders is None else list(folders)
+        missing = sorted(set(chosen) - set(available))
+        if missing:
+            raise ValueError(f"{len(missing)} named folder(s) not on the server")
+        for folder in chosen:
+            validity = box.examine(folder)
+            map_path = root / "folders" / folder_id(folder) / f"uidvalidity-{validity}.json"
+            fmap = _load_map(map_path, folder, validity)
+            known = fmap["uids"]
+            uids = box.uids()
+            pending = [u for u in uids
+                       if str(u) not in known
+                       or (isinstance(known[str(u)], dict)
+                           and known[str(u)].get("too_large", 0) <= max_bytes)]
+            counts = {"folder_id": folder_id(folder), "uidvalidity": validity,
+                      "messages": len(uids), "new": len(pending), "stored": 0,
+                      "duplicates": 0, "too_large": 0, "vanished": 0}
+            totals["folders"] += 1
+            totals["messages_seen"] += len(uids)
+            totals["new"] += len(pending)
+            if dry_run or not pending:
+                per_folder.append(counts)
+                continue
+            sizes = box.sizes(pending)
+            since_save = 0
+            for uid in pending:
+                size = sizes.get(uid)
+                if size is not None and size > max_bytes:
+                    known[str(uid)] = {"too_large": size}
+                    counts["too_large"] += 1
+                else:
+                    raw = box.fetch(uid)
+                    if raw is None:                 # expunged between SEARCH and FETCH
+                        counts["vanished"] += 1
+                        continue
+                    digest, created = _store_message(_private_dir(messages), raw)
+                    known[str(uid)] = digest
+                    counts["stored" if created else "duplicates"] += 1
+                since_save += 1
+                if since_save >= SAVE_EVERY:
+                    _atomic_write(map_path, _encoded(fmap))
+                    since_save = 0
+            _atomic_write(map_path, _encoded(fmap))
+            for key in ("stored", "duplicates", "too_large", "vanished"):
+                totals[key] += counts[key]
+            per_folder.append(counts)
+
+    summary = {"account": account, "dry_run": dry_run, "started": started, **totals}
+    if not dry_run:
+        manifest = {"format": "mail-import-run-1", **summary,
+                    "max_bytes": max_bytes, "folders_detail": per_folder,
+                    "finished": clock().strftime("%Y-%m-%dT%H:%M:%SZ")}
+        _atomic_write(root / "imports" / (started.replace(":", "") + ".json"),
+                      _encoded(manifest))
+    return summary
+
+
+def stored_messages(store):
+    """Yield (account, digest, path) for every archived message. No network."""
+    root = Path(store).expanduser().resolve() / "mail"
+    if root.is_symlink():
+        raise ValueError("Mail store must not be a symlink")
+    if not root.is_dir():
+        return
+    for account in sorted(p for p in root.iterdir() if p.is_dir() and not p.is_symlink()):
+        messages = account / "messages"
+        if not messages.is_dir() or messages.is_symlink():
+            continue
+        for path in sorted(messages.iterdir()):
+            if SHA_NAME.fullmatch(path.name) and path.is_file() and not path.is_symlink():
+                yield account.name, path.name[:-4], path
+
+
+MAX_INDEX_CHARS = 200_000
+
+
+def message_text(raw):
+    """(title, body) for search: key headers plus the plain text, or HTML stripped.
+
+    Mail is untrusted data. This only extracts text for an operator's local
+    index; nothing here follows links, loads images or opens attachments.
+    """
+    from email import policy as email_policy
+    from email.parser import BytesParser
+    import html as html_lib
+
+    try:
+        msg = BytesParser(policy=email_policy.default).parsebytes(raw)
+    except Exception:
+        return "", ""
+    def header(name):
+        try:
+            return str(msg.get(name, "") or "")
+        except Exception:
+            return ""
+    subject = re.sub(r"\s+", " ", header("Subject")).strip()
+    lines = [f"{k}: {header(k)}" for k in ("From", "To", "Cc", "Date") if header(k)]
+    body = ""
+    try:
+        part = msg.get_body(preferencelist=("plain", "html"))
+        if part is not None:
+            body = part.get_content()
+            if part.get_content_subtype() == "html":
+                body = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", body)
+                body = html_lib.unescape(re.sub(r"<[^>]+>", " ", body))
+    except Exception:
+        body = ""
+    if not isinstance(body, str):
+        body = ""
+    text = "\n".join(lines + ([subject] if subject else []) + ["", body.strip()])
+    return subject or "(no subject)", text[:MAX_INDEX_CHARS]

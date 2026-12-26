@@ -12,6 +12,7 @@ graph or evidence that Snug has understood the material.
 | GitHub | Latest stored Issues, PRs, Discussions, comments and reviews | Git blobs, commits, old revisions |
 | InkyTech hosting | UTF-8 text files in current rsync mirror | DBs, binaries, old revisions |
 | VillageLink hosting | Same as InkyTech | Same |
+| Mail (added 27 Dec 2026) | The habitat's own archived mailbox: headers and plain or stripped-HTML body | Attachments; see [mail-ingestion.md](mail-ingestion.md) |
 
 The source trees are unchanged. A build creates a private SQLite FTS5 index
 under ~/cobble-data/index/. It stores **copies of private text** and must
