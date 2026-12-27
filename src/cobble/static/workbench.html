@@ -523,6 +523,26 @@ button{color:inherit}
 .primary-nav > .nav-item,
 .primary-nav > .my-meetings-row .nav-item {padding-left:13px;gap:13px}
 .primary-nav > :is(.town-tree,.town-branch){margin-left:0}
+/* Phone prototype (#211 draft): the scrolling-chat table type on a phone.
+   Sidebars become drawers that slide in from either side, over a scrim.
+   Presentation only: no route, Door or authority changes. */
+.phone-only{display:none}
+#phone-scrim{position:fixed;inset:0;background:#10203038;z-index:25}
+#phone-scrim[hidden]{display:none}
+@media(max-width:600px){
+ .phone-only{display:inline-flex;align-items:center;justify-content:center}
+ .sidebar,.sidebar:not(.collapsed){position:fixed;left:0;top:0;bottom:0;z-index:30;--sidebar-width:min(86vw,320px);width:min(86vw,320px);flex-basis:auto;box-shadow:6px 0 26px #283b4e33;transition:transform .2s ease}
+ .sidebar.collapsed{transform:translateX(-105%);box-shadow:none}
+ .participants-rail,.participants-rail:not(.collapsed){position:fixed;right:0;top:0;bottom:0;z-index:30;width:min(86vw,320px);flex-basis:auto;box-shadow:-6px 0 26px #283b4e33;transition:transform .2s ease}
+ .participants-rail.collapsed{transform:translateX(105%);box-shadow:none}
+ .participants-rail.collapsed .participants-content{display:flex}
+ #resize-grip,#context-help{display:none}
+ .header{padding:8px 10px;gap:6px}
+ .header-title{min-width:0;flex:1}
+ .meeting-title-input{font-size:1rem;width:100%}
+ .composer-region{padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:600px) and (prefers-reduced-motion:reduce){.sidebar,.participants-rail{transition:none}}
 </style>
 <link rel="icon" type="image/png" href="/assets/cobble-favicon.png">
 </head>
@@ -623,8 +643,9 @@ button{color:inherit}
   <main class="main">
     <div class="workspace">
       <header class="header">
+        <button id="phone-nav" type="button" class="icon-button phone-only" aria-label="Open navigation" aria-controls="sidebar" title="Navigation">☰</button>
         <div class="header-title"><input id="meeting-title" class="meeting-title-input" type="text" maxlength="100" value="Current meeting" aria-label="Edit meeting title" title="Click to rename meeting"><h1 id="page-title" hidden></h1></div>
-        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><button id="meeting-doors-menu" type="button" class="standing-orders-button">Doors</button><button id="edit-orders" class="standing-orders-button">Standing orders</button><label for="meeting-state">State <select id="meeting-state" aria-label="Meeting state"><option value="open">Open</option><option value="adjourned">Adjourned</option><option value="closed">Closed</option></select></label><button id="view-output">Room output</button></div></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button></div>
+        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><button id="meeting-doors-menu" type="button" class="standing-orders-button">Doors</button><button id="edit-orders" class="standing-orders-button">Standing orders</button><label for="meeting-state">State <select id="meeting-state" aria-label="Meeting state"><option value="open">Open</option><option value="adjourned">Adjourned</option><option value="closed">Closed</option></select></label><button id="view-output">Room output</button></div></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button><button id="phone-people" type="button" class="icon-button phone-only" aria-label="Show intelligences" aria-controls="participants-rail" title="Intelligences">👥</button></div>
       </header>
       <section class="screen active" id="screen-meetings" aria-label="Meeting">
         <div id="drop-cue" class="drop-cue" hidden>Drop files onto the table</div>
@@ -870,6 +891,7 @@ button{color:inherit}
       </section>
     </div>
   </aside>
+  <div id="phone-scrim" hidden></div>
 </div>
 
 <dialog id="orders-dialog" class="room-dialog" aria-labelledby="orders-heading" aria-describedby="orders-note">
@@ -927,6 +949,19 @@ button{color:inherit}
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
+/* Phone prototype: drawers instead of side columns below 600px. */
+const phoneQuery=window.matchMedia('(max-width: 600px)');
+const isPhone=()=>phoneQuery.matches;
+function updatePhoneScrim(){
+ const navClosed=$('sidebar').classList.contains('collapsed');
+ const railClosed=$('participants-rail').classList.contains('collapsed');
+ const open=isPhone()&&(!navClosed||!railClosed);
+ $('phone-scrim').hidden=!open;
+ /* A closed drawer is off-screen on a phone: take it out of the keyboard
+    and screen-reader order too, so focus can't wander into it. */
+ $('sidebar').inert=isPhone()&&navClosed;
+ $('participants-rail').inert=isPhone()&&railClosed;
+}
 const PROVIDERS=[
  {id:'openai',name:'GPT',mark:'◎'},
  {id:'claude',name:'Claude',mark:'✺'},
@@ -991,9 +1026,10 @@ function setParticipantsCollapsed(collapsed){
  $('participants-toggle').setAttribute('aria-expanded',String(!collapsed));
  $('participants-toggle').setAttribute('aria-label',collapsed?'Expand intelligences':'Collapse intelligences');
  $('participants-toggle').firstChild.textContent=collapsed?'◀':'▶';
- safeStorageSet('cobble.participants.collapsed',collapsed?'1':'0');
+ if(!isPhone())safeStorageSet('cobble.participants.collapsed',collapsed?'1':'0');
+ updatePhoneScrim();
 }
-setParticipantsCollapsed(safeStorageGet('cobble.participants.collapsed')==='1');
+setParticipantsCollapsed(isPhone()||safeStorageGet('cobble.participants.collapsed')==='1');
 $('participants-toggle').onclick=()=>setParticipantsCollapsed(!participantsRail.classList.contains('collapsed'));
 function renderHumanSeats(){
  const seats=$('human-seat-list');seats.replaceChildren();
@@ -1470,9 +1506,31 @@ $('my-meetings-toggle').onclick=()=>{
 function collapse(value){
  sidebar.classList.toggle('collapsed',value);
  $('collapse').setAttribute('aria-label',value?'Expand sidebar':'Collapse sidebar');
- safeStorageSet('cobble.sidebar.collapsed',value?'1':'0');
+ if(!isPhone())safeStorageSet('cobble.sidebar.collapsed',value?'1':'0');
+ updatePhoneScrim();
 }
-collapse(safeStorageGet('cobble.sidebar.collapsed')==='1');
+collapse(isPhone()||safeStorageGet('cobble.sidebar.collapsed')==='1');
+$('phone-nav').onclick=()=>{setParticipantsCollapsed(true);collapse(false);
+ const first=sidebar.querySelector('.primary-nav .nav-item');if(first)first.focus();};
+$('phone-people').onclick=()=>{collapse(true);setParticipantsCollapsed(false);$('participants-toggle').focus();};
+function closePhoneDrawers(){
+ const wasRail=!participantsRail.classList.contains('collapsed');
+ collapse(true);setParticipantsCollapsed(true);
+ $(wasRail?'phone-people':'phone-nav').focus();
+}
+$('phone-scrim').onclick=closePhoneDrawers;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&isPhone()&&!$('phone-scrim').hidden)closePhoneDrawers();
+});
+/* On a phone, opening a meeting from the drawer closes the drawer. */
+sidebar.addEventListener('click',e=>{
+ if(isPhone()&&e.target.closest('.meeting-item'))setTimeout(()=>collapse(true),0);
+});
+/* Crossing the phone width closes drawers and restores the saved desktop layout. */
+phoneQuery.addEventListener('change',()=>{
+ if(isPhone()){collapse(true);setParticipantsCollapsed(true);}
+ else{collapse(safeStorageGet('cobble.sidebar.collapsed')==='1');setParticipantsCollapsed(safeStorageGet('cobble.participants.collapsed')==='1');}
+});
 $('collapse').onclick=()=>collapse(!sidebar.classList.contains('collapsed'));
 const grip=$('resize-grip');
 grip.onpointerdown=e=>{
