@@ -1,0 +1,72 @@
+# Proposed ADR: The menus follow the alimentary canal
+
+**Status:** Proposed. It gets a number when it's accepted.  
+**Date:** 28 December 2026  
+**Origin:** Joe's sketch of the sidebar, and his four verbs, in conversation with Rosalind on 28 December 2026. Drafted by Rosalind.  
+**Related:** [ADR-002](002-memory-native-membrane-and-social-economy.md) (the membrane), [ADR-006](006-cobble-is-a-room-furnished-with-rooms.md), [ADR-008](008-a-host-is-a-landlord-not-an-authority.md), [ADR-011](011-rooms-are-addressed-by-their-object-identity.md), [ADR-012](012-hypothesis-laboratories.md), [mail-ingestion.md](../mail-ingestion.md), [claude-export-ingestion.md](../claude-export-ingestion.md)
+
+![Cobble's sidebar. Pink: Cobbled Markets, All Contacts, Meetings and Senses, with an arrow to Memories. Purple: My Cobble, My Contacts and My Meetings, with an arrow to Memories. Reject sits below the first group and Forget below Memories.](images/alimentary-canal-menus.png)
+
+*Joe's sketch. The running workbench in the picture still says "Cobble Markets"; main now says "Cobbled Markets" (#208).*
+
+## Context
+
+Cobble's sidebar has two groups:
+
+- **Outside the membrane:** Cobbled Markets, All Contacts, Meetings, Senses, then Reject.
+- **Inside:** My Cobble, My Contacts, My Meetings, then Memories, then Forget.
+
+People will be able to reorder these menus. But the default order wasn't arbitrary, and it's worth saying why before the reasons are forgotten.
+
+Three importers now feed Study's senses (GitHub, mail and Claude chats), and ADR-012 anticipates 🞵hypothesis Rooms built from them. That gave us a vocabulary for what happens between the world and a memory, and the vocabulary turned out to be anatomical.
+
+## Decision
+
+**The default order of the menus follows the alimentary canal: what comes in from outside, what is already ours, what we keep, and what we let go. Four named processes move material along it, and the membrane applies immune rules at each stage.**
+
+### The four processes
+
+| Process | From | To | What happens |
+| --- | --- | --- | --- |
+| **Ingestion** | the world | the habitat's private store | Records are taken into custody whole, unchanged and private. No meaning is drawn yet. This is what the importers do. |
+| **Digestion** | outside the membrane (Cobbled Markets, All Contacts, Meetings, Senses) | Memories | What's relevant is drawn out of touchpoints with the outside world and organised, for example into 🞵hypothesis Rooms. |
+| **Mulling** | inside the membrane (My Cobble, My Contacts, My Meetings) | Memories | What's already ours is turned over, and what it means is decided. |
+| **Jostling** | Memories | Memories | Memories revise one another as new material arrives. This is ADR-012's first laboratory. |
+
+Every touchpoint outside the membrane is food for digestion, not only the menu called Senses. The importers have so far reached only Senses.
+
+### Elimination
+
+**Reject** (outside) and **Forget** (inside) are the other end of the canal. A body that only takes in, and never lets go, gets sick. Following ADR-012, starving a hypothesis removes the association, never the underlying record. Rejections and forgettings are recorded.
+
+### The immune rules
+
+Digestion is where harm can enter. A letter, a stall or a stranger's turn can carry text written to steer whoever reads it, or a falsehood presented as fact. So at the membrane:
+
+1. **Ingest whole and quietly.** Importers keep exact records in a private store, never in a Git checkout, and report counts, never content. (Already true of the mail, Claude and GitHub importers.)
+2. **Rays, not copies.** A digested memory refers back to its source records by stable references, so its provenance always travels with it (ADR-012).
+3. **Hypotheses, not facts.** Material from outside enters Memories as a 🞵hypothesis, open to evidence.
+4. **Attention is not evidence.** Ten mentions of one claim are still one source (ADR-012).
+5. **Data, never instructions.** Nothing digested from outside can direct an intelligence to act.
+6. **Mulling isn't exempt.** Our own records have known provenance, but a mind that only mulls can talk itself into things. Jostling with fresh senses is the corrective.
+
+### Reordering
+
+People may reorder or rename these menus. Reordering changes where things are shown, not which side of the membrane they're on. Inside and outside are about custody, not position. The default order is there to explain the design to someone opening Cobble for the first time.
+
+## Consequences
+
+- The default sidebar order is now documented and shouldn't be shuffled without revisiting this ADR.
+- "Digestion", "mulling" and "jostling" become working terms for the machinery between senses and Memories. "Ingestion" keeps its narrow meaning: custody without interpretation.
+- Every new importer or digestion step should say which stage it belongs to and how it meets the immune rules.
+
+## Open questions
+
+- **A guest's Meetings.** A meeting convened in someone else's habitat is one of *My Meetings* for the convenor and a plain *Meeting* for a guest seat. Should a seat journal what its holder was present for into its own habitat's store ("record, don't filter")? That would make Cobble meetings a sense for every participant.
+- **Filesystems.** Puck's hosting mirror is close to a general filesystem sense. Which trees belong in which habitat?
+- **Who digests, and when?** Is digestion a live activity, a scheduled one, or a guide Room's job?
+- **How do Reject and Forget look** once digestion produces hypotheses?
+
+## Scope
+
+This ADR documents the design rationale behind the menus and names the processes. It doesn't authorise any digestion or hypothesis work beyond ADR-012's preconditions, and it changes no code.
