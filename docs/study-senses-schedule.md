@@ -9,13 +9,19 @@ schedules".
 `scripts/run_study_senses.sh`, once a day, as the habitat user:
 
 1. **GitHub**: `sync_github_corpus.sh` refreshes the organisation archive,
-   with the read-only token from `~/.config/cobble/github-token`. It shares
-   `run_github_sync.sh`'s lock, so a manual sync and the daily run never
-   overlap.
+   with the read-only token from `~/.config/cobble/github-token`. The token
+   reaches only this step. Mail and search run with `GH_TOKEN` and
+   `GITHUB_TOKEN` removed from their environment.
 2. **Mail**: `import_mail.py` archives the habitat's own mailbox, read-only
    (see `mail-ingestion.md`).
 3. **Search**: `search_cobble.py build` rebuilds the private index once, at
    the end.
+
+The whole run holds `run_github_sync.sh`'s lock
+(`STORE/logs/github-sync/.sync.lock`) from start to finish, because both
+rebuild the same search index. If a sync already holds it, the run exits 75
+without doing anything. Both wrappers put the lock under the store being
+synced, so they agree on it even with a custom `--store` or `COBBLE_STORE`.
 
 Each step runs even if an earlier one fails, and the run exits non-zero if
 any step failed. The log, `~/cobble-data/logs/senses/senses-TIMESTAMP.log`,

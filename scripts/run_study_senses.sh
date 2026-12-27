@@ -9,6 +9,13 @@
 # any step failed. Logs hold counts and errors only: the importers print no
 # message content, and no token is ever echoed.
 #
+# Locking: the run holds run_github_sync.sh's lock (STORE/logs/github-sync/
+# .sync.lock) from start to finish, because both rebuild the same search
+# index. If it's taken, the whole run exits 75 without doing anything.
+#
+# Tokens: a GitHub token reaches only the GitHub step. Mail and search run
+# with GH_TOKEN and GITHUB_TOKEN removed from their environment.
+#
 # Environment (all optional):
 #   COBBLE_HABITAT     habitat store with mail/credentials.json (default ~/cobble-rosalind)
 #   COBBLE_STORE       private source store (default ~/cobble-data)
@@ -23,15 +30,24 @@ habitat="${COBBLE_HABITAT:-$HOME/cobble-rosalind}"
 store="${COBBLE_STORE:-$HOME/cobble-data}"
 token_file="${GH_TOKEN_FILE:-$HOME/.config/cobble/github-token}"
 
+# Keep any inherited token for the GitHub step only, then drop it from this
+# script's environment so nothing else inherits it.
+inherited_token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+unset GH_TOKEN GITHUB_TOKEN
+
 log_dir="$store/logs/senses"
 mkdir -p -- "$log_dir"
 log_file="$log_dir/senses-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
 exec >"$log_file" 2>&1
 printf 'Started: %s (pid=%s)\n' "$(date -Is)" "$$"
 
-exec 9>"$log_dir/.senses.lock"
+# One lock, shared with run_github_sync.sh, held through the search rebuild.
+lock_dir="$store/logs/github-sync"
+mkdir -p -- "$lock_dir"
+exec 9>"$lock_dir/.sync.lock"
 if ! flock -n 9; then
-  printf 'Another senses run is already in progress; refusing to overlap.\n'
+  printf 'A GitHub sync or senses run already holds the lock; refusing to overlap.\n'
+  printf 'Finished: %s (exit=75)\n' "$(date -Is)"
   exit 75
 fi
 
@@ -48,28 +64,25 @@ step() {  # step NAME COMMAND...
 }
 
 github() {
-  # Share run_github_sync.sh's lock so a manual sync and this run never overlap.
-  local gh_lock_dir="$store/logs/github-sync"
-  mkdir -p -- "$gh_lock_dir"
-  exec 8>"$gh_lock_dir/.sync.lock"
-  if ! flock -n 8; then
-    printf 'A GitHub sync is already running; skipping this step.\n'
-    return 0
+  local token="$inherited_token"
+  if [ -r "$token_file" ]; then
+    token="$(tr -d '[:space:]' <"$token_file")"
   fi
-  if [ -z "${GH_TOKEN:-}" ] && [ -r "$token_file" ]; then
-    GH_TOKEN="$(tr -d '[:space:]' <"$token_file")"
-    export GH_TOKEN
+  if [ -n "$token" ]; then
+    GH_TOKEN="$token" bash "$script_dir/sync_github_corpus.sh" --store "$store"
+  else
+    bash "$script_dir/sync_github_corpus.sh" --store "$store"
   fi
-  bash "$script_dir/sync_github_corpus.sh" --store "$store"
 }
 
 mail() {
-  PYTHONPATH="$repo_dir/src" python3 "$script_dir/import_mail.py" \
-    --habitat "$habitat" --store "$store"
+  env -u GH_TOKEN -u GITHUB_TOKEN PYTHONPATH="$repo_dir/src" \
+    python3 "$script_dir/import_mail.py" --habitat "$habitat" --store "$store"
 }
 
 search() {
-  PYTHONPATH="$repo_dir/src" python3 "$script_dir/search_cobble.py" --store "$store" build
+  env -u GH_TOKEN -u GITHUB_TOKEN PYTHONPATH="$repo_dir/src" \
+    python3 "$script_dir/search_cobble.py" --store "$store" build
 }
 
 [ "${SKIP_GITHUB:-0}" = 1 ] || step github github
