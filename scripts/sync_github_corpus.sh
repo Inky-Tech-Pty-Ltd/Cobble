@@ -106,8 +106,12 @@ for name in "${repo_names[@]}"; do
       printf "Checkout has uncommitted changes; refusing to update: %s\n" "$source" >&2
       exit 1
     fi
-    git -C "$source" fetch origin --tags
-    git -C "$source" pull --ff-only
+    # Refreshes use the same token as the first clone: gh hands git the
+    # credential it already holds (GH_TOKEN or gh auth). Never prompt.
+    GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+      -C "$source" fetch origin --tags
+    GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+      -C "$source" pull --ff-only
   elif [[ -e "$source" || -L "$source" ]]; then
     printf 'Checkout path exists but is not a Git checkout: %s\n' "$source" >&2
     exit 1
