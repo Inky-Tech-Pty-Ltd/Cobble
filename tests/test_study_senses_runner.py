@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 STUB = '''#!/usr/bin/env bash
-{ printf '%s token=%s github_token=%s args=%s\\n' "$NAME" "${GH_TOKEN:+set}" "${GITHUB_TOKEN:+set}" "$*"; } >> "$CALLS"
+{ printf '%s token=%s github_token=%s prompt=%s args=%s\\n' "$NAME" "${GH_TOKEN:+set}" "${GITHUB_TOKEN:+set}" "${GIT_TERMINAL_PROMPT:-unset}" "$*"; } >> "$CALLS"
 exit "${EXIT:-0}"
 '''
 PY_STUB = '''import os, sys
@@ -98,6 +98,17 @@ class StudySensesRunnerTests(unittest.TestCase):
         by_step = {c.split()[0]: c for c in calls}
         self.assertIn("token=set", by_step["github"])
         self.assertIn("token= ", by_step["mail"])
+
+    def test_git_may_never_prompt_during_a_run(self):
+        code, calls = self.run_script()
+        self.assertIn("prompt=0", calls[0])
+
+    def test_sync_refreshes_use_the_token_and_never_prompt(self):
+        sync = (REPO / "scripts" / "sync_github_corpus.sh").read_text()
+        guarded = ("GIT_TERMINAL_PROMPT=0 git -c credential.helper= "
+                   "-c credential.helper='!gh auth git-credential'")
+        self.assertEqual(sync.count(guarded), 2)          # the fetch and the pull
+        self.assertNotIn('\n    git -C "$source" fetch', sync)
 
     def test_a_failed_step_does_not_stop_the_rest(self):
         code, calls = self.run_script(MAIL_EXIT="3")

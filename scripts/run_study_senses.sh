@@ -23,6 +23,8 @@
 #   SKIP_GITHUB=1, SKIP_MAIL=1   leave a step out
 set -Euo pipefail
 umask 077
+# A scheduled run has no one to answer a prompt: fail clearly instead.
+export GIT_TERMINAL_PROMPT=0
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_dir="$(cd -- "$script_dir/.." && pwd -P)"
