@@ -68,6 +68,24 @@ class AttachmentTests(unittest.TestCase):
         path.write_text(json.dumps(record))
         self.request("attachment", selector, expected=400)
 
+    def test_operator_assets(self):
+        for asset in ["compose.js", "table_files.js"]:
+            conn = HTTPConnection(*self.server.server_address, timeout=3)
+            try:
+                conn.request("GET", "/" + asset)
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn("javascript", response.getheader("Content-Type"))
+                self.assertEqual(response.read(), (web.STATIC / asset).read_bytes())
+            finally:
+                conn.close()
+
+    def test_unicode_budget(self):
+        text = "😀" * 2500
+        post = dict(room_id=self.room, text=text)
+        self.assertEqual(self.request("post", post)["turn"]["question"], text)
+        self.request("post", dict(post, text=text+"a"), expected=400)
+
     def test_fail_closed(self):
         for files in [[], [dict(self.file, name="../a")], [dict(self.file, data="!")], [self.file]*9]:
             self.request("post-files", dict(self.post, files=files), expected=400)

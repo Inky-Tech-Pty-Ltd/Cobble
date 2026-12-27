@@ -581,6 +581,44 @@ button{color:inherit}
 .markdown a,.download-local{color:#205d82;text-decoration:underline;text-underline-offset:2px}
 .download-local{display:block;max-width:100%;overflow-wrap:anywhere;border:0;background:none;padding:5px 0;text-align:left}
 .tabled-files{max-height:24vh;overflow:auto}
+#rich-question{flex:1;min-width:0;min-height:40px;max-height:min(38dvh,360px);overflow-y:auto;
+ padding:9px 6px 5px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.48;outline:none;cursor:text}
+#rich-question:empty::before{content:attr(data-placeholder);color:#778694;pointer-events:none}
+.compose-box:focus-within{border-color:#89a3bb}
+.md-syntax{font-size:0;line-height:0;letter-spacing:0}
+.md-link{color:#205d82;text-decoration:underline}
+.md-strike{text-decoration:line-through}
+.md-bold,.md-heading{font-weight:700}
+.md-italic{font-style:italic}
+.md-heading{font-size:1.06em}
+.md-h1{font-size:1.32em}
+.md-h2{font-size:1.17em}
+.md-quote{border-left:3px solid #91afc0;padding-left:.8em;color:#405b6a}
+.md-code{font: .94em monospace;background:#28455a0e;border-radius:3px}
+.md-bullet::before{content:'•  '}
+#compose-footer{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:4px 5px;color:var(--muted);font-size:.77rem}
+#compose-footer .status{margin:0;flex:1;min-width:80px}
+#remaining{font-variant-numeric:tabular-nums;color:#86511a}
+#formatting{position:relative}
+#formatting summary{cursor:pointer;list-style:none;font-weight:600;padding:4px}
+#formatting>div{position:absolute;bottom:100%;right:0;background:white;z-index:10;border:1px solid #ccd9e1;border-radius:12px;box-shadow:0 8px 28px #172b3c24;padding:8px;width:min(290px,85vw);max-height:48dvh;overflow:auto}
+#formatting button{display:flex;justify-content:space-between;border:0;background:transparent;width:100%;padding:7px;color:var(--ink);text-align:left}
+#formatting button:hover,.table-file button:hover{background:#e4eff6}
+#formatting kbd{color:var(--muted)}
+.table-file{display:flex;align-items:center;max-width:100%;width:fit-content;border:1px solid #cad9e5;border-radius:10px;background:#f8fbfd;color:#28516b;margin:4px 0;white-space:normal;overflow:hidden}
+.table-file button{border:0;background:transparent;padding:8px;color:inherit;min-width:32px}
+.table-file .file-open{display:flex;align-items:center;min-width:0;gap:7px;text-align:left}
+.table-file img{border-radius:5px;object-fit:cover}
+.table-file small{flex:none;color:#516678}
+.file-preview{width:min(920px,94vw);max-height:90dvh;border:none;border-radius:14px;padding:0;color:var(--ink)}
+.file-preview::backdrop{background:#10203077}
+.file-preview>div:first-child{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid var(--line)}
+.file-preview strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-preview button{border:none;border-radius:7px;background:#e7f0f7;color:#22435b;padding:9px}
+.file-preview>div+div{overflow:auto;max-height:72dvh;padding:12px}
+.file-preview img{display:block;margin:auto;max-width:100%;max-height:66dvh}
+.file-preview object{width:100%;height:65dvh}
+.file-preview pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <link rel="icon" type="image/png" href="/assets/cobble-favicon.png">
 </head>
@@ -693,9 +731,16 @@ button{color:inherit}
         <button type="button" id="jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
         <div class="composer-region"><div class="reading">
           <div id="tabled-files" class="tabled-files" hidden aria-live="polite"></div>
-          <div class="compose-box"><button id="add-table-file" class="attach" title="Attach files locally · up to 10 MiB total" aria-label="Attach files locally"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose files to attach locally"><textarea id="question" rows="2" maxlength="2000" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
-            <button class="send" id="send" title="Send one supplier request" aria-label="Send message" disabled>➤</button></div>
-          <p class="status" id="status" role="status" aria-live="polite"></p>
+          <div class="compose-box"><button id="add-table-file" class="attach" title="Attach files locally · up to 10 MiB total" aria-label="Attach files locally"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose files to attach locally"><div id="rich-question" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message to meeting" spellcheck="true"></div><textarea id="question" hidden rows="2" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
+            <button class="send" id="send" title="Send message" aria-label="Send message" disabled>➤</button></div>
+          <div id="compose-footer">
+            <p class="status" id="status" role="status" aria-live="polite"></p>
+            <span id="remaining" hidden aria-live="polite"></span>
+            <details id="formatting"><summary title="Formatting and keyboard shortcuts">Aa</summary>
+             <div><button id="md-mode" type="button">Markdown source</button>
+             <div style="padding:7px">Shortcuts · Ctrl or ⌘</div><div id="format-tools"></div></div>
+            </details>
+          </div>
         </div></div>
       </section>
       <section class="screen" id="screen-meeting-index" aria-label="Meetings">
@@ -985,6 +1030,8 @@ button{color:inherit}
     </div>
   </div>
 </dialog>
+<script src="table_files.js"></script>
+<script src="compose.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -1041,6 +1088,7 @@ function titled(name,icon){
 const HELP_DOC='https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md';
 let meetings=[{id:'default',title:'Current meeting'}];
 const tabledFiles=[];
+let composer;
 let currentRoomId=safeStorageGet('cobble.meeting.active')||'default';
 let currentMeetingTitle='Current meeting';
 const roomDrafts=new Map();
@@ -1511,6 +1559,7 @@ async function switchMeeting(roomId){
  setCurrentMeetingName(room.title);
  roomFloor=null;joeFloor=false;renderJoeControl();
  $('question').value=roomDrafts.get(roomId)||'';
+ composer.reset();
  resizeComposer();
  // Attachment staging belongs to the active meeting only.
  tabledFiles.length=0;drawTableFiles();
@@ -1758,27 +1807,8 @@ function markdown(source){
  return box;
 }
 function fileButton(file,room_id,turn_id,index){
- const btn=make('button','↓ '+file.name+' · '+Math.ceil(file.size/1024)+' KB · local');
- btn.type='button';btn.className='download-local';
- btn.onclick=async()=>{
-  btn.disabled=true;
-  try{
-   const result=await api('live/attachment',{room_id,turn_id,index});
-   const bytes=Uint8Array.from(atob(result.data),c=>c.charCodeAt(0));
-   const a=make('a');a.download=result.name;
-   a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
-   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  }catch(e){status(e.message,true)}finally{btn.disabled=false}
- };
- return btn;
-}
-function encodeFile(file){
- return new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onerror=reader.onabort=()=>reject(Error('Could not read '+file.name));
-  reader.onload=()=>resolve({name:file.name,data:reader.result.split(',')[1]});
-  reader.readAsDataURL(file);
- });
+ return TableFiles.card(file,async()=>TableFiles.decode(
+  await api('live/attachment',{room_id,turn_id,index})),status);
 }
 function renderTurns({preserveScroll=false,atTop=false}={}){
  const scroll=$('chat-scroll');const previousTop=scroll.scrollTop;
@@ -1851,6 +1881,7 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
  // Room and all-room totals come from the durable server-side accounting snapshot.
 }
 function updateSend(){
+ composer?.busy(busy);
  $('send').disabled=busy||!serverReady||(!tabledFiles.length&&!$('question').value.trim());
 }
 function chooseRecipient(question){
@@ -1919,13 +1950,13 @@ async function send(){
  try{
   if(recipient==='post-only'){
    const result=tabledFiles.length
-    ?await api('live/post-files',{text:question,room_id:roomId,files:await Promise.all(tabledFiles.map(encodeFile))})
+    ?await api('live/post-files',{text:question,room_id:roomId,files:await Promise.all(tabledFiles.map(TableFiles.encode))})
     :await api('live/post',{text:question,room_id:roomId});
    if(result.turn.status!=='posted')throw Error('No verified local post retained');
    tabledFiles.length=0;drawTableFiles();
    $('question').value='';resizeComposer();
    const published=!publish||await setVoice(result.turn.turn_id,true);
-   await reload({atTop:openingAgenda});status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);$('question').focus({preventScroll:true});
+   await reload({atTop:openingAgenda});status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);
    return;
   }
   // Preserve the exact one-use preflight and private server ledger. No
@@ -1940,7 +1971,7 @@ async function send(){
   // Unknown upstream outcomes must never be retried automatically.
   status(error.message,true);
   try{await reload()}catch(_){}
- }finally{busy=false;updateSend()}
+ }finally{busy=false;updateSend();$('rich-question').focus({preventScroll:true})}
 }
 
 async function setPublication(key,value){try{await saveRoom({[key]:value},{preserveScroll:true})}catch(e){status(e.message,true)}}
@@ -2106,65 +2137,45 @@ $('view-output').onclick=async()=>{
 };
 
 $('send').onclick=send;
-function resizeComposer(){
- const input=$('question');
- const max=Math.min(360,Math.max(120,Math.floor(window.innerHeight*0.38)));
- input.style.height='auto';
- const needed=input.scrollHeight;
- input.style.height=Math.min(needed,max)+'px';
- input.style.overflowY=needed>max?'auto':'hidden';
-}
-$('question').oninput=()=>{resizeComposer();updateSend()};
-window.addEventListener('resize',resizeComposer);
-resizeComposer();
-
-// Read files only on an explicit operator post.
-const TABLE_FILES_LIMIT=8;
-
+function resizeComposer(){composer?.sync()}
 function drawTableFiles(){
  const tray=$('tabled-files');tray.replaceChildren();tray.hidden=!tabledFiles.length;
  updateSend();
  if(!tabledFiles.length)return;
  tray.append(make('span','Files stay on this host · only the message can reach guests or suppliers'));
  tabledFiles.forEach((file,index)=>{
-  const chip=make('span');chip.className='file-chip';
-  const name=make('span',file.name);name.className='file-name';name.title='Local attachment · '+file.size+' bytes';
+  const chip=TableFiles.card(file,()=>file,status);
   const remove=make('button','×');remove.className='remove-tabled';
   remove.type='button';remove.setAttribute('aria-label','Remove '+file.name+' from table');
   remove.onclick=()=>{if(busy)return;tabledFiles.splice(index,1);drawTableFiles()};
-  chip.append(name,remove);tray.append(chip);
+  chip.append(remove);tray.append(chip);
  });
 }
 function stageFiles(files){
- if(busy)return;
- let skipped=0;
- for(const file of Array.from(files||[])){
-  if(!file?.name)continue;
-  if(tabledFiles.length>=TABLE_FILES_LIMIT||tabledFiles.reduce((n,f)=>n+f.size,file.size)>10*1024*1024){skipped++;continue}
-  if(tabledFiles.includes(file))continue;
-  tabledFiles.push(file);
- }
+ if(busy)return false;
+ const skipped=TableFiles.add(tabledFiles,files);
  drawTableFiles();
- if(skipped)status('Some files were skipped. Attach up to eight files, 10 MiB total.',true);
+ if(skipped)status('Some files could not be attached. Limit of eight files and 10 MiB total. Draft unchanged.',true);
+ return !skipped;
 }
 $('add-table-file').onclick=()=>$('table-file-input').click();
 $('table-file-input').onchange=e=>{stageFiles(e.target.files);e.target.value=''};
-const meetingDrop=$('screen-meetings');
-const isFileDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
-function clearFileDrag(){meetingDrop.classList.remove('file-over');$('drop-cue').hidden=true}
-meetingDrop.ondragenter=e=>{
- if(!isFileDrag(e))return;e.preventDefault();
- meetingDrop.classList.add('file-over');$('drop-cue').hidden=false;
-};
-meetingDrop.ondragover=e=>{if(isFileDrag(e))e.preventDefault()};
-meetingDrop.ondragleave=e=>{if(!meetingDrop.contains(e.relatedTarget))clearFileDrag()};
-meetingDrop.ondrop=e=>{
- if(!isFileDrag(e))return;e.preventDefault();clearFileDrag();stageFiles(e.dataTransfer.files);
-};
-// A stray file drop must not navigate away and discard the meeting.
-document.addEventListener('dragover',e=>{if(isFileDrag(e))e.preventDefault()});
-document.addEventListener('drop',e=>{if(isFileDrag(e))e.preventDefault()});
-$('question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+TableFiles.bindDrop($('screen-meetings'),$('drop-cue'),stageFiles);
+for(const event of ['dragover','drop'])document.addEventListener(event,e=>{
+ if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();
+});
+composer=MeetingComposer.mount($('question'),{
+ changed:updateSend,send,stage:stageFiles,report:status,locked:()=>busy
+});
+$('formatting').addEventListener('click',e=>{
+ if(e.target.closest('button'))$('formatting').open=false;
+});
+document.addEventListener('pointerdown',e=>{
+ if(!$('formatting').contains(e.target))$('formatting').open=false;
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('formatting').open){$('formatting').open=false;composer.focus()}
+});
 // Responder selector retired.
 
 function inspectorTabs(tabs){

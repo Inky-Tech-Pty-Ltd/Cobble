@@ -226,8 +226,8 @@ class WorkbenchTests(unittest.TestCase):
     def test_file_staging_is_local_until_an_operator_posts(self):
         for item in ('id="drop-cue"', 'id="tabled-files"',
                      'id="add-table-file"', 'id="table-file-input"',
-                     'TABLE_FILES_LIMIT=8', "stageFiles(e.dataTransfer.files)",
-                     "meetingDrop.ondrop=e=>", "drawTableFiles()",
+                     'TableFiles.add(tabledFiles,files)', "TableFiles.bindDrop(",
+                     "TableFiles.card(", "drawTableFiles()",
                      "Files stay on this host", "api('live/post-files'",
                      "if(tabledFiles.length&&recipient!=='post-only')"):
             self.assertIn(item, self.page)
@@ -238,10 +238,9 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("const preview=await api('live/preview',{question,provider:recipient,room_id:roomId})", self.page)
 
     def test_composer_grows_and_resets_after_send(self):
-        for item in ("function resizeComposer()", "input.scrollHeight",
-                     "window.addEventListener('resize',resizeComposer)",
-                     "Math.floor(window.innerHeight*0.38)",
-                     "$('question').oninput=()=>{resizeComposer();updateSend()}",
+        for item in ("function resizeComposer()", "composer?.sync()",
+                     "max-height:min(38dvh,360px);overflow-y:auto",
+                     "MeetingComposer.mount", "composer.reset()",
                      "$('question').value='';resizeComposer();"):
             self.assertIn(item, self.page)
 

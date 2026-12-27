@@ -154,8 +154,9 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy",
-                             "default-src 'none'; script-src 'unsafe-inline'; "
-                             "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; "
+                             "default-src 'none'; script-src 'self' 'unsafe-inline'; "
+                             "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; "
+                             "object-src blob:; "
                              "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(raw)
@@ -179,6 +180,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 return
             if self.path == "/":
                 self.reply(200, HTML.read_bytes(), "text/html; charset=utf-8")
+            elif self.path in ("/compose.js", "/table_files.js"):
+                self.reply(200, (STATIC / self.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
             elif self.path == "/boardroom":
                 self.reply(200, BOARDROOM_HTML.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/assets/cobble-logo.png":
@@ -311,6 +314,9 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             except ValueError:
                 size = 0
             limit = 14 * 1024 * 1024 if self.path == "/api/live/post-files" else MAX_BYTES
+            if self.path in ("/api/live/post", "/api/live/preview"):
+                # 2,500 Unicode code points, including escaped surrogate pairs.
+                limit = 32 * 1024
             if not 0 < size <= limit:
                 self.reply(413, {"error": "Invalid request size"})
                 return
@@ -623,6 +629,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict) or set(data) != {"text"}:
                     raise ValueError("Only a meeting contribution may be posted")
+                if not isinstance(data["text"], str) or len(data["text"].strip()) > 2000:
+                    raise ValueError("Guest contribution exceeds 2000 characters")
                 with governance_lock:
                     admit = self.guard()
                     room_id = catalog.require(admit["room_id"])

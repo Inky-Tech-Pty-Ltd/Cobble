@@ -37,7 +37,7 @@ TURN_ID = re.compile(r"[0-9]{20}-[0-9a-f]{12}\Z")
 ROOM_ID = re.compile(r"[0-9a-f]{16}\Z")
 TTL_SECONDS = 300
 MAX_PENDING = 16
-MAX_QUESTION = 2000
+MAX_QUESTION = 2500
 MAX_PRIOR = 4
 OUTPUT_TOKENS = 2048
 PROVIDERS = ("openai", "claude", "mistral")
@@ -286,7 +286,7 @@ class LiveChatService:
         Posts are included in later explicitly reviewed supplier context.
         """
         if not isinstance(text, str) or not 0 < len(text.strip()) <= MAX_QUESTION:
-            raise ValueError("Post must contain 1–2000 characters")
+            raise ValueError("Post must contain 1–2500 characters")
         if speaker is None:
             speaker = self.operator_name
         if speaker not in room_speakers(self.operator_name):
@@ -322,7 +322,7 @@ class LiveChatService:
     def preview(self, *, question, provider="openai", room_standing_orders="",
                 room_output=None):
         if not isinstance(question, str) or not 0 < len(question.strip()) <= MAX_QUESTION:
-            raise ValueError("Question must contain 1–2000 characters")
+            raise ValueError("Question must contain 1–2500 characters")
         if not isinstance(provider, str) or provider not in self._adapters:
             raise PermissionError("Supplier unavailable in this local session")
         if (not isinstance(room_standing_orders, str) or
