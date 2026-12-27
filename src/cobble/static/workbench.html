@@ -953,8 +953,14 @@ const $=id=>document.getElementById(id);
 const phoneQuery=window.matchMedia('(max-width: 600px)');
 const isPhone=()=>phoneQuery.matches;
 function updatePhoneScrim(){
- const open=isPhone()&&(!$('sidebar').classList.contains('collapsed')||!$('participants-rail').classList.contains('collapsed'));
+ const navClosed=$('sidebar').classList.contains('collapsed');
+ const railClosed=$('participants-rail').classList.contains('collapsed');
+ const open=isPhone()&&(!navClosed||!railClosed);
  $('phone-scrim').hidden=!open;
+ /* A closed drawer is off-screen on a phone: take it out of the keyboard
+    and screen-reader order too, so focus can't wander into it. */
+ $('sidebar').inert=isPhone()&&navClosed;
+ $('participants-rail').inert=isPhone()&&railClosed;
 }
 const PROVIDERS=[
  {id:'openai',name:'GPT',mark:'◎'},
@@ -1504,9 +1510,18 @@ function collapse(value){
  updatePhoneScrim();
 }
 collapse(isPhone()||safeStorageGet('cobble.sidebar.collapsed')==='1');
-$('phone-nav').onclick=()=>{setParticipantsCollapsed(true);collapse(false);};
-$('phone-people').onclick=()=>{collapse(true);setParticipantsCollapsed(false);};
-$('phone-scrim').onclick=()=>{collapse(true);setParticipantsCollapsed(true);};
+$('phone-nav').onclick=()=>{setParticipantsCollapsed(true);collapse(false);
+ const first=sidebar.querySelector('.primary-nav .nav-item');if(first)first.focus();};
+$('phone-people').onclick=()=>{collapse(true);setParticipantsCollapsed(false);$('participants-toggle').focus();};
+function closePhoneDrawers(){
+ const wasRail=!participantsRail.classList.contains('collapsed');
+ collapse(true);setParticipantsCollapsed(true);
+ $(wasRail?'phone-people':'phone-nav').focus();
+}
+$('phone-scrim').onclick=closePhoneDrawers;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&isPhone()&&!$('phone-scrim').hidden)closePhoneDrawers();
+});
 /* On a phone, opening a meeting from the drawer closes the drawer. */
 sidebar.addEventListener('click',e=>{
  if(isPhone()&&e.target.closest('.meeting-item'))setTimeout(()=>collapse(true),0);

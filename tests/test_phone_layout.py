@@ -25,6 +25,11 @@ class PhoneLayoutTests(unittest.TestCase):
         self.assertIn("collapse(isPhone()||", PAGE)
         self.assertIn("setParticipantsCollapsed(isPhone()||", PAGE)
 
+    def test_closed_drawers_leave_the_focus_order(self):
+        self.assertIn("$('sidebar').inert=isPhone()&&navClosed", PAGE)
+        self.assertIn("$('participants-rail').inert=isPhone()&&railClosed", PAGE)
+        self.assertIn("e.key==='Escape'&&isPhone()", PAGE)
+
     def test_no_new_network_surface(self):
         # The prototype changes presentation only: no new fetch targets.
         self.assertEqual(len(re.findall(r"phone[^\n]*fetch\(", PAGE)), 0)
