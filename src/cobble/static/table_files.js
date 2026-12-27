@@ -78,7 +78,7 @@ const TableFiles=(()=>{
   const wrapper=node('span');wrapper.className='table-file';
   const open=button('',()=>use(preview));open.className='file-open';open.title='Preview '+meta.name;
   const name=node('span',meta.name);name.className='file-name';
-  open.append(name,node('small',Math.ceil(meta.size/1024)+' KB · local'));
+  open.append(name,node('small',Math.ceil(meta.size/1024)+' KB · operator only'));
   const download=button('↓',()=>use(save));download.title='Download '+meta.name;
   download.setAttribute('aria-label',download.title);
   wrapper.append(open,download);

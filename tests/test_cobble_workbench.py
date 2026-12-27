@@ -223,6 +223,15 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn('target="_blank"', self.page)
         self.assertIn('rel="noopener noreferrer"', self.page)
 
+    def test_sidebar_actions_and_posted_card_placement(self):
+        for key in ("town-square-toggle", "nav-meetings", "senses-menu",
+                    "nav-reject", "memories-drop-target", "nav-delete"):
+            self.assertEqual(self.page.count(f'id="{key}"'), 1)
+        menu = self.page.split("function furnitureMenu(e,el){")[1].split("e.preventDefault()")[0]
+        self.assertIn("!el.querySelector('.nav-label')&&!furnitureContainer(id)", menu)
+        self.assertNotIn("el.closest(", menu)
+        self.assertLess(self.page.index("human.append(files)"), self.page.index("human.append(hb)"))
+
     def test_file_staging_is_local_until_an_operator_posts(self):
         for item in ('id="drop-cue"', 'id="tabled-files"',
                      'id="add-table-file"', 'id="table-file-input"',
