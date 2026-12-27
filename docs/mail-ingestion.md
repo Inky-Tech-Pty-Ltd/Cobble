@@ -105,7 +105,7 @@ To update the senses checkout later:
 
 ## Not yet
 
-- A schedule (a systemd timer, or a step in the GitHub sync's runner).
+- A schedule: see [study-senses-schedule.md](study-senses-schedule.md).
 - Attachments as separately navigable, content-addressed objects.
 - Other habitats' mailboxes. Each habitat archives only its own, with its own
   credentials, by the same rule as the adapter.
