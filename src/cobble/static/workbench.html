@@ -537,7 +537,7 @@ button{color:inherit}
       <nav class="primary-nav" aria-label="Cobble navigation, from outside to inside">
         
         <details id="town-square-menu" class="town-tree">
-          <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Cobble Markets"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Cobble Markets</span></summary>
+          <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Cobbled Markets"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Cobbled Markets</span></summary>
           <div class="town-children" id="town-branches">
             <details id="market-offers" class="town-branch"><summary>Offer</summary><div class="town-children" id="market-offers-branches"></div><details class="town-branch"><summary>Cobble Prototype</summary><div class="town-children"><button type="button" id="offered-licences" class="town-leaf" data-screen="offered-licences"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Licences</span></button></div></details></details>
             <details id="market-wishlist" class="town-branch"><summary>Wishlist</summary><div class="town-children" id="market-wishlist-branches"></div></details>
@@ -661,18 +661,18 @@ button{color:inherit}
         <h2 class="section-title" id="village-category">Villages</h2>
         <p class="pane-intro" id="village-note">No Villages deployed.</p>
       </div></div></section>
-      <section class="screen" id="screen-town-square" aria-label="Cobble Markets">
+      <section class="screen" id="screen-town-square" aria-label="Cobbled Markets">
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">Local noticeboard · nothing published</p>
           <h2 class="section-title" id="town-selection">Wishlist and Offering</h2>
-          <p id="town-context" class="pane-intro">Explore Offers and Wishlist under Cobble Markets.</p>
+          <p id="town-context" class="pane-intro">Explore Offers and Wishlist under Cobbled Markets.</p>
           
           <label for="town-edit-branch">Edit a branch</label>
           <select id="town-edit-branch"><option>Wishlist of rooms</option><option>Wishlist intelligence connectors</option><option>Offering</option></select>
           <button type="button" id="town-edit" class="secondary" disabled>Edit</button>
           <div id="town-editor" hidden>
             <p class="pane-intro">One item per line. Indent subitems with two spaces. Add, rename, move or remove entries, then save.</p>
-            <textarea id="town-outline" rows="16" maxlength="4000" aria-label="Edit Cobble Markets noticeboard outline" spellcheck="false"></textarea>
+            <textarea id="town-outline" rows="16" maxlength="4000" aria-label="Edit Cobbled Markets noticeboard outline" spellcheck="false"></textarea>
             <div class="meeting-door-actions"><button id="town-save" class="secondary" type="button">Save</button><button id="town-cancel" class="secondary" type="button">Cancel</button></div>
           </div>
           <p id="town-status" role="status"></p>
@@ -698,7 +698,7 @@ button{color:inherit}
       </section>
       <section class="screen" id="screen-offered-licences" aria-label="Offered Licences">
         <div class="content-pane"><div class="reading">
-          <p class="pane-intro">Terms offered with the Cobble prototype in Cobble Markets.</p>
+          <p class="pane-intro">Terms offered with the Cobble prototype in Cobbled Markets.</p>
           <div class="info-row"><span>Licence rooms</span><button type="button" class="link" id="offered-licence-open">Licence</button></div>
           <p class="pane-intro">Licences are intended to be independently published, versioned rooms. The applicable licence and provenance travel with the artefact. Opening this page neither publishes private material nor grants new rights. No licence registry or public Window is implemented here yet.</p>
         </div></div>
@@ -1134,7 +1134,7 @@ function setScreen(name,place=null){
  if(!selectedPlace&&!['meetings','meeting-doors','external','folder'].includes(name))selectedPlace=sidebar.querySelector('[data-screen="'+(name==='licence-file'?'licence':name==='meeting-index'?'meetings':name)+'"]');
  if(selectedPlace){selectedPlace.classList.add('active');selectedPlace.setAttribute('aria-current','page');}
  if(['licence','licence-file'].includes(name)&&place!==$('offered-licences')){$('my-cobble-menu').open=true;$('licences-menu').open=true;}
- const titles={'town-square':'Cobble Markets',villages:'Villages',senses:'Senses',licences:'Licences','licence':'Licence',reject:'Reject',delete:'Forget',memories:'Memories',intelligences:'Contacts',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
+ const titles={'town-square':'Cobbled Markets',villages:'Villages',senses:'Senses',licences:'Licences','licence':'Licence',reject:'Reject',delete:'Forget',memories:'Memories',intelligences:'Contacts',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
@@ -1329,7 +1329,7 @@ const townBranchNames=['Wishlist of rooms','Wishlist intelligence connectors','O
 function townSelect(label,branch,leaf){
  setScreen('town-square',leaf||$('town-square-toggle'));
  $('town-selection').textContent=label;
- $('town-context').textContent=branch==='Offering'?'Cobble Markets · Offers':'Cobble Markets · Wishlist · '+branch;
+ $('town-context').textContent=branch==='Offering'?'Cobbled Markets · Offers':'Cobbled Markets · Wishlist · '+branch;
  if(townEditing===null)$('town-edit-branch').value=branch;
  for(const item of document.querySelectorAll('#town-branches .town-leaf'))item.removeAttribute('aria-current');
  if(leaf)leaf.setAttribute('aria-current','true');
@@ -1377,7 +1377,7 @@ function drawTownTree(expandBranch=null){
 async function loadTown(){
  try{
   const r=await fetch('/api/town-square',{cache:'no-store'});
-  if(!r.ok)throw Error('Cobble Markets noticeboard unavailable');
+  if(!r.ok)throw Error('Cobbled Markets noticeboard unavailable');
   townSnapshot=await r.json();drawTownTree();$('town-edit').disabled=false;
  }catch(e){$('town-status').textContent=e.message}
 }
