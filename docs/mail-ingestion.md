@@ -54,9 +54,13 @@ it as the habitat user, and it is separate from the mail adapter's five tools
   letter deliberately left out as too large isn't missing, so `complete` can
   be true while some letters are still held back. `too_large` counts only the
   letters first found oversized in this run, and a rerun at the same limit
-  reports 0. `held_back` counts every oversized letter still waiting in the
-  folder maps this run read, whichever run found it; it falls to 0 once a run
-  with a high enough `--max-bytes` fetches them.
+  reports 0. `held_back` counts every oversized placeholder still unarchived,
+  whichever run found it and whatever the current `--max-bytes`; it falls only
+  when a letter is actually archived. `held_back_eligible` is the part the
+  current limit would now admit but that isn't archived yet: a dry run with a
+  raised limit, or a fetch that vanished or had no size, leaves it above 0.
+  Scope: the current UIDVALIDITY generation of each folder this run read, not
+  the whole retained store (`store_missing` is the whole-store count).
 - **Quiet.** Output and run records hold counts only: no subjects, addresses
   (not even the mailbox's own), bodies or folder names.
 

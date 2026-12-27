@@ -26,8 +26,11 @@ user. It reuses the credentials the mail adapter already keeps in the habitat
   generation, is missing and no size is unknown. A dry run fetches nothing,
   so its "complete" is None: unverified. An old generation's UID is never
   used to fetch from a new generation. Letters deliberately left out as too
-  large aren't missing: "complete" can be true while "held_back" (oversized
-  letters still waiting in the maps this run read) is above zero.
+  large aren't missing: "complete" can be true while "held_back" is above
+  zero. "held_back" counts every placeholder still unarchived in the current
+  generation of each folder this run read, whatever the current limit;
+  "held_back_eligible" is the part of it already within the current limit
+  but not yet fetched (a dry run, or a fetch that vanished or had no size).
 - **Quiet.** Results are counts only. No subject, address (not even the
   mailbox's own), body or folder name is printed or logged.
 
@@ -232,7 +235,7 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
     started = clock().strftime("%Y-%m-%dT%H:%M:%SZ")
 
     totals = {"folders": 0, "messages_seen": 0, "new": 0, "stored": 0, "duplicates": 0,
-              "too_large": 0, "held_back": 0, "size_unknown": 0, "vanished": 0,
+              "too_large": 0, "held_back": 0, "held_back_eligible": 0, "size_unknown": 0, "vanished": 0,
               "missing": 0, "restored": 0, "missing_unresolved": 0}
     per_folder = []
     with mailbox_factory() as box:
@@ -268,8 +271,9 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
             totals["missing"] += len(lost)
             if dry_run or not (pending or repair):
                 totals["missing_unresolved"] += counts["missing_unresolved"]
-                counts["held_back"] = _held_back(known, max_bytes)
+                counts["held_back"], counts["held_back_eligible"] = _held_back(known, max_bytes)
                 totals["held_back"] += counts["held_back"]
+                totals["held_back_eligible"] += counts["held_back_eligible"]
                 per_folder.append(counts)
                 continue
             sizes = box.sizes(sorted(set(pending) | set(repair)))
@@ -304,9 +308,9 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
                     _atomic_write(map_path, _encoded(fmap))
                     since_save = 0
             _atomic_write(map_path, _encoded(fmap))
-            counts["held_back"] = _held_back(known, max_bytes)
-            for key in ("stored", "duplicates", "too_large", "held_back", "size_unknown",
-                        "vanished", "restored", "missing_unresolved"):
+            counts["held_back"], counts["held_back_eligible"] = _held_back(known, max_bytes)
+            for key in ("stored", "duplicates", "too_large", "held_back", "held_back_eligible",
+                        "size_unknown", "vanished", "restored", "missing_unresolved"):
                 totals[key] += counts[key]
             per_folder.append(counts)
 
@@ -329,14 +333,19 @@ def import_mailbox(creds, store, *, folders=None, max_bytes=DEFAULT_MAX_BYTES,
 
 
 def _held_back(known, max_bytes):
-    """Oversized letters this folder map still holds back at the current limit.
+    """Placeholders this folder map still holds: (all, within the current limit).
 
     "too_large" counts only letters first found oversized in this run; a rerun
-    at the same limit doesn't revisit them. "held_back" counts every one still
-    waiting in the map, whichever run found it.
+    at the same limit doesn't revisit them. "held_back" counts every oversized
+    placeholder still unarchived in this map, whichever run found it and
+    whatever the current limit, so a raised-limit dry run or a failed fetch
+    can't make it read 0. "held_back_eligible" is the part of it the current
+    limit would now admit but that isn't archived yet. Scope: this map only,
+    the folder's current UIDVALIDITY generation, not the whole retained store.
     """
-    return sum(isinstance(d, dict) and d.get("too_large", 0) > max_bytes
-               for d in known.values())
+    held = [d["too_large"] for d in known.values()
+            if isinstance(d, dict) and "too_large" in d]
+    return len(held), sum(size <= max_bytes for size in held)
 
 
 def _store_missing(root, messages):
