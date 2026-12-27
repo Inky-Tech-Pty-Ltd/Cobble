@@ -4,7 +4,7 @@ import stat
 import tempfile
 import unittest
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 from cobble.anthropic_export import import_export, read_export, record_text
 from cobble.local_search import build, search, show
@@ -13,10 +13,13 @@ CONV_ID = "11111111-2222-3333-4444-555555555555"
 PROJ_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
 
-def conversation(name="Basketweave paving", extra=""):
+ZIP_TIME = (2026, 12, 24, 0, 0, 0)     # equal across exports unless a test says otherwise
+
+
+def conversation(name="Basketweave paving", extra="", updated="2026-12-27T00:00:00Z"):
     return {
         "uuid": CONV_ID, "name": name, "summary": "model-written summary",
-        "created_at": "2026-12-20T00:00:00Z", "updated_at": "2026-12-27T00:00:00Z",
+        "created_at": "2026-12-20T00:00:00Z", "updated_at": updated,
         "account": {"uuid": "acct"},
         "chat_messages": [
             {"uuid": "m1", "sender": "human", "text": "How do setts make a pattern?" + extra,
@@ -53,13 +56,15 @@ class AnthropicExportTests(unittest.TestCase):
         self.store = self.base / "cobble-data"
         self.write_export([conversation()])
 
-    def write_export(self, conversations, directory=None):
+    def write_export(self, conversations, directory=None, zip_time=ZIP_TIME, extra_member=None):
         directory = directory or self.export
         directory.mkdir(parents=True, exist_ok=True)
         with ZipFile(directory / "conversations-000.zip", "w") as z:
-            z.writestr("conversations.json", json.dumps(conversations))
+            z.writestr(ZipInfo("conversations.json", zip_time), json.dumps(conversations))
+            if extra_member:                    # repackaging: same records, different bytes
+                z.writestr(ZipInfo(extra_member, zip_time), "")
         with ZipFile(directory / "projects-000.zip", "w") as z:
-            z.writestr(f"projects/{PROJ_ID}.json", json.dumps(project()))
+            z.writestr(ZipInfo(f"projects/{PROJ_ID}.json", zip_time), json.dumps(project()))
         with ZipFile(directory / "memories-000.zip", "w") as z:     # archived, not read
             z.writestr("memories.json", "not even json")
         return directory
@@ -77,12 +82,99 @@ class AnthropicExportTests(unittest.TestCase):
     def test_reimport_is_a_noop_and_revision_keeps_history(self):
         import_export(self.export, self.store)
         self.assertTrue(import_export(self.export, self.store)["already_imported"])
-        newer = self.write_export([conversation(extra=" Also cobbles?")],
+        newer = self.write_export([conversation(extra=" Also cobbles?",
+                                               updated="2027-01-20T00:00:00Z")],
                                   self.base / "exports" / "2027-01-24")
         summary = import_export(newer, self.store)
         self.assertEqual((summary["revised"], summary["unchanged"]), (1, 1))
         versions = list((self.store / "anthropic" / "conversations" / CONV_ID / "versions").iterdir())
         self.assertEqual(len(versions), 2)
+
+    def latest(self, kind="conversations", rid=CONV_ID):
+        return json.loads((self.store / "anthropic" / kind / rid / "latest.json").read_text())
+
+    def versions(self):
+        return len(list((self.store / "anthropic" / "conversations" / CONV_ID
+                         / "versions").iterdir()))
+
+    def test_older_export_imported_late_never_rolls_back(self):
+        # Puck's review on #207: equal ZIP timestamps, different content.
+        newer = self.write_export([conversation(extra=" Newer", updated="2027-01-20T00:00:00Z")],
+                                  self.base / "exports" / "newer")
+        import_export(newer, self.store)
+        pointer = self.latest()
+        summary = import_export(self.export, self.store)            # the older one, late
+        self.assertEqual((summary["older"], summary["revised"], summary["unchanged"]), (1, 0, 1))
+        self.assertEqual(self.latest(), pointer)
+        self.assertEqual(self.versions(), 2)                         # history kept
+        manifests = list((self.store / "anthropic" / "imports").iterdir())
+        kept = [json.loads(m.read_text())["pointer_kept"] for m in manifests]
+        self.assertIn({"conversations": {CONV_ID: "older"}, "projects": {}}, kept)
+
+    def test_repackaged_older_export_never_rolls_back(self):
+        newer = self.write_export([conversation(extra=" Newer", updated="2027-01-20T00:00:00Z")],
+                                  self.base / "exports" / "newer", zip_time=(2027, 1, 24, 0, 0, 0))
+        import_export(newer, self.store)
+        pointer = self.latest()
+        # Same old records, re-zipped later: a new fingerprint and a later ZIP time.
+        repacked = self.write_export([conversation()], self.base / "exports" / "repacked",
+                                     zip_time=(2027, 2, 1, 0, 0, 0), extra_member="README")
+        summary = import_export(repacked, self.store)
+        self.assertFalse(summary["already_imported"])
+        self.assertEqual(summary["older"], 1)
+        self.assertEqual(self.latest(), pointer)
+
+    def test_equal_updated_at_with_different_content_is_ambiguous(self):
+        import_export(self.export, self.store)
+        pointer = self.latest()
+        other = self.write_export([conversation(extra=" Rival")], self.base / "exports" / "rival")
+        summary = import_export(other, self.store)
+        self.assertEqual((summary["ambiguous"], summary["revised"]), (1, 0))
+        self.assertEqual(self.latest(), pointer)
+        self.assertEqual(self.versions(), 2)
+
+    def test_without_updated_at_only_a_strictly_later_export_moves_the_pointer(self):
+        first = conversation(updated="no date")
+        import_export(self.write_export([first], self.base / "exports" / "a"), self.store)
+        pointer = self.latest()
+        same_time = self.write_export([conversation(extra=" B", updated="no date")],
+                                      self.base / "exports" / "b")
+        self.assertEqual(import_export(same_time, self.store)["ambiguous"], 1)
+        self.assertEqual(self.latest(), pointer)
+        later = self.write_export([conversation(extra=" C", updated="no date")],
+                                  self.base / "exports" / "c", zip_time=(2026, 12, 25, 0, 0, 0))
+        self.assertEqual(import_export(later, self.store)["revised"], 1)
+        self.assertNotEqual(self.latest()["sha256"], pointer["sha256"])
+
+    def test_naive_updated_at_falls_back_to_export_time(self):
+        import_export(self.write_export([conversation(updated="2027-01-20T00:00:00")],
+                                        self.base / "exports" / "a"), self.store)
+        self.assertIsNone(self.latest()["record_updated_at"])
+
+    def assert_refuses_symlink(self, link_relative, *, dry_run=False):
+        outside = self.base / "outside"
+        outside.mkdir(exist_ok=True)
+        link = self.store / link_relative
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            import_export(self.export, self.store, dry_run=dry_run)
+        self.assertEqual(list(outside.rglob("*")), [])               # nothing written outside
+
+    def test_refuses_symlinked_record_directory(self):
+        self.assert_refuses_symlink(f"anthropic/conversations/{CONV_ID}")
+
+    def test_refuses_symlinked_versions_directory(self):
+        self.assert_refuses_symlink(f"anthropic/conversations/{CONV_ID}/versions")
+
+    def test_refuses_symlinked_kind_folder_even_in_dry_run(self):
+        self.assert_refuses_symlink("anthropic/projects", dry_run=True)
+
+    def test_refuses_symlinked_imports_directory(self):
+        self.assert_refuses_symlink("anthropic/imports")
+
+    def test_refuses_symlinked_store_subfolder(self):
+        self.assert_refuses_symlink("anthropic")
 
     def test_omitted_record_is_never_deleted(self):
         import_export(self.export, self.store)

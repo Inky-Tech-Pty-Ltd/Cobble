@@ -12,7 +12,7 @@ they are, raw, until someone decides how to use them.
 
 Do not put the derived store in a Git repository or a served directory.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -28,6 +28,7 @@ CONVERSATIONS_JSON = re.compile(r"(^|/)conversations\.json\Z")
 PROJECT_JSON = re.compile(r"(^|/)projects/[A-Za-z0-9_-]{1,128}\.json\Z")
 MAX_MEMBER_BYTES = 512 * 1024 * 1024
 KINDS = ("conversations", "projects")
+STATES = ("created", "revised", "unchanged", "older", "ambiguous")
 
 
 def _source_zips(source):
@@ -121,12 +122,59 @@ def _refuse_git(store):
         raise ValueError("Refusing to store private conversations inside a Git checkout")
 
 
+def _refuse_symlinks(store, path):
+    """Refuse if the path, or any directory between the store and it, is a symlink.
+
+    A symlinked record, versions or imports directory could redirect private
+    writes outside the store, so every component below the store is checked.
+    """
+    current = store
+    for part in path.relative_to(store).parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("Refusing a symlink inside the snapshot store")
+
+
+def _record_updated(record):
+    """The record's own updated_at as a UTC ISO string, or None if absent or naive."""
+    value = record.get("updated_at") if isinstance(record, dict) else None
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        return None
+    return moment.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _ordering(new_updated, new_stamp, prior):
+    """+1 if the new revision is newer than the pointer's, -1 if older, 0 if undecidable.
+
+    The record's own timezone-aware updated_at decides when both sides have
+    one. Otherwise the export's ZIP timestamp (no timezone, and often equal
+    across exports) decides, and only when strictly different. Equal means
+    ambiguous: the revision is kept, the pointer is not moved.
+    """
+    prior_updated = prior.get("record_updated_at")
+    if new_updated and prior_updated:
+        a, b = new_updated, prior_updated
+    else:
+        a, b = new_stamp, prior.get("source_timestamp", "")
+    return (a > b) - (a < b)
+
+
 def import_export(source, store, dry_run=False):
     """Import one Claude export snapshot; keep immutable record revisions.
 
     A newer export may omit a record: that never deletes earlier data. An
-    older export imported late never rolls a latest pointer back. Repeated
-    imports of the same ZIPs are no-ops. Output is counts only.
+    older export imported late, or a repackaged one, never rolls a latest
+    pointer back: the pointer moves only to a revision that is strictly newer
+    by the record's own updated_at (or, lacking that, by export timestamp).
+    A different revision that can't be ordered is kept as a version and
+    counted as ambiguous, and the pointer stays. Repeated imports of the same
+    ZIPs are no-ops. Output is counts only.
     """
     store = Path(store).expanduser().resolve()
     _refuse_git(store)
@@ -135,11 +183,12 @@ def import_export(source, store, dry_run=False):
     fingerprint = sha256("".join(f"{p.name}:{_file_digest(p)}\n" for p in zips)
                          .encode()).hexdigest()
     manifest_path = root / "imports" / (fingerprint + ".json")
+    _refuse_symlinks(store, manifest_path)
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         return {"already_imported": True, "dry_run": dry_run,
                 **{k: manifest["counts"][k] for k in KINDS},
-                "created": 0, "revised": 0, "unchanged": 0}
+                **{s: 0 for s in STATES}}
 
     records, source_timestamp, zips = read_export(source)
     operations = []
@@ -149,35 +198,44 @@ def import_export(source, store, dry_run=False):
             digest = sha256(encoded).hexdigest()
             base = root / kind / rid
             pointer = base / "latest.json"
-            if pointer.is_symlink():
-                raise ValueError("Symlinked snapshot pointer")
+            version = base / "versions" / (digest + ".json")
+            _refuse_symlinks(store, pointer)
+            _refuse_symlinks(store, version)
             prior = json.loads(pointer.read_text(encoding="utf-8")) if pointer.exists() else None
-            state = ("created" if prior is None else
-                     "unchanged" if prior.get("sha256") == digest else "revised")
-            operations.append((kind, rid, base, encoded, digest, prior, state))
+            updated = _record_updated(record)
+            if prior is None:
+                state, move = "created", True
+            else:
+                order = _ordering(updated, source_timestamp, prior)
+                if prior.get("sha256") == digest:
+                    state, move = "unchanged", order > 0
+                else:
+                    state = {1: "revised", -1: "older", 0: "ambiguous"}[order]
+                    move = order > 0
+            operations.append((kind, rid, base, version, encoded, digest, updated, state, move))
 
     summary = {"already_imported": False, "dry_run": dry_run,
                **{k: len(records[k]) for k in KINDS},
-               **{s: sum(op[6] == s for op in operations)
-                  for s in ("created", "revised", "unchanged")}}
+               **{s: sum(op[7] == s for op in operations) for s in STATES}}
     if dry_run:
         return summary
 
     entries = {kind: {} for kind in KINDS}
-    for kind, rid, base, encoded, digest, prior, state in operations:
-        version = base / "versions" / (digest + ".json")
-        if version.is_symlink():
-            raise ValueError("Symlinked snapshot version")
+    kept = {kind: {} for kind in KINDS}
+    for kind, rid, base, version, encoded, digest, updated, state, move in operations:
         if version.exists():
             if version.read_bytes() != encoded:
                 raise ValueError("Stored record digest collision or corruption")
         else:
             _atomic_write(version, encoded)
         entries[kind][rid] = digest
-        if prior is None or source_timestamp >= prior.get("source_timestamp", ""):
+        if state in ("older", "ambiguous"):
+            kept[kind][rid] = state
+        if move:
             _atomic_write(base / "latest.json", _encoded({
                 "sha256": digest, "version": "versions/" + digest + ".json",
-                "source_export": fingerprint, "source_timestamp": source_timestamp}))
+                "source_export": fingerprint, "source_timestamp": source_timestamp,
+                "record_updated_at": updated}))
 
     _atomic_write(manifest_path, _encoded({
         "format": "anthropic-export-snapshot-1",
@@ -185,7 +243,8 @@ def import_export(source, store, dry_run=False):
         "zips": {p.name: _file_digest(p) for p in zips},
         "source_timestamp": source_timestamp,
         "counts": {k: len(records[k]) for k in KINDS},
-        "record_sha256": entries}))
+        "record_sha256": entries,
+        "pointer_kept": kept}))
     return summary
 
 

@@ -23,11 +23,21 @@ Privacy > Export data) and keeps one immutable, digest-named version of each
 - **History is kept.** Records go to `anthropic/conversations/ID/versions/SHA256.json`
   and `anthropic/projects/ID/versions/SHA256.json`, each with a `latest.json`
   pointer. A later export adds revisions. A record missing from a later
-  export is never deleted, and an older export imported late never rolls a
-  pointer back. Re-importing the same ZIPs does nothing.
+  export is never deleted. Re-importing the same ZIPs does nothing.
+- **The pointer only moves forward.** It moves to a new revision only when
+  that revision is strictly newer by the record's own timezone-aware
+  `updated_at`; if either side lacks one, by the export's ZIP timestamp
+  (which has no timezone and is often equal across exports), again strictly.
+  An older or repackaged export imported late is counted as `older`. A
+  different revision that can't be ordered is counted as `ambiguous`. Either
+  way the revision is kept under `versions/`, listed in the import manifest's
+  `pointer_kept`, and the pointer stays where it was (Puck's review on #207).
 - **Everything is validated before anything is written.** IDs must be
   plain UUID-like names, duplicates are refused, and the store must not be
-  inside a Git checkout.
+  inside a Git checkout. No path component below the store (the
+  `anthropic` folder, a kind or record folder, `versions`, `imports` or a
+  file) may be a symlink, so a planted link can't redirect private writes
+  outside the store. Dry runs check this too.
 - **Quiet.** Output is counts only: no titles, names or message text.
 
 ## What search sees
