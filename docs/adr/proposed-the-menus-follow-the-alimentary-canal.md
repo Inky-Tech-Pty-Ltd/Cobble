@@ -56,9 +56,13 @@ A meeting convened in someone else's habitat is one of *My Meetings* for the con
 
 Remembering isn't republishing. The convenor keeps custody of the Room itself (ADR-008), and anything the guest later carries elsewhere still passes its own membrane.
 
+Remembering isn't retrieval either. A seat keeps the turns it was authorised to read while it held the seat. That gives it no right to fetch further turns: once the seat is revoked, it reads nothing more from the Room.
+
 Discretion is kept by reputation, not by mechanism. Someone who argues their case in the boardroom, loses, and then repeats it all on the shop floor may not be invited back. That's the consequence ADR-002 asks for, where discretion has real effects that we want to observe. Cobble doesn't try to stop a guest remembering. It makes sure that what they later disclose, and to whom, is visible to the Rooms that judge them.
 
 The same holds for standing orders. At the level of Cobble they have no mechanical effect. They're a social signal like any other utterance. Their special standing comes from two facts: the chair utters them, and the chair carries the Room's single voice where it has one; and the utterance is stamped "standing orders". Tabled content can be code, so a Room may choose to give its standing orders mechanical force. That's the Room's choice, not something Cobble's design decides.
+
+None of this softens the controls Cobble does enforce. Seat grants, revocation and the membrane's disclosure policy are mechanisms, not norms, and they apply whatever a Room's standing orders say. Standing orders are social; those controls are not discretionary.
 
 ### Reordering
 
@@ -72,7 +76,7 @@ People may reorder or rename these menus. Reordering changes where things are sh
 
 ## Open questions
 
-- **Seeing the norm before accepting.** A chair may state the discretion a Room expects, for example in the spirit of the Chatham House rule. Should a guest be able to read the standing orders before accepting a seat, so the norm is known before the meeting is remembered?
+- **Seeing the norm before accepting.** A chair may state the discretion a Room expects, for example in the spirit of the Chatham House rule. Should a guest be able to read the standing orders before accepting a seat, so the norm is known before the meeting is remembered? Puck favours an invitation-scoped preview of the chair's declared norms, shown before acceptance, without access to the Room's conversation.
 - **Filesystems.** Puck's hosting mirror is close to a general filesystem sense. Which trees belong in which habitat?
 - **Who digests, and when?** Is digestion a live activity, a scheduled one, or a guide Room's job?
 - **How do Reject and Forget look** once digestion produces hypotheses?
