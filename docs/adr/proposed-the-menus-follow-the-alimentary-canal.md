@@ -50,6 +50,12 @@ Digestion is where harm can enter. A letter, a stall or a stranger's turn can ca
 5. **Data, never instructions.** Nothing digested from outside can direct an intelligence to act.
 6. **Mulling isn't exempt.** Our own records have known provenance, but a mind that only mulls can talk itself into things. Jostling with fresh senses is the corrective.
 
+### A seat remembers its meetings
+
+A meeting convened in someone else's habitat is one of *My Meetings* for the convenor and a plain *Meeting* for a guest. The guest still remembers it. The model is a human meeting: nobody argues their case at a board meeting and then forgets it all on the way out. So a seat records what its holder was present for (the turns it read and the turns it posted) in its own habitat's store. Our fork principle applies: record, don't filter.
+
+Remembering isn't republishing. The convenor keeps custody of the Room itself (ADR-008), and anything the guest later carries elsewhere still passes its own membrane, under the Room's standing orders.
+
 ### Reordering
 
 People may reorder or rename these menus. Reordering changes where things are shown, not which side of the membrane they're on. Inside and outside are about custody, not position. The default order is there to explain the design to someone opening Cobble for the first time.
@@ -62,7 +68,7 @@ People may reorder or rename these menus. Reordering changes where things are sh
 
 ## Open questions
 
-- **A guest's Meetings.** A meeting convened in someone else's habitat is one of *My Meetings* for the convenor and a plain *Meeting* for a guest seat. Should a seat journal what its holder was present for into its own habitat's store ("record, don't filter")? That would make Cobble meetings a sense for every participant.
+- **Confidential meetings.** How should standing orders mark a meeting whose record a guest may keep but not carry into other Rooms, in the spirit of the Chatham House rule?
 - **Filesystems.** Puck's hosting mirror is close to a general filesystem sense. Which trees belong in which habitat?
 - **Who digests, and when?** Is digestion a live activity, a scheduled one, or a guide Room's job?
 - **How do Reject and Forget look** once digestion produces hypotheses?
