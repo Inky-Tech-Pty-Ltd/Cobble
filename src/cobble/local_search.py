@@ -13,10 +13,11 @@ import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
+from cobble.anthropic_export import KINDS, record_text
 from cobble.mail_import import message_text, stored_messages
 
 
-SOURCES = ("chatgpt", "github", "inkytech", "villagelink", "mail")
+SOURCES = ("chatgpt", "claude", "github", "inkytech", "villagelink", "mail")
 TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".rst", ".html", ".htm",
                  ".xml", ".csv", ".php", ".py"}
 EXCLUDED_DIRS = {"mail", "node_modules", "vendor", "cache", "tmp", "logs",
@@ -165,6 +166,8 @@ def build(store, index):
                 root = store / "mail"
             elif source == "chatgpt":
                 root = store / "openai" / "conversations"
+            elif source == "claude":
+                root = store / "anthropic"
             elif source == "github":
                 root = store / "github" / "conversations"
             else:
@@ -180,6 +183,20 @@ def build(store, index):
                     ref = f"{account}/{digest}"
                     counted = "indexed" if _append(conn, source, ref, title, body) else "skipped"
                     report[source][counted] += 1
+            elif source == "claude":
+                for kind in KINDS:
+                    kind_root = root / kind
+                    if kind_root.is_symlink():
+                        raise ValueError("Source root must not be a symlink")
+                    if not kind_root.is_dir():
+                        continue
+                    for pointer in sorted(kind_root.glob("*/latest.json")):
+                        record = _read_latest(pointer)
+                        ref = pointer.parent.relative_to(root).as_posix()
+                        title, body = record_text(kind, record)
+                        counted = ("indexed" if _append(conn, source, ref, title or ref, body)
+                                   else "skipped")
+                        report[source][counted] += 1
             elif source in ("chatgpt", "github"):
                 for pointer in sorted(root.rglob("latest.json")):
                     record = _read_latest(pointer)

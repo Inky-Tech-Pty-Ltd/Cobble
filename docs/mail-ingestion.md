@@ -50,6 +50,9 @@ it as the habitat user, and it is separate from the mail adapter's five tools
   generation's UID is never used to fetch from a new generation, so a loss
   survives a rollover unless the new generation genuinely brings the same
   message back.
+- **Read `complete` together with `too_large`** (Puck's operator note). A
+  letter deliberately left out as oversized isn't counted as missing, so
+  `complete: true` can coexist with `too_large` above zero.
 - **Quiet.** Output and run records hold counts only: no subjects, addresses
   (not even the mailbox's own), bodies or folder names.
 
