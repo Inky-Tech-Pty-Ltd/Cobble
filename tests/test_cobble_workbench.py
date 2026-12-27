@@ -223,17 +223,18 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn('target="_blank"', self.page)
         self.assertIn('rel="noopener noreferrer"', self.page)
 
-    def test_drop_to_stage_documents_without_reading_or_sending_bytes(self):
+    def test_file_staging_is_local_until_an_operator_posts(self):
         for item in ('id="drop-cue"', 'id="tabled-files"',
                      'id="add-table-file"', 'id="table-file-input"',
                      'TABLE_FILES_LIMIT=8', "stageFiles(e.dataTransfer.files)",
                      "meetingDrop.ondrop=e=>", "drawTableFiles()",
-                     "Filename staged locally; contents not yet shared",
-                     "File bytes are never read"):
+                     "Files stay on this host", "api('live/post-files'",
+                     "if(tabledFiles.length&&recipient!=='post-only')"):
             self.assertIn(item, self.page)
-        for forbidden in ("FileReader", "readAsDataURL(", "file.text(",
-                          "file.arrayBuffer(", "new FormData("):
-            self.assertNotIn(forbidden, self.page)
+        stage = self.page.split("function stageFiles(files){")[1].split("$('add-table-file').onclick")[0]
+        for forbidden in ("encodeFile(", "FileReader", "readAsDataURL(", "file.text(",
+                          "file.arrayBuffer(", "api(", "fetch("):
+            self.assertNotIn(forbidden, stage)
         self.assertIn("const preview=await api('live/preview',{question,provider:recipient,room_id:roomId})", self.page)
 
     def test_composer_grows_and_resets_after_send(self):
@@ -310,6 +311,7 @@ let busy=false, meetingInfo={state:'open'}, currentRoomId='default';
 let turns=[],operatorName='Joe',lastReload=null;
 let joeFloor=true, roomFloor=null, recipient='post-only', lastProvider=null;
 let messages=[], calls=[], failed=true;
+const tabledFiles=[],drawTableFiles=()=>{};
 let field={value:'Synthetic agenda',focus(){}};
 const $=()=>field;
 const chooseRecipient=()=>recipient;
@@ -429,7 +431,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             "const publish=recipient==='post-only'&&joeFloor",
             "box.classList.add('weighted')",
             "hb.classList.add('weighted')",
-            "speech.className='message-body'",
+            "markdown(speech.textContent)",
             'id="weight-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/issues/85"',
         ):
             self.assertIn(required, self.page)
@@ -496,7 +498,6 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             ".supplier-card.floor{border-color:var(--membrane-border);background:#eef5fa;border-left:var(--weight-edge-border)}",
             ".joe-card.default-heavy{background:#e5edf3;border-left:var(--weight-edge-border)}",
             ".weight-fixed,.message.weight-fixed{position:relative;border-left:var(--weight-edge-border)}",
-            ".standing-orders-button{position:relative;border-left:var(--weight-edge-border)}",
             ".membrane-boundary.nav-item.active{background:#dce5ed;color:#28485f;border-left:var(--weight-edge-border)}",
             ".membrane-boundary.nav-item:hover{background:#e1e9f0;color:#28485f;border-left:var(--weight-edge-border)}",
             ".instance-membrane-panel{border:1px solid var(--membrane-border);",
@@ -506,7 +507,7 @@ check().catch(e=>{console.error(e);process.exitCode=1});
             self.assertIn(required, self.page)
         for forbidden in (
             ".weight-edge::before", ".weight-fixed::before",
-            ".membrane-boundary::before", ".standing-orders-button::before",
+            ".membrane-boundary::before", ".standing-orders-button{",
             "#invite-human.membrane-cue::before",
             "--membrane-orange:", "--membrane-blue:",
             "border-left:4px solid var(--membrane-teal)",

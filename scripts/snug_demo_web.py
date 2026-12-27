@@ -295,6 +295,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 return
             if self.path not in ("/api/search", "/api/inspect", "/api/preview", "/api/exchange",
                                  "/api/live/preview", "/api/live/send", "/api/live/post",
+                                 "/api/live/post-files", "/api/live/attachment",
                                   "/api/live/rooms/create", "/api/live/rooms/rename",
                                   "/api/live/rooms/configure", "/api/live/rooms/invite",
                                   "/api/live/rooms/revoke", "/api/peer/invite",
@@ -309,7 +310,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 size = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 size = 0
-            if not 0 < size <= MAX_BYTES:
+            limit = 14 * 1024 * 1024 if self.path == "/api/live/post-files" else MAX_BYTES
+            if not 0 < size <= limit:
                 self.reply(413, {"error": "Invalid request size"})
                 return
             try:
@@ -445,12 +447,21 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                     result = door.revoke(room_id=meeting_id, speaker=speaker)
                     if speaker == "Puck":
                         unbind_invitation(store, meeting_id)
-                elif self.path == "/api/live/post":
+                elif self.path == "/api/live/attachment":
+                    if set(data) != {"room_id", "turn_id", "index"}:
+                        raise ValueError("Expected room, turn and attachment index")
+                    session = room_session(catalog.require(data["room_id"]))
+                    result = session.attachment(data["turn_id"], data["index"])
+                elif self.path in ("/api/live/post", "/api/live/post-files"):
                     if next(r for r in catalog.list() if r["id"] == catalog.require(data.get("room_id", "default"))).get("state") == "closed":
                         raise PermissionError("Reopen the meeting before contributing")
-                    if set(data) not in ({"text"}, {"text", "room_id"}):
+                    if self.path == "/api/live/post-files":
+                        if set(data) != {"text", "room_id", "files"} or not data["files"]:
+                            raise ValueError("Expected local message, room and files")
+                    elif set(data) not in ({"text"}, {"text", "room_id"}):
                         raise PermissionError("Only a local operator message and room ID may be posted")
-                    result = room_session(data.get("room_id", "default")).post_operator(text=data["text"])
+                    result = room_session(data.get("room_id", "default")).post_operator(
+                        text=data["text"], files=data.get("files"))
                 elif self.path == "/api/live/preview":
                     if next(r for r in catalog.list() if r["id"] == catalog.require(data.get("room_id", "default"))).get("state") == "closed":
                         raise PermissionError("Reopen the meeting before consulting a supplier")

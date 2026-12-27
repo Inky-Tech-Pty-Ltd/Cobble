@@ -8,6 +8,7 @@ from dataclasses import asdict
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 import hashlib
+import base64
 import json
 import os
 from pathlib import Path
@@ -61,6 +62,32 @@ class OutcomeUnknown(RuntimeError):
         self.turn_id = turn_id
 
 
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+
+
+def attachment_manifest(files):
+    """Validate before writing. Names are display data, never filesystem paths."""
+    if not isinstance(files, list) or not 1 <= len(files) <= 8:
+        raise ValueError("Attach one to eight files")
+    manifest = []
+    total = 0
+    for file in files:
+        if not isinstance(file, dict) or set(file) != {"name", "data"}:
+            raise ValueError("Invalid attachment")
+        name, data = file["name"], file["data"]
+        if (not isinstance(name, str) or not name.strip() or name in (".", "..")
+                or len(name) > 255 or re.search(r"[/\\\x00-\x1f\x7f]", name)
+                or not isinstance(data, str)):
+            raise ValueError("Invalid attachment name or data")
+        raw = base64.b64decode(data, validate=True)
+        total += len(raw)
+        if total > MAX_ATTACHMENT_BYTES:
+            raise ValueError("Attachments exceed 10 MiB")
+        manifest.append({"name": name, "size": len(raw),
+                         "sha256": hashlib.sha256(raw).hexdigest()})
+    return manifest
+
+
 class LiveChatService:
     def __init__(self, store, *, adapter=None, adapters=None, meeting_id="default",
                  operator_name="Joe"):
@@ -96,7 +123,7 @@ class LiveChatService:
             raise ValueError("Unexpected live supplier identity")
 
     def _path(self, kind, turn_id):
-        if kind not in ("turns", "attempts", "outcomes") or not TURN_ID.fullmatch(turn_id):
+        if kind not in ("turns", "attempts", "outcomes", "attachments") or not TURN_ID.fullmatch(turn_id):
             raise ValueError("Invalid live event path")
         folder = self.root / kind
         if folder.is_symlink():
@@ -157,6 +184,7 @@ class LiveChatService:
                       outcome["status"] if outcome else
                       "outcome_unknown" if attempt else "saved_not_sent")
             turns.append({
+                **({"attachments": start["attachments"]} if "attachments" in start else {}),
                 "turn_id": p.stem,
                 "created_utc": start["created_utc"],
                 "provider": start["provider"],
@@ -239,7 +267,19 @@ class LiveChatService:
             "answer": turn["answer"] or "",
         } for turn in turns if turn["status"] in ("completed", "posted"))[-MAX_PRIOR:]
 
-    def post_operator(self, *, text, speaker=None):
+    def attachment(self, turn_id, index):
+        if not isinstance(turn_id, str) or type(index) is not int or index < 0:
+            raise ValueError("Invalid attachment selector")
+        turn = self._read("turns", turn_id)
+        manifest = (turn or {}).get("attachments", [])
+        if index >= len(manifest):
+            raise ValueError("Attachment unavailable")
+        bundle = self._read("attachments", turn_id)
+        if not bundle or attachment_manifest(bundle["files"]) != manifest:
+            raise ValueError("Attachment integrity check failed")
+        return bundle["files"][index]
+
+    def post_operator(self, *, text, speaker=None, files=None):
         """Record one operator utterance locally; no supplier call or attempt.
 
         This has the same durable, append-only event format as paid turns.
@@ -256,7 +296,7 @@ class LiveChatService:
                 raise PermissionError("A supplier request is underway; post afterward")
             turn_id = (datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
                        + "-" + secrets.token_hex(6))
-            self._write("turns", turn_id, {
+            record = {
                 "turn_id": turn_id,
                 "created_utc": datetime.now(timezone.utc).isoformat(),
                 "kind": "operator_message",
@@ -266,7 +306,17 @@ class LiveChatService:
                 "context_sha256": _digest({"operator_message": text.strip(), "speaker": speaker}),
                 "context": {},
                 "payload": {},
-            })
+            }
+            if files is not None:
+                record["attachments"] = attachment_manifest(files)
+                self._write("attachments", turn_id, {"turn_id": turn_id, "files": files})
+            try:
+                self._write("turns", turn_id, record)
+            except Exception:
+                # A directory fsync error can follow successful publication.
+                if files is not None and not self._path("turns", turn_id).exists():
+                    self._path("attachments", turn_id).unlink(missing_ok=True)
+                raise
             return {"turn": self._turns_by_id(turn_id)}
 
     def preview(self, *, question, provider="openai", room_standing_orders="",
