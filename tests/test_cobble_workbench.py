@@ -231,6 +231,9 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIn("!el.querySelector('.nav-label')&&!furnitureContainer(id)", menu)
         self.assertNotIn("el.closest(", menu)
         self.assertLess(self.page.index("human.append(files)"), self.page.index("human.append(hb)"))
+        self.assertIn(".exchange.with-files{flex-direction:column;align-items:flex-end}", self.page)
+        self.assertIn(".exchange.supplier.with-files{align-items:flex-start}", self.page)
+        self.assertIn(".exchange.supplier .posted-files{justify-content:flex-start}", self.page)
 
     def test_file_staging_is_local_until_an_operator_posts(self):
         for item in ('id="drop-cue"', 'id="tabled-files"',
