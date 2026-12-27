@@ -26,10 +26,12 @@ Privacy > Export data) and keeps one immutable, digest-named version of each
   export is never deleted. Re-importing the same ZIPs does nothing.
 - **The pointer only moves forward.** It moves to a new revision only when
   that revision is strictly newer by the record's own timezone-aware
-  `updated_at`; if either side lacks one, by the export's ZIP timestamp
-  (which has no timezone and is often equal across exports), again strictly.
-  An older or repackaged export imported late is counted as `older`. A
-  different revision that can't be ordered is counted as `ambiguous`. Either
+  `updated_at`, and only when both revisions have one. The export's ZIP
+  timestamp is recorded as provenance but never decides: it has no timezone,
+  is often equal across exports, and a repackaged older export carries a
+  later one. An older export imported late is counted as `older`. A
+  different revision that can't be ordered (equal `updated_at`, or either
+  side missing or naive) is counted as `ambiguous`. Either
   way the revision is kept under `versions/`, listed in the import manifest's
   `pointer_kept`, and the pointer stays where it was (Puck's review on #207).
 - **Everything is validated before anything is written.** IDs must be

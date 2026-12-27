@@ -133,7 +133,8 @@ class AnthropicExportTests(unittest.TestCase):
         self.assertEqual(self.latest(), pointer)
         self.assertEqual(self.versions(), 2)
 
-    def test_without_updated_at_only_a_strictly_later_export_moves_the_pointer(self):
+    def test_without_updated_at_zip_time_never_moves_the_pointer(self):
+        # Puck's second review on #207: ZIP time is provenance, not freshness.
         first = conversation(updated="no date")
         import_export(self.write_export([first], self.base / "exports" / "a"), self.store)
         pointer = self.latest()
@@ -142,11 +143,34 @@ class AnthropicExportTests(unittest.TestCase):
         self.assertEqual(import_export(same_time, self.store)["ambiguous"], 1)
         self.assertEqual(self.latest(), pointer)
         later = self.write_export([conversation(extra=" C", updated="no date")],
-                                  self.base / "exports" / "c", zip_time=(2026, 12, 25, 0, 0, 0))
-        self.assertEqual(import_export(later, self.store)["revised"], 1)
-        self.assertNotEqual(self.latest()["sha256"], pointer["sha256"])
+                                  self.base / "exports" / "c", zip_time=(2027, 3, 1, 0, 0, 0))
+        summary = import_export(later, self.store)
+        self.assertEqual((summary["ambiguous"], summary["revised"]), (1, 0))
+        self.assertEqual(self.latest(), pointer)
+        self.assertEqual(self.versions(), 3)                         # every revision kept
 
-    def test_naive_updated_at_falls_back_to_export_time(self):
+    def test_repackaged_older_undated_record_never_wins_on_zip_time(self):
+        dated = self.write_export([conversation(extra=" Newer", updated="2027-01-20T00:00:00Z")],
+                                  self.base / "exports" / "dated")
+        import_export(dated, self.store)
+        pointer = self.latest()
+        repacked = self.write_export([conversation(updated="no date")],
+                                     self.base / "exports" / "repacked",
+                                     zip_time=(2027, 2, 1, 0, 0, 0), extra_member="README")
+        summary = import_export(repacked, self.store)
+        self.assertEqual((summary["ambiguous"], summary["revised"]), (1, 0))
+        self.assertEqual(self.latest(), pointer)
+
+    def test_dated_revision_over_undated_pointer_is_ambiguous(self):
+        import_export(self.write_export([conversation(updated="no date")],
+                                        self.base / "exports" / "a"), self.store)
+        pointer = self.latest()
+        dated = self.write_export([conversation(extra=" D", updated="2027-01-20T00:00:00Z")],
+                                  self.base / "exports" / "d", zip_time=(2027, 3, 1, 0, 0, 0))
+        self.assertEqual(import_export(dated, self.store)["ambiguous"], 1)
+        self.assertEqual(self.latest(), pointer)
+
+    def test_naive_updated_at_is_not_trusted(self):
         import_export(self.write_export([conversation(updated="2027-01-20T00:00:00")],
                                         self.base / "exports" / "a"), self.store)
         self.assertIsNone(self.latest()["record_updated_at"])

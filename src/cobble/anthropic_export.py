@@ -149,20 +149,19 @@ def _record_updated(record):
     return moment.astimezone(timezone.utc).isoformat(timespec="microseconds")
 
 
-def _ordering(new_updated, new_stamp, prior):
+def _ordering(new_updated, prior):
     """+1 if the new revision is newer than the pointer's, -1 if older, 0 if undecidable.
 
-    The record's own timezone-aware updated_at decides when both sides have
-    one. Otherwise the export's ZIP timestamp (no timezone, and often equal
-    across exports) decides, and only when strictly different. Equal means
+    Only the record's own timezone-aware updated_at orders revisions, and only
+    when both sides have one. The export's ZIP timestamp is provenance, not
+    proof of freshness (no timezone, often equal, and a repackaged older
+    export carries a later one), so it never decides. Undecidable means
     ambiguous: the revision is kept, the pointer is not moved.
     """
     prior_updated = prior.get("record_updated_at")
-    if new_updated and prior_updated:
-        a, b = new_updated, prior_updated
-    else:
-        a, b = new_stamp, prior.get("source_timestamp", "")
-    return (a > b) - (a < b)
+    if not (new_updated and prior_updated):
+        return 0
+    return (new_updated > prior_updated) - (new_updated < prior_updated)
 
 
 def import_export(source, store, dry_run=False):
@@ -171,7 +170,7 @@ def import_export(source, store, dry_run=False):
     A newer export may omit a record: that never deletes earlier data. An
     older export imported late, or a repackaged one, never rolls a latest
     pointer back: the pointer moves only to a revision that is strictly newer
-    by the record's own updated_at (or, lacking that, by export timestamp).
+    by the record's own updated_at, on both sides. ZIP time never decides.
     A different revision that can't be ordered is kept as a version and
     counted as ambiguous, and the pointer stays. Repeated imports of the same
     ZIPs are no-ops. Output is counts only.
@@ -206,7 +205,7 @@ def import_export(source, store, dry_run=False):
             if prior is None:
                 state, move = "created", True
             else:
-                order = _ordering(updated, source_timestamp, prior)
+                order = _ordering(updated, prior)
                 if prior.get("sha256") == digest:
                     state, move = "unchanged", order > 0
                 else:
