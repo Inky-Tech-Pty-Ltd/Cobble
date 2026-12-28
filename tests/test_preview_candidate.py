@@ -35,6 +35,7 @@ class PreviewTests(unittest.TestCase):
             return {p: p.read_bytes() for p in self.source.rglob("*") if p.is_file()}
 
         before = contents()
+        original = candidate.web.HTML
         with candidate.preview(self.source, 0) as server:
             store = candidate.web.HTML.parent
             self.assertEqual(store.stat().st_mode & 0o777, 0o700)
@@ -55,7 +56,12 @@ class PreviewTests(unittest.TestCase):
                     finally:
                         conn.close()
 
-                self.assertIn(b"PREVIEW", get("/"))
+                page = get("/")
+                self.assertIn(b"PREVIEW", page)
+                self.assertIn(b"<body data-preview-pave>", page)
+                self.assertIn(b'id="screen-pave"', page)
+                self.assertIn(b'US$10 for one month', page)
+                self.assertNotIn(b"<body data-preview-pave>", original.read_bytes())
                 self.assertIn(b"A private room", get("/api/live/rooms"))
                 data = get("/api/live/session?room_id=" + self.room)
                 self.assertNotIn(b"excluded", data)
@@ -77,3 +83,36 @@ class PreviewTests(unittest.TestCase):
     def test_refuses_empty_store(self):
         with self.assertRaises(ValueError), candidate.preview(self.turn.parent, 0):
             self.fail("Launched an empty preview")
+
+
+class PaveControls(unittest.TestCase):
+    def test_simulated_controls(self):
+        import shutil
+        import subprocess
+        if not shutil.which('node'):
+            self.skipTest("Node required")
+        html = candidate.web.HTML.read_text()
+        handlers = html[html.index('function openPave()'):html.index('function drawTownTree(')]
+        harness = """
+const assert=require('node:assert/strict'), nodes={};
+const $=id=>nodes[id]??={showModal(){this.open=true},close(){this.open=false}};
+let screen;
+const isPhone=()=>false,setScreen=name=>screen=name;
+"""
+        checks = """
+$('pave-offer').onclick();
+assert.equal(screen,'pave');
+assert($('market-offers').open && $('town-square-menu').open);
+$('pave-share').onclick();
+assert($('pave-intro').open);
+$('pave-intro').querySelectorAll=()=>['Include my contact details','Puck'].map(textContent=>({parentElement:{textContent}}));
+$('pave-review').onclick();
+assert.equal($('pave-selection').textContent,'My contact details · Puck');
+$('pave-done').onclick();assert(!$('pave-intro').open);
+$('pave-visit').onclick();assert($('pave-ticket').open);
+$('pave-back').onclick();assert(!$('pave-ticket').open);
+$('pave-placeholder').hidden=true;
+$('pave-copy').onclick();assert($('pave-draft').hidden);
+$('pave-copy').onclick();assert(!$('pave-draft').hidden);
+"""
+        subprocess.run(['node','-e',harness+handlers+checks],check=True)

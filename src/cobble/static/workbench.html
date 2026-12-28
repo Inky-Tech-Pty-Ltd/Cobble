@@ -622,6 +622,33 @@ button{color:inherit}
 .file-preview img{display:block;margin:auto;max-width:100%;max-height:66dvh}
 .file-preview object{width:100%;height:65dvh}
 .file-preview pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Pave offer. Keep document typography local to the page. */
+#screen-pave{overflow:auto;display:none}
+#screen-pave.active{display:block}
+.pave-page{width:min(800px,94%);margin:0 auto 24px;min-height:600px;background:#edf2f4;border:1px solid #c8d1d5;border-radius:12px;padding:14px 16px 40px;color:#182933}
+.pave-mark{width:64px;text-align:center;font:29px/1 Georgia,serif;color:#112e40;letter-spacing:-1px}
+.pave-mark div{height:41px;overflow:hidden}
+.pave-mark img{width:64px;mix-blend-mode:multiply}
+.pave-page article{max-width:610px;margin:32px auto 0;font:18px/1.48 Georgia,serif}
+.pave-page p{margin:0 0 1.3em}
+.pave-actions{display:flex;justify-content:center;align-items:flex-start;gap:32px;text-align:center;margin-top:36px;flex-wrap:wrap}
+.pave-actions button,.pave-dialog button{background:#31566e;color:white;padding:12px 20px;min-width:155px;font:600 15px system-ui;border:1px solid #31566e;border-radius:7px}
+.pave-actions button:hover,.pave-dialog button:hover{background:#203f55}
+#pave-share{color:#23465a;background:white}
+#pave-share:hover{background:#dfebf2}
+.pave-actions small,.pave-dialog small{display:block;color:#556974;font:12px system-ui;margin:6px 0 12px}
+.pave-dialog{background:white;color:var(--ink);padding:24px;width:min(440px,92vw);line-height:1.5}
+.pave-dialog h2{margin:0}
+.pave-dialog label{display:block;padding:5px 0}
+.pave-dialog input{accent-color:#31566e;margin-right:9px}
+#pave-copy{border:0;background:transparent;color:var(--muted);font-size:.8rem;padding:6px}
+@media(max-width:1000px){
+ .pave-page{min-height:0;padding:16px 6% 28px}
+ .pave-page article{font-size:17px;margin-top:24px}
+ .pave-actions{gap:12px;margin-top:24px}
+ .pave-actions button{min-width:0;padding:11px 13px;font-size:14px}
+}
 </style>
 <link rel="icon" type="image/png" href="/assets/cobble-favicon.png">
 </head>
@@ -638,7 +665,8 @@ button{color:inherit}
         <details id="town-square-menu" class="town-tree">
           <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Cobbled Markets"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Cobbled Markets</span></summary>
           <div class="town-children" id="town-branches">
-            <details id="market-offers" class="town-branch"><summary>Offer</summary><div class="town-children" id="market-offers-branches"></div><details class="town-branch"><summary>Cobble Prototype</summary><div class="town-children"><button type="button" id="offered-licences" class="town-leaf" data-screen="offered-licences"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Licences</span></button></div></details></details>
+            <details id="market-offers" class="town-branch"><summary>Offers</summary>
+              <div class="town-children"><button type="button" class="town-leaf" id="pave-offer" data-screen="pave"><span class="nav-label">Pave</span></button></div><div class="town-children" id="market-offers-branches"></div><details class="town-branch"><summary>Cobble Prototype</summary><div class="town-children"><button type="button" id="offered-licences" class="town-leaf" data-screen="offered-licences"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Licences</span></button></div></details></details>
             <details id="market-wishlist" class="town-branch"><summary>Wishlist</summary><div class="town-children" id="market-wishlist-branches"></div></details>
           </div>
         </details>
@@ -724,6 +752,7 @@ button{color:inherit}
       <header class="header">
         <button id="phone-nav" type="button" class="icon-button phone-only" aria-label="Open navigation" aria-controls="sidebar" title="Navigation">☰</button>
         <div class="header-title"><input id="meeting-title" class="meeting-title-input" type="text" maxlength="100" value="Current meeting" aria-label="Edit meeting title" title="Click to rename meeting"><h1 id="page-title" hidden></h1></div>
+        <button id="pave-copy" hidden>Lorem ipsum</button>
         <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><select id="meeting-state" aria-label="Meeting state"><option value="open">Meeting open</option><option value="adjourned">Meeting adjourned</option><option value="closed">Meeting closed</option></select><button id="meeting-doors-menu" type="button">Doors</button><button id="edit-orders">Standing orders</button><button id="view-output">Room output</button></div></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button><button id="phone-people" type="button" class="icon-button phone-only" aria-label="Show who is at the table" aria-controls="participants-rail" title="At the table">👥</button></div>
       </header>
       <section class="screen active" id="screen-meetings" aria-label="Meeting">
@@ -768,6 +797,42 @@ button{color:inherit}
         <h2 class="section-title" id="village-category">Villages</h2>
         <p class="pane-intro" id="village-note">No Villages deployed.</p>
       </div></div></section>
+      
+      <section class="screen" id="screen-pave" aria-label="Pave">
+        <div class="pave-page">
+          <div class="pave-mark"><div><img src="/assets/cobble-logo.png" alt=""></div>Pave</div>
+          <article id="pave-draft"><p>Welcome to Cobble. If someone shared it with you, have a look in <strong>All Contacts</strong>. You may already know someone here.</p>
+<p>You can start a meeting, bring a document to the table and invite someone to join you. Or you can keep the room to yourself for a while. It’s yours to furnish.</p>
+<p>We’re the people at Inky Tech who made Cobble. We’ve opened a place called <strong>Pave</strong> where we try out ideas about what people and artificial intelligences can do together.</p>
+<p>Ten US dollars buys you a ticket for a month. Come and see what we’re working on. Bring a question of your own.</p></article>
+          <article id="pave-placeholder" hidden><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat. In id cursus mi pretium tellus duis convallis. Tempus leo eu aenean sed diam urna tempor.</p><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat. In id cursus mi pretium tellus duis convallis. Tempus leo eu aenean sed diam urna tempor.</p><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat. In id cursus mi pretium tellus duis convallis. Tempus leo eu aenean sed diam urna tempor.</p></article>
+          <div class="pave-actions">
+            <button id="pave-share">Share Cobble</button>
+            <div><button id="pave-visit">Visit Pave</button><small>US$10 for one month</small></div>
+          </div>
+        </div>
+        <dialog class="room-dialog pave-dialog" id="pave-intro" aria-label="Share Cobble">
+          <h2>Share Cobble</h2>
+          <p>Who would you like to introduce?</p>
+          <label><input type="checkbox" checked>Include my contact details</label>
+          <label><input type="checkbox">Puck</label>
+          <label><input type="checkbox">Rosalind</label>
+          <label><input type="checkbox">Alma</label>
+          <label><input type="checkbox">Horatio</label>
+          <hr><b>Include meeting invitations</b><label><input type="checkbox">Family</label>
+          <label><input type="checkbox">Inky staffroom</label>
+
+          <small>Sample contacts and meetings. Nothing will be sent.</small>
+          <p id="pave-selection" aria-live="polite"></p>
+          <button id="pave-review">Review introduction</button>
+          <button id="pave-done">Close</button>
+        </dialog>
+        <dialog class="room-dialog pave-dialog" id="pave-ticket" aria-label="Visit Pave">
+          <h2>Visit Pave</h2><p>One ticket · One month</p><hr><p><strong>US$10</strong></p>
+          <small>Preview only. No payment will be taken.</small>
+          <button id="pave-back">Back to Pave</button>
+        </dialog>
+      </section>
       <section class="screen" id="screen-town-square" aria-label="Cobbled Markets">
         <div class="content-pane"><div class="reading">
           <p class="pane-intro">Local noticeboard · nothing published</p>
@@ -1245,7 +1310,7 @@ document.addEventListener('keydown',e=>{
 });
 let selectedPlace=null;
 function setScreen(name,place=null){
- if(!['folder','offered-licences','senses','licences','licence','licence-file','reject','delete','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','calendar','setup','help','meeting-index','external','town-square','villages','meeting-doors'].includes(name))return;
+ if(!['folder','offered-licences','senses','licences','licence','licence-file','reject','delete','memories','intelligences','meetings','membrane','membrane-doors','membrane-windows','furniture','calendar','setup','help','meeting-index','external','town-square','villages','meeting-doors','pave'].includes(name))return;
  // Both catalogues share a reader. Keep its originating place through file and back.
  if(['licence','licence-file'].includes(name)&&!place&&selectedPlace===$('offered-licences'))place=selectedPlace;
  selectedPlace=place;
@@ -1261,10 +1326,11 @@ function setScreen(name,place=null){
  if(!selectedPlace&&!['meetings','meeting-doors','external','folder'].includes(name))selectedPlace=sidebar.querySelector('[data-screen="'+(name==='licence-file'?'licence':name==='meeting-index'?'meetings':name)+'"]');
  if(selectedPlace){selectedPlace.classList.add('active');selectedPlace.setAttribute('aria-current','page');}
  if(['licence','licence-file'].includes(name)&&place!==$('offered-licences')){$('my-cobble-menu').open=true;$('licences-menu').open=true;}
- const titles={'town-square':'Cobbled Markets',villages:'Villages',senses:'Senses',licences:'Licences','licence':'Licence',reject:'Reject',delete:'Forget',memories:'Memories',intelligences:'Contacts',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
+ const titles={pave:'Pave','town-square':'Cobbled Markets',villages:'Villages',senses:'Senses',licences:'Licences','licence':'Licence',reject:'Reject',delete:'Forget',memories:'Memories',intelligences:'Contacts',meetings:currentMeetingTitle,'meeting-index':'Meetings',external:peerTitle||'External meeting',membrane:'Membrane','membrane-doors':'Membrane · Doors','meeting-doors':currentMeetingTitle+' · Doors','membrane-windows':'Membrane · Windows',furniture:'Furniture',calendar:'Calendar',setup:'Setup',help:'Help'};
  $('meeting-title').hidden=name!=='meetings';
  $('meeting-actions').hidden=name!=='meetings';$('joe-voice-edge').hidden=name!=='meetings';showMeetingOptions(false);
  if(name==='meeting-doors'){ $('door-room-title').textContent=currentMeetingTitle;refreshDoorStatus();renderPeerInviteStatus(); }
+ $('pave-copy').hidden=name!=='pave';
  $('page-title').hidden=name==='meetings';
  const title=selectedPlace?.querySelector('.nav-label')?.textContent|| (name==='folder'?place?.textContent.trim():titles[name]);
  $('page-title').textContent=title;
@@ -1472,6 +1538,31 @@ function townNodes(outline){
  }
  return roots;
 }
+
+// This rehearsal never reads contacts, issues invitations or initiates payment.
+function openPave(){
+ $('town-square-menu').open=true;
+ $('market-offers').open=true;
+ setScreen('pave',$('pave-offer'));
+ if(isPhone()&&!sidebar.classList.contains('collapsed'))closePhoneDrawers();
+}
+$('pave-offer').onclick=openPave;
+$('pave-copy').onclick=()=>{
+ const placeholder=$('pave-placeholder').hidden;
+ $('pave-placeholder').hidden=!placeholder;
+ $('pave-draft').hidden=placeholder;
+ $('pave-copy').textContent=placeholder?'Draft copy':'Lorem ipsum';
+};
+$('pave-share').onclick=()=>$('pave-intro').showModal();
+$('pave-intro').onchange=()=>{$('pave-selection').textContent=''};
+$('pave-review').onclick=()=>{
+ const selected=Array.from($('pave-intro').querySelectorAll('input:checked'),
+   input=>input.parentElement.textContent.trim().replace('Include my contact details','My contact details'));
+ $('pave-selection').textContent=selected.join(' · ')||'Cobble only';
+};
+$('pave-done').onclick=()=>$('pave-intro').close();
+$('pave-visit').onclick=()=>$('pave-ticket').showModal();
+$('pave-back').onclick=()=>$('pave-ticket').close();
 function drawTownTree(expandBranch=null){
  const wishlist=$('market-wishlist-branches');wishlist.replaceChildren();
  const offers=$('market-offers-branches');offers.replaceChildren();
@@ -2478,6 +2569,7 @@ $('peer-send').onclick=async()=>{
   await loadTown();
   await loadMeetings();
   await reload({atTop:true});
+  if(document.body.hasAttribute('data-preview-pave')&&currentScreen==='meetings')openPave();
   status('');
  }catch(error){serverReady=false;renderSuppliers();populateResponder();status(error.message,true);$('setup-health').textContent='Unavailable'}
 })();
