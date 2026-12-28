@@ -154,8 +154,9 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy",
-                             "default-src 'none'; script-src 'unsafe-inline'; "
-                             "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; "
+                             "default-src 'none'; script-src 'self' 'unsafe-inline'; "
+                             "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; "
+                             "object-src blob:; "
                              "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(raw)
@@ -179,6 +180,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 return
             if self.path == "/":
                 self.reply(200, HTML.read_bytes(), "text/html; charset=utf-8")
+            elif self.path in ("/compose.js", "/table_files.js"):
+                self.reply(200, (STATIC / self.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
             elif self.path == "/boardroom":
                 self.reply(200, BOARDROOM_HTML.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/assets/cobble-logo.png":
@@ -295,6 +298,7 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 return
             if self.path not in ("/api/search", "/api/inspect", "/api/preview", "/api/exchange",
                                  "/api/live/preview", "/api/live/send", "/api/live/post",
+                                 "/api/live/post-files", "/api/live/attachment",
                                   "/api/live/rooms/create", "/api/live/rooms/rename",
                                   "/api/live/rooms/configure", "/api/live/rooms/invite",
                                   "/api/live/rooms/revoke", "/api/peer/invite",
@@ -309,7 +313,11 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 size = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 size = 0
-            if not 0 < size <= MAX_BYTES:
+            limit = 14 * 1024 * 1024 if self.path == "/api/live/post-files" else MAX_BYTES
+            if self.path in ("/api/live/post", "/api/live/preview"):
+                # 2,500 Unicode code points, including escaped surrogate pairs.
+                limit = 32 * 1024
+            if not 0 < size <= limit:
                 self.reply(413, {"error": "Invalid request size"})
                 return
             try:
@@ -445,12 +453,21 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                     result = door.revoke(room_id=meeting_id, speaker=speaker)
                     if speaker == "Puck":
                         unbind_invitation(store, meeting_id)
-                elif self.path == "/api/live/post":
+                elif self.path == "/api/live/attachment":
+                    if set(data) != {"room_id", "turn_id", "index"}:
+                        raise ValueError("Expected room, turn and attachment index")
+                    session = room_session(catalog.require(data["room_id"]))
+                    result = session.attachment(data["turn_id"], data["index"])
+                elif self.path in ("/api/live/post", "/api/live/post-files"):
                     if next(r for r in catalog.list() if r["id"] == catalog.require(data.get("room_id", "default"))).get("state") == "closed":
                         raise PermissionError("Reopen the meeting before contributing")
-                    if set(data) not in ({"text"}, {"text", "room_id"}):
+                    if self.path == "/api/live/post-files":
+                        if set(data) != {"text", "room_id", "files"} or not data["files"]:
+                            raise ValueError("Expected local message, room and files")
+                    elif set(data) not in ({"text"}, {"text", "room_id"}):
                         raise PermissionError("Only a local operator message and room ID may be posted")
-                    result = room_session(data.get("room_id", "default")).post_operator(text=data["text"])
+                    result = room_session(data.get("room_id", "default")).post_operator(
+                        text=data["text"], files=data.get("files"))
                 elif self.path == "/api/live/preview":
                     if next(r for r in catalog.list() if r["id"] == catalog.require(data.get("room_id", "default"))).get("state") == "closed":
                         raise PermissionError("Reopen the meeting before consulting a supplier")
@@ -612,6 +629,8 @@ def create_server(store, index, port=8766, *, live_gpt=False,
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict) or set(data) != {"text"}:
                     raise ValueError("Only a meeting contribution may be posted")
+                if not isinstance(data["text"], str) or len(data["text"].strip()) > 2000:
+                    raise ValueError("Guest contribution exceeds 2000 characters")
                 with governance_lock:
                     admit = self.guard()
                     room_id = catalog.require(admit["room_id"])

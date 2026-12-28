@@ -270,7 +270,7 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(next_preview["previous_exchanges"][0]["answer"], "")
 
     def test_post_is_bounded_and_invalidates_prior_supplier_review(self):
-        for value in ("", " ", "x" * 2001, None):
+        for value in ("", " ", "x" * 2501, None):
             with self.assertRaises(ValueError):
                 self.svc.post_operator(text=value)
         preview = self.svc.preview(question="Before the convenor posts")
@@ -463,7 +463,7 @@ class LiveTests(unittest.TestCase):
         note = self.store / "unshared.txt"
         note.write_text("NEVER-SEND-THIS-SECRET")
         with self.assertRaises(ValueError):
-            self.svc.preview(question="x" * 2001)
+            self.svc.preview(question="x" * 2501)
         p = self.svc.preview(question="What is today's plan?")
         self.assertEqual(p["selected_memories"], [])
         self.assertNotIn("NEVER-SEND-THIS-SECRET", json.dumps(p))

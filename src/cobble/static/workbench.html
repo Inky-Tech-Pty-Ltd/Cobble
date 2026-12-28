@@ -166,7 +166,10 @@ button{color:inherit}
 .attach{border:0;background:transparent;display:grid;place-items:center;border-radius:9px;color:var(--slate);height:42px;width:36px;flex-shrink:0}
 .attach:hover,.remove-tabled:hover{background:#edf2f6}
 .attach svg{height:21px;width:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.tabled-files{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px;font-size:.75rem}
+.exchange.with-files{flex-direction:column;align-items:flex-end}
+.exchange.supplier.with-files{align-items:flex-start}
+.exchange.supplier .posted-files{justify-content:flex-start}
+.posted-files,.tabled-files{display:flex;max-width:100%;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px;font-size:.75rem}
 .table-note{color:var(--muted);margin-right:5px}
 .file-chip{display:inline-flex;align-items:center;max-width:100%;gap:4px;border:1px solid #dce4eb;border-radius:12px;background:#f5f8fb;padding:4px 5px 4px 10px}
 .file-name{display:inline-block;max-width:210px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -236,7 +239,6 @@ button{color:inherit}
 .joe-card small{font-size:.66rem;color:var(--muted);margin-top:3px}
 .joe-card .weight-edge{border-radius:10px 0 0 10px}
 .joe-card.default-heavy{background:#e5edf3;border-left:var(--weight-edge-border)}
-.standing-orders-button{position:relative;border-left:var(--weight-edge-border)}
 #invite-human.membrane-cue{position:relative;background:white!important;color:var(--slate)!important;border:1px solid #dce4eb!important;font-weight:650}
 #invite-human.membrane-cue.door-open{border-left:var(--weight-edge-border)!important}
 #invite-puck.membrane-cue{position:relative;background:white!important;color:var(--slate)!important;border:1px solid #dce4eb!important;font-weight:650}
@@ -286,11 +288,10 @@ button{color:inherit}
 .meeting-title-input{width:100%}
 .meeting-actions{position:relative;flex-shrink:0}
 #meeting-more{font-size:1.45rem;line-height:1;padding:5px 10px}
-.meeting-options{position:absolute;right:0;top:calc(100% + 8px);z-index:12;background:#fff;border:1px solid #d4dfe7;border-radius:12px;box-shadow:0 8px 28px #172b3c24;padding:7px;min-width:218px;display:grid;gap:4px;font-size:.88rem}
+.meeting-options{position:absolute;right:0;top:calc(100% + 8px);z-index:12;background:#fff;border:1px solid #d4dfe7;border-radius:12px;box-shadow:0 8px 28px #172b3c24;padding:7px;min-width:218px;display:grid;gap:4px}
 .meeting-options button,.meeting-options select{background:white;border:1px solid transparent;border-radius:7px;padding:8px 10px;text-align:left}
 .meeting-options button:hover,.meeting-options select:hover{background:#edf2f6}
-.meeting-options label{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:10px}
-.meeting-options .standing-orders-button{border-left:var(--weight-edge-border)}
+
 #floor-status{font-size:.75rem;color:var(--muted);white-space:nowrap}
 #floor-status:empty{display:none}
 .meeting-door-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
@@ -372,7 +373,6 @@ button{color:inherit}
 .meeting-nav-row .meeting-door-edge{border-left:0}
 .meeting-nav-row.editing-danger .meeting-door-edge{border-left:var(--weight-edge-border)}
 /* The Standing Orders editor carries edit weight only while it is open. */
-.standing-orders-button{border-left:0}
 #orders-dialog[open]{border-left:var(--weight-edge-border)}
 .instance-membrane-panel{border-left:1px solid var(--membrane-border)}
 
@@ -543,6 +543,85 @@ button{color:inherit}
  .composer-region{padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(max-width:600px) and (prefers-reduced-motion:reduce){.sidebar,.participants-rail{transition:none}}
+.meeting-options button,.meeting-options select,#furniture-context button{
+ display:block;width:100%;text-align:left;text-align-last:left;font:inherit;color:inherit;
+ padding:9px 10px;border:none;border-radius:0;background:transparent;box-shadow:none
+}
+.meeting-options{min-width:228px;max-width:calc(100vw - 20px)}
+.meeting-options :is(button,select):is(:hover,:focus-visible),#furniture-context button:is(:hover,:focus-visible){background:#edf2f6}
+.meeting-options,#furniture-context{font-size:.88rem}
+#furniture-context{min-width:150px}
+#rail-grip{left:0;right:auto}
+#rail-grip:focus-visible{outline:2px solid #42718b;outline-offset:-2px}
+.participants-rail.collapsed #rail-grip{display:none}
+@media(min-width:601px){
+ .participants-rail{position:relative;--table-default:244px}
+ .participants-rail:not(.collapsed){width:var(--table-width,var(--table-default));flex-basis:var(--table-width,var(--table-default));max-width:min(46vw,max(155px,100vw - var(--nav-space,272px) - 310px))}
+}
+@media(max-width:1050px){.participants-rail{--table-default:195px}}
+@media(max-width:740px){.participants-rail{--table-default:155px}}
+@media(max-width:600px){#rail-grip{display:none}}
+.message{min-width:0}
+.markdown{white-space:normal}
+.markdown .table-scroll{overflow:auto;margin:.6em 0}
+.markdown table{border-collapse:collapse;text-align:left}
+.markdown :is(th,td){border:1px solid #acbfcd;padding:.35em .65em}
+.markdown th{background:#28455a0e}
+.markdown hr{border:0;border-top:1px solid #bdccd6}
+.markdown :is(p,ul,ol,pre,blockquote,h1,h2,h3,h4,h5,h6){margin:.7em 0}
+.markdown>:first-child{margin-top:0}
+.markdown>:last-child{margin-bottom:0}
+.markdown :is(ul,ol){padding-left:1.6em}
+.markdown li+li{margin-top:.22em}
+.markdown :is(h1,h2,h3,h4,h5,h6){font-size:1.06em;line-height:1.35}
+.markdown h1{font-size:1.32em}
+.markdown h2{font-size:1.17em}
+.markdown blockquote{border-left:3px solid #91afc0;padding-left:.85em;color:#405b6a}
+.markdown pre,.markdown code{background:#28455a0e;border-radius:4px}
+.markdown code{font-size:.94em;padding:.1em .24em}
+.markdown pre{padding:.7em;overflow:auto;max-width:100%}
+.markdown pre code{background:none;padding:0}
+.markdown a,.download-local{color:#205d82;text-decoration:underline;text-underline-offset:2px}
+.download-local{display:block;max-width:100%;overflow-wrap:anywhere;border:0;background:none;padding:5px 0;text-align:left}
+.tabled-files{max-height:24vh;overflow:auto}
+#rich-question{flex:1;min-width:0;min-height:40px;max-height:min(38dvh,360px);overflow-y:auto;
+ padding:9px 6px 5px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.48;outline:none;cursor:text}
+#rich-question:empty::before{content:attr(data-placeholder);color:#778694;pointer-events:none}
+.compose-box:focus-within{border-color:#89a3bb}
+.md-syntax{font-size:0;line-height:0;letter-spacing:0}
+.md-link{color:#205d82;text-decoration:underline}
+.md-strike{text-decoration:line-through}
+.md-bold,.md-heading{font-weight:700}
+.md-italic{font-style:italic}
+.md-heading{font-size:1.06em}
+.md-h1{font-size:1.32em}
+.md-h2{font-size:1.17em}
+.md-quote{border-left:3px solid #91afc0;padding-left:.8em;color:#405b6a}
+.md-code{font: .94em monospace;background:#28455a0e;border-radius:3px}
+.md-bullet::before{content:'•  '}
+#compose-footer{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:4px 5px;color:var(--muted);font-size:.77rem}
+#compose-footer .status{margin:0;flex:1;min-width:80px}
+#remaining{font-variant-numeric:tabular-nums;color:#86511a}
+#formatting{position:relative}
+#formatting summary{cursor:pointer;list-style:none;font-weight:600;padding:4px}
+#formatting>div{position:absolute;bottom:100%;right:0;background:white;z-index:10;border:1px solid #ccd9e1;border-radius:12px;box-shadow:0 8px 28px #172b3c24;padding:8px;width:min(290px,85vw);max-height:48dvh;overflow:auto}
+#formatting button{display:flex;justify-content:space-between;border:0;background:transparent;width:100%;padding:7px;color:var(--ink);text-align:left}
+#formatting button:hover,.table-file button:hover{background:#e4eff6}
+#formatting kbd{color:var(--muted)}
+.table-file{display:flex;align-items:center;max-width:100%;width:fit-content;border:1px solid #cad9e5;border-radius:10px;background:#f8fbfd;color:#28516b;margin:4px 0;white-space:normal;overflow:hidden}
+.table-file button{border:0;background:transparent;padding:8px;color:inherit;min-width:32px}
+.table-file .file-open{display:flex;align-items:center;min-width:0;gap:7px;text-align:left}
+.table-file img{border-radius:5px;object-fit:cover}
+.table-file small{flex:none;color:#516678}
+.file-preview{width:min(920px,94vw);max-height:90dvh;border:none;border-radius:14px;padding:0;color:var(--ink)}
+.file-preview::backdrop{background:#10203077}
+.file-preview>div:first-child{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid var(--line)}
+.file-preview strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-preview button{border:none;border-radius:7px;background:#e7f0f7;color:#22435b;padding:9px}
+.file-preview>div+div{overflow:auto;max-height:72dvh;padding:12px}
+.file-preview img{display:block;margin:auto;max-width:100%;max-height:66dvh}
+.file-preview object{width:100%;height:65dvh}
+.file-preview pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <link rel="icon" type="image/png" href="/assets/cobble-favicon.png">
 </head>
@@ -580,11 +659,11 @@ button{color:inherit}
             <button type="button" class="town-leaf village-kind" data-village-kind="Bourses">Bourses</button>
           </div>
         </details></div></details>
-<button class="nav-item active" data-screen="meetings" aria-current="page"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Meetings</span></button>
+<button class="nav-item active" id="nav-meetings" data-screen="meetings" aria-current="page"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Meetings</span></button>
         <div id="peer-meeting-list" aria-label="Meetings hosted elsewhere"></div>
         <details class="town-tree" id="senses-menu"><summary class="nav-item" data-screen="senses"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Senses</span></summary><div class="town-children"><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Filesystems</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Databases</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Email</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Socials</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Web</span></button><details class="town-branch"><summary><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Streams</span></summary><div class="town-children"><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Eyes</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Cameras</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Ears</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Microphones</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Noses</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Geiger Counters</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Taste Buds</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Thermometers</span></button><button type="button" class="town-leaf" data-placeholder="true"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Accelerometers</span></button></div></details></div></details>
         
-        <button class="nav-item" data-screen="reject"><span class="bin-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg></span><span class="nav-label">Reject</span></button>
+        <button class="nav-item" data-screen="reject" id="nav-reject"><span class="bin-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg></span><span class="nav-label">Reject</span></button>
         <hr class="membrane-divider" aria-label="Membrane boundary">
 <details class="town-tree" id="my-cobble-menu"><summary class="nav-item"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">My Cobble</span></summary><div class="town-children">
 <button type="button" id="default-room" class="town-leaf"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Default Room</span></button>
@@ -631,7 +710,7 @@ button{color:inherit}
           <div id="meeting-list" aria-label="My Meetings"></div>
         </div>
         <button id="memories-drop-target" class="nav-item" data-screen="memories" title="Drop a meeting here to file it in Memories"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Memories</span></button><div id="memory-tree" class="town-children" hidden></div>
-        <button class="nav-item" data-screen="delete"><span class="bin-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg></span><span class="nav-label">Forget</span></button>
+        <button class="nav-item" data-screen="delete" id="nav-delete"><span class="bin-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg></span><span class="nav-label">Forget</span></button>
       </nav>
       <nav class="utility-nav" aria-label="Workspace utilities">
         
@@ -645,19 +724,26 @@ button{color:inherit}
       <header class="header">
         <button id="phone-nav" type="button" class="icon-button phone-only" aria-label="Open navigation" aria-controls="sidebar" title="Navigation">☰</button>
         <div class="header-title"><input id="meeting-title" class="meeting-title-input" type="text" maxlength="100" value="Current meeting" aria-label="Edit meeting title" title="Click to rename meeting"><h1 id="page-title" hidden></h1></div>
-        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><button id="meeting-doors-menu" type="button" class="standing-orders-button">Doors</button><button id="edit-orders" class="standing-orders-button">Standing orders</button><label for="meeting-state">State <select id="meeting-state" aria-label="Meeting state"><option value="open">Open</option><option value="adjourned">Adjourned</option><option value="closed">Closed</option></select></label><button id="view-output">Room output</button></div></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button><button id="phone-people" type="button" class="icon-button phone-only" aria-label="Show intelligences" aria-controls="participants-rail" title="Intelligences">👥</button></div>
+        <div class="header-actions"><span id="floor-status" aria-live="polite"></span><div class="meeting-actions" id="meeting-actions"><button id="meeting-more" type="button" class="icon-button" aria-label="Meeting options" aria-expanded="false" aria-controls="meeting-options" title="Meeting options">⋯</button><div class="meeting-options" id="meeting-options" hidden><select id="meeting-state" aria-label="Meeting state"><option value="open">Meeting open</option><option value="adjourned">Meeting adjourned</option><option value="closed">Meeting closed</option></select><button id="meeting-doors-menu" type="button">Doors</button><button id="edit-orders">Standing orders</button><button id="view-output">Room output</button></div></div><a id="context-help" class="context-help" href="https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md#meetings" target="_blank" rel="noopener noreferrer" aria-label="Help for this section" title="Help for this section">?</a><button id="open-info" class="icon-button" title="Meeting and privacy information" aria-label="Meeting information">ⓘ</button><button id="phone-people" type="button" class="icon-button phone-only" aria-label="Show who is at the table" aria-controls="participants-rail" title="At the table">👥</button></div>
       </header>
       <section class="screen active" id="screen-meetings" aria-label="Meeting">
-        <div id="drop-cue" class="drop-cue" hidden>Drop files onto the table</div>
+        <div id="drop-cue" class="drop-cue" hidden>Attach files locally</div>
         <div class="chat-scroll" id="chat-scroll" role="log" aria-label="Meeting conversation" aria-live="polite">
           <div class="reading thread" id="thread"></div>
         </div>
         <button type="button" id="jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
         <div class="composer-region"><div class="reading">
           <div id="tabled-files" class="tabled-files" hidden aria-live="polite"></div>
-          <div class="compose-box"><button id="add-table-file" class="attach" title="Stage filename (contents not shared yet)" aria-label="Place documents on the table"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose local files to stage"><textarea id="question" rows="2" maxlength="2000" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
-            <button class="send" id="send" title="Send one supplier request" aria-label="Send message" disabled>➤</button></div>
-          <p class="status" id="status" role="status" aria-live="polite"></p>
+          <div class="compose-box"><button id="add-table-file" class="attach" title="Attach files locally · up to 10 MiB total" aria-label="Attach files locally"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.6l-8.9 8.9a6 6 0 0 1-8.5-8.5L13.6 2.4a4 4 0 0 1 5.7 5.7L9.6 17.8a2 2 0 0 1-2.8-2.8l8.2-8.2"/></svg></button><input id="table-file-input" type="file" multiple hidden aria-label="Choose files to attach locally"><div id="rich-question" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message to meeting" spellcheck="true"></div><textarea id="question" hidden rows="2" aria-label="Message to meeting" placeholder="Message the meeting…"></textarea>
+            <button class="send" id="send" title="Send message" aria-label="Send message" disabled>➤</button></div>
+          <div id="compose-footer">
+            <p class="status" id="status" role="status" aria-live="polite"></p>
+            <span id="remaining" hidden aria-live="polite"></span>
+            <details id="formatting"><summary title="Formatting and keyboard shortcuts">Aa</summary>
+             <div><button id="md-mode" type="button">Markdown source</button>
+             <div style="padding:7px">Shortcuts · Ctrl or ⌘</div><div id="format-tools"></div></div>
+            </details>
+          </div>
         </div></div>
       </section>
       <section class="screen" id="screen-meeting-index" aria-label="Meetings">
@@ -879,8 +965,9 @@ button{color:inherit}
       <div class="inspector-body" id="inspector-body"></div>
     </aside>
   </main>
-  <aside id="participants-rail" class="participants-rail" aria-label="Current meeting intelligences">
-    <button id="participants-toggle" class="rail-toggle" type="button" aria-controls="participants-content" aria-expanded="true" title="Collapse or expand intelligences">▶ <span>Intelligences</span></button>
+  <aside id="participants-rail" class="participants-rail" aria-label="At the table">
+    <div id="rail-grip" class="grip" role="separator" tabindex="0" aria-label="Resize At the table" aria-orientation="vertical" aria-valuemin="155" aria-valuemax="460" aria-valuenow="244" title="Drag to resize; double-click to reset"></div>
+    <button id="participants-toggle" class="rail-toggle" type="button" aria-controls="participants-content" aria-expanded="true" title="Collapse or expand At the table">▶ <span>At the table</span></button>
     <div class="participants-content" id="participants-content">
       <section class="human-seats" aria-label="Human intelligences">
         <div id="joe-card" class="joe-card weighted" title="Joe's default speaking weight; you can still change each contribution individually"><button id="joe-voice-edge" type="button" class="weight-edge" aria-label="Make Joe speak for the room by default" aria-pressed="false" title="Switch Joe's default voice"></button><strong id="operator-name">Joe</strong><small id="joe-mode">Table talk</small></div>
@@ -946,6 +1033,8 @@ button{color:inherit}
     </div>
   </div>
 </dialog>
+<script src="table_files.js"></script>
+<script src="compose.js"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -1001,6 +1090,8 @@ function titled(name,icon){
 }
 const HELP_DOC='https://github.com/Inky-Tech-Pty-Ltd/Cobble/blob/main/docs/snug-demo.md';
 let meetings=[{id:'default',title:'Current meeting'}];
+const tabledFiles=[];
+let composer;
 let currentRoomId=safeStorageGet('cobble.meeting.active')||'default';
 let currentMeetingTitle='Current meeting';
 const roomDrafts=new Map();
@@ -1024,7 +1115,7 @@ const participantsRail=$('participants-rail');
 function setParticipantsCollapsed(collapsed){
  participantsRail.classList.toggle('collapsed',collapsed);
  $('participants-toggle').setAttribute('aria-expanded',String(!collapsed));
- $('participants-toggle').setAttribute('aria-label',collapsed?'Expand intelligences':'Collapse intelligences');
+ $('participants-toggle').setAttribute('aria-label',collapsed?'Expand At the table':'Collapse At the table');
  $('participants-toggle').firstChild.textContent=collapsed?'◀':'▶';
  if(!isPhone())safeStorageSet('cobble.participants.collapsed',collapsed?'1':'0');
  updatePhoneScrim();
@@ -1244,7 +1335,9 @@ for(const [selector,id] of [['#all-contacts-menu button[data-screen="intelligenc
 function saveFurniture(){safeStorageSet(furnitureKey,JSON.stringify(furniture))}
 function furnitureId(el){return el?.dataset.furnitureId||el?.id||el?.parentElement?.matches('details')&&el.parentElement.id||null}
 function furnitureLabel(el){return el.querySelector('.nav-label,strong')?.textContent||el.textContent.trim()}
-function applyFurnitureName(el){const id=furnitureId(el);if(!id)return;let label=el.querySelector('.nav-label');if(!label)return;if(!label.dataset.defaultName)label.dataset.defaultName=label.textContent;label.textContent=furniture.names[id]||label.dataset.defaultName}
+function applyFurnitureName(el){const id=furnitureId(el);if(!id)return;let label=el.querySelector('.nav-label');if(!label)return;if(!label.dataset.defaultName)label.dataset.defaultName=label.textContent;label.textContent=furniture.names[id]||label.dataset.defaultName;
+ if(id==='town-square-toggle')el.setAttribute('aria-label',label.textContent);
+}
 function furnitureContainer(id){if(!id)return null;if(id==='my-meetings-toggle')return $('meeting-list');const el=document.querySelector('[data-furniture-id="'+CSS.escape(id)+'"]')||$(id);const details=el?.matches('details')?el:el?.closest('summary')?.parentElement;return details?.querySelector(':scope > .town-children')||null}
 function mountFurniture(){
  for(const record of furniture.folders){if(!record||typeof record.id!=='string'||!record.id.startsWith('local-folder-'))continue;const parent=furnitureContainer(record.parent);if(!parent||document.querySelector('[data-furniture-id="'+CSS.escape(record.id)+'"]'))continue;
@@ -1256,14 +1349,14 @@ function mountFurniture(){
 }
 function refreshFurniture(){const id=furnitureId(selectedPlace);const expanded=[...$('meeting-list').querySelectorAll('details[open]>summary')].map(furnitureId);renderMeetingList();for(const key of expanded){const el=document.querySelector('[data-furniture-id="'+CSS.escape(key)+'"]');if(el)el.parentElement.open=true}if(currentScreen==='folder'&&id){const el=document.querySelector('[data-furniture-id="'+CSS.escape(id)+'"]')||$(id)||$(id)?.querySelector('summary');if(el)openFolder(el.matches('details')?el.querySelector('summary'):el)}}
 function furnitureMenu(e,el){
- const id=furnitureId(el);if(!id)return;const allowed=el.closest('#all-contacts-menu,#my-cobble-menu,#meeting-list,#my-contacts')||id==='my-meetings-toggle';if(!allowed)return;
+ const id=furnitureId(el);if(!id)return;if(!el.querySelector('.nav-label')&&!furnitureContainer(id))return;
  e.preventDefault();e.stopPropagation();document.getElementById('furniture-context')?.remove();
  const menu=make('div');menu.id='furniture-context';const rect=el.getBoundingClientRect();
  const keyboard=!e.clientX&&!e.clientY;
  const x=keyboard?rect.left:e.clientX,y=keyboard?rect.bottom:e.clientY;
  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.remove();el.focus()}});
  Object.assign(menu.style,{position:'fixed',zIndex:'10000',left:Math.max(0,Math.min(x,innerWidth-190))+'px',top:Math.max(0,Math.min(y,innerHeight-160))+'px',background:'white',color:'#344354',border:'1px solid #b6c9d8',borderRadius:'8px',padding:'6px',boxShadow:'0 4px 16px #0002'});
- const action=(name,fn)=>{const b=make('button',name);b.type='button';b.className='secondary';b.style.display='block';b.style.width='100%';b.onclick=()=>{menu.remove();fn()};menu.append(b)};
+ const action=(name,fn)=>{const b=make('button',name);b.type='button';b.onclick=()=>{menu.remove();fn()};menu.append(b)};
  if(furnitureContainer(id))action('New folder',()=>{const name=prompt('Folder name');if(!name?.trim())return;furniture.folders.push({id:newFolderId(),parent:id,name:furnitureName(name)});saveFurniture();mountFurniture();if(el.matches('summary'))el.parentElement.open=true;if(id==='my-meetings-toggle')showMyMeetings(true);if(currentScreen==='folder'&&selectedPlace===el)openFolder(el)});
  if(el.querySelector('.nav-label')){action('Rename',()=>{const name=prompt('Display name',furnitureLabel(el));if(!name?.trim())return;furniture.names[id]=furnitureName(name);saveFurniture();applyFurnitureName(el);if(selectedPlace===el&&currentScreen==='folder')openFolder(el);else if(currentScreen==='folder'&&selectedPlace)openFolder(selectedPlace)});if(furniture.names[id])action('Restore default name',()=>{delete furniture.names[id];saveFurniture();applyFurnitureName(el);if(currentScreen==='folder'&&selectedPlace)openFolder(selectedPlace)})}
  if(!menu.children.length)return;document.body.append(menu);menu.querySelector('button')?.focus();
@@ -1471,8 +1564,9 @@ async function switchMeeting(roomId){
  setCurrentMeetingName(room.title);
  roomFloor=null;joeFloor=false;renderJoeControl();
  $('question').value=roomDrafts.get(roomId)||'';
+ composer.reset();
  resizeComposer();
- // Filename staging belongs to the active meeting only.
+ // Attachment staging belongs to the active meeting only.
  tabledFiles.length=0;drawTableFiles();
  closeInspector();setScreen('meetings');updateSend();
  try{await reload({atTop:true});status('')}catch(error){status('Meeting could not load: '+error.message,true)}
@@ -1532,6 +1626,39 @@ phoneQuery.addEventListener('change',()=>{
  else{collapse(safeStorageGet('cobble.sidebar.collapsed')==='1');setParticipantsCollapsed(safeStorageGet('cobble.participants.collapsed')==='1');}
 });
 $('collapse').onclick=()=>collapse(!sidebar.classList.contains('collapsed'));
+const railGrip=$('rail-grip');
+function railWidth(value,save=true){
+ const width=Math.min(460,Math.max(155,Math.round(value)));
+ participantsRail.style.setProperty('--table-width',width+'px');
+ railGrip.setAttribute('aria-valuenow',String(width));
+ if(save)safeStorageSet('cobble.table.width',String(width));
+}
+function syncTableWidth(){
+ if(!isPhone()&&!participantsRail.classList.contains('collapsed'))
+  railGrip.setAttribute('aria-valuenow',String(participantsRail.offsetWidth));
+}
+new ResizeObserver(()=>participantsRail.style.setProperty('--nav-space',sidebar.offsetWidth+'px')).observe(sidebar);
+new ResizeObserver(syncTableWidth).observe(participantsRail);
+const tableWidthSaved=Number(safeStorageGet('cobble.table.width'));
+if(Number.isFinite(tableWidthSaved)&&tableWidthSaved)railWidth(tableWidthSaved,false);
+railGrip.onpointerdown=e=>{
+ if(e.button!==0)return;
+ railGrip.setPointerCapture(e.pointerId);railGrip.classList.add('dragging');e.preventDefault();
+};
+railGrip.onpointermove=e=>{
+ if(railGrip.hasPointerCapture(e.pointerId))railWidth(participantsRail.getBoundingClientRect().right-e.clientX);
+};
+railGrip.onlostpointercapture=()=>railGrip.classList.remove('dragging');
+railGrip.ondblclick=()=>{
+ safeStorageSet('cobble.table.width','');
+ participantsRail.style.removeProperty('--table-width');
+ railGrip.setAttribute('aria-valuenow',String(participantsRail.offsetWidth));
+};
+railGrip.onkeydown=e=>{
+ if(e.key==='Home'){e.preventDefault();railGrip.ondblclick();return}
+ if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ e.preventDefault();railWidth(participantsRail.offsetWidth+(e.key==='ArrowLeft'?12:-12));
+};
 const grip=$('resize-grip');
 grip.onpointerdown=e=>{
  if(sidebar.classList.contains('collapsed'))collapse(false);
@@ -1620,6 +1747,74 @@ function renderIntelligences(){
   row.append(label,summary,button);target.append(row);
  }
 }
+// Markdown display only. Construct nodes from text, never parse supplied HTML.
+function inlineMarkdown(parent,text,depth=0){
+ if(depth>=4){parent.append(text);return}
+ const tokens=/\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|\*([^*\n]+)\*|(?<!\w)_([^_\n]+)_(?!\w)|(?<!!)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/gi;
+ let at=0;
+ for(const match of text.matchAll(tokens)){
+  parent.append(text.slice(at,match.index));
+  const [,code,strong,bold,strike,em,italic,label,url]=match;
+  const node=make(code?'code':url?'a':strike?'del':strong||bold?'strong':'em');
+  if(url){
+   node.href=url;node.target='_blank';node.rel='noopener noreferrer';node.title=url;
+  }
+  if(code)node.textContent=code;
+  else inlineMarkdown(node,strong||bold||strike||em||italic||label,depth+1);
+  parent.append(node);at=match.index+match[0].length;
+ }
+ parent.append(text.slice(at));
+}
+function markdown(source){
+ const box=make('div');box.className='message-body markdown';
+ const cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(v=>v.trim());
+ const lines=source.replace(/\r\n?/g,'\n').split('\n');
+ let block=null;
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  if(!line.trim()){block=null;continue}
+  if(/^ *\x60{3}/.test(line)){
+   const raw=[];while(++i<lines.length&&!/^ *\x60{3}\s*$/.test(lines[i]))raw.push(lines[i]);
+   const pre=make('pre');pre.append(make('code',raw.join('\n')));box.append(pre);block=null;continue;
+  }
+  if(line.includes('|')&&lines[i+1]?.includes('|')){
+   const names=cells(line),rule=cells(lines[i+1]);
+   if(names.length===rule.length&&rule.every(c=>/^:?-{3,}:?$/.test(c))){
+    const scroller=make('div'),table=make('table');
+    scroller.className='table-scroll';scroller.append(table);box.append(scroller);
+    function row(values,tag){
+     const tr=make('tr');table.append(tr);
+     names.forEach((_,j)=>{
+      const td=make(tag);inlineMarkdown(td,values[j]||'');tr.append(td);
+     });
+    }
+    row(names,'th');i++;
+    while(lines[i+1]?.includes('|'))row(cells(lines[++i]),'td');
+    block=null;continue;
+   }
+  }
+  const heading=line.match(/^(#{1,6})\s+(.+)/);
+  if(heading){
+   const h=make('h'+heading[1].length);inlineMarkdown(h,heading[2]);box.append(h);block=null;continue
+  }
+  if(/^\s*(?:---+|\*\*\*+)\s*$/.test(line)){box.append(make('hr'));block=null;continue}
+  const item=line.match(/^\s*(?:[-+*]|(\d+)[.)])\s+(.+)/);
+  const tag=item?(item[1]?'ol':'ul'):line.startsWith('>')?'blockquote':'p';
+  if(block?.localName!==tag){
+   block=make(tag);box.append(block);if(item?.[1])block.start=Number(item[1]);
+  }
+  if(item){const li=make('li');inlineMarkdown(li,item[2]);block.append(li)}
+  else{
+   if(block.childNodes.length)block.append(make('br'));
+   inlineMarkdown(block,line.replace(/^> ?/,''));
+  }
+ }
+ return box;
+}
+function fileButton(file,room_id,turn_id,index){
+ return TableFiles.card(file,async()=>TableFiles.decode(
+  await api('live/attachment',{room_id,turn_id,index})),status);
+}
 function renderTurns({preserveScroll=false,atTop=false}={}){
  const scroll=$('chat-scroll');const previousTop=scroll.scrollTop;
  const thread=$('thread');thread.replaceChildren();renderHumanSeats();
@@ -1647,7 +1842,12 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
   }
   if(hvoice)hb.classList.add('room-voice');
   hb.append(titled((t.speaker||'Joe')+(isAgenda?' (agenda)':hvoice?' (speaking for the room)':''),null));
-  const humanSpeech=make('p',t.question||'');humanSpeech.className='message-body';hb.append(humanSpeech);
+  hb.append(markdown(t.question||''));
+  if(t.attachments?.length){
+   const files=make('div');files.className='posted-files';
+   t.attachments.forEach((file,index)=>files.append(fileButton(file,currentRoomId,t.turn_id,index)));
+   human.classList.add('with-files');human.append(files);
+  }
   hb.append(copyButton(t.question||'','Copy '+(t.speaker||'Joe')+' contribution'));
   human.append(hb);thread.append(human);
   if(t.turn_id===openingTurnId&&meetingInfo?.standing_orders){
@@ -1657,7 +1857,7 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
    const participants=[operatorName+' (convenor)',...new Set(turns.map(x=>x.speaker||'Joe').filter(x=>x!==operatorName))];
    participants.push(...providerOrder.filter(id=>states[id]?.active).map(providerName));
    const speech=make('p',meetingInfo.standing_orders+'\n\nParticipants: '+participants.join(', '));
-   speech.className='message-body';cb.append(speech,copyButton(speech.textContent,'Copy Chair standing orders'));chair.append(cb);thread.append(chair);
+   cb.append(markdown(speech.textContent),copyButton(speech.textContent,'Copy Chair standing orders'));chair.append(cb);thread.append(chair);
   }
   if(t.status==='posted'&&t.provider==='operator')continue;
   const p=PROVIDERS.find(x=>x.id===t.provider)||{id:'openai',name:t.provider||'Unknown',mark:'?'};
@@ -1674,7 +1874,7 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
   }
   if(voiced)box.classList.add('room-voice');box.append(titled(p.name+(voiced?' (speaking for the room)':''),p));
   const body=make('p',t.status==='completed'?(t.answer||''):t.status==='outcome_unknown'?'Outcome unknown — do not automatically retry.':'No verified response retained.');
-  body.className='message-body';box.append(body);
+  box.append(markdown(body.textContent));
   const meta=make('div');meta.className='turn-meta';
   meta.textContent=[t.model||'',t.status==='completed'?money(t.usage?.estimated_provider_cost_usd)+' estimated':'',t.status!=='completed'?t.status:''].filter(Boolean).join(' · ');
   box.append(meta,copyButton(body.textContent,'Copy '+p.name+' contribution'));exchange.append(box);thread.append(exchange);
@@ -1690,7 +1890,8 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
  // Room and all-room totals come from the durable server-side accounting snapshot.
 }
 function updateSend(){
- $('send').disabled=busy||!serverReady||!$('question').value.trim();
+ composer?.busy(busy);
+ $('send').disabled=busy||!serverReady||(!tabledFiles.length&&!$('question').value.trim());
 }
 function chooseRecipient(question){
  // The convenor's opening agenda is a local post, never a paid AI request.
@@ -1740,7 +1941,7 @@ async function pollMeetingUpdates(){
 }
 async function send(){
  if(busy)return;
- const question=$('question').value.trim();if(!question)return;
+ const question=$('question').value.trim()||(tabledFiles.length?'Local attachment':'');if(!question)return;
  if(meetingInfo?.state==='closed'){status('Reopen the meeting before contributing.',true);return}
  const roomId=currentRoomId;
  const openingAgenda=!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
@@ -1748,17 +1949,23 @@ async function send(){
  try{recipient=chooseRecipient(question)}catch(error){status(error.message,true);return}
  // The supplier floor routes an exchange; it never silently publishes
  // the supplier's future reply. Only Joe's deliberate default may auto-publish.
+ if(tabledFiles.length&&recipient!=='post-only'){
+  status('Files stay local. Choose your own seat to post or remove the files before consulting a supplier.',true);return;
+ }
  const publish=recipient==='post-only'&&joeFloor;
  busy=true;updateSend();
  status(recipient==='post-only'?'Recording a local meeting contribution…':
   'Consulting '+providerName(recipient)+' · one call, no automatic retries…');
  try{
   if(recipient==='post-only'){
-   const result=await api('live/post',{text:question,room_id:roomId});
+   const result=tabledFiles.length
+    ?await api('live/post-files',{text:question,room_id:roomId,files:await Promise.all(tabledFiles.map(TableFiles.encode))})
+    :await api('live/post',{text:question,room_id:roomId});
    if(result.turn.status!=='posted')throw Error('No verified local post retained');
-   $('question').value='';resizeComposer();
+   tabledFiles.length=0;drawTableFiles();
+   $('question').value='';composer.reset();
    const published=!publish||await setVoice(result.turn.turn_id,true);
-   await reload({atTop:openingAgenda});status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);$('question').focus({preventScroll:true});
+   await reload({atTop:openingAgenda});status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);
    return;
   }
   // Preserve the exact one-use preflight and private server ledger. No
@@ -1766,21 +1973,21 @@ async function send(){
   const preview=await api('live/preview',{question,provider:recipient,room_id:roomId});
   const result=await api('live/send',{approval_token:preview.approval_token,room_id:roomId});
   if(result.turn.status!=='completed')throw Error('No verified supplier reply');
-  lastProvider=recipient;$('question').value='';resizeComposer();
+  lastProvider=recipient;$('question').value='';composer.reset();
   const published=!publish||await setVoice(result.turn.turn_id,true);
   await reload();status(published?'Response recorded locally.':'Response recorded, but room-voice selection failed. Do not resend.',!published);$('question').focus();
  }catch(error){
   // Unknown upstream outcomes must never be retried automatically.
   status(error.message,true);
   try{await reload()}catch(_){}
- }finally{busy=false;updateSend()}
+ }finally{busy=false;updateSend();$('rich-question').focus({preventScroll:true})}
 }
 
 async function setPublication(key,value){try{await saveRoom({[key]:value},{preserveScroll:true})}catch(e){status(e.message,true)}}
 async function setVoice(eventId,add){try{await saveRoom(add?{voice_event:eventId}:{redact_event:eventId},{preserveScroll:true});return true}catch(e){status(e.message,true);return false}}
 async function saveRoom(changes,{preserveScroll=false}={}){const roomId=currentRoomId;const updated=await api('live/rooms/configure',{room_id:roomId,...changes});const room=meetings.find(x=>x.id===roomId);if(room)Object.assign(room,updated);if(roomId===currentRoomId){meetingInfo=updated;renderTurns({preserveScroll})}return updated}
 
-$('meeting-state').onchange=async()=>{showMeetingOptions(false);try{await saveRoom({state:$('meeting-state').value})}catch(e){status(e.message,true)}};
+$('meeting-state').onchange=async()=>{showMeetingOptions(false);try{await saveRoom({state:$('meeting-state').value})}catch(e){$('meeting-state').value=meetingInfo?.state||'open';status(e.message,true)}};
 $('edit-orders').onclick=()=>{
  showMeetingOptions(false);
  $('orders-text').value=meetingInfo?.standing_orders||defaultOrders;
@@ -1939,62 +2146,45 @@ $('view-output').onclick=async()=>{
 };
 
 $('send').onclick=send;
-function resizeComposer(){
- const input=$('question');
- const max=Math.min(360,Math.max(120,Math.floor(window.innerHeight*0.38)));
- input.style.height='auto';
- const needed=input.scrollHeight;
- input.style.height=Math.min(needed,max)+'px';
- input.style.overflowY=needed>max?'auto':'hidden';
-}
-$('question').oninput=()=>{resizeComposer();updateSend()};
-window.addEventListener('resize',resizeComposer);
-resizeComposer();
-
-// Only file metadata is staged. File bytes are never read or included in API requests.
-const TABLE_FILES_LIMIT=8;
-const tabledFiles=[];
+function resizeComposer(){composer?.sync()}
 function drawTableFiles(){
  const tray=$('tabled-files');tray.replaceChildren();tray.hidden=!tabledFiles.length;
+ updateSend();
  if(!tabledFiles.length)return;
+ tray.setAttribute('aria-label','Files stay on this host. Guests and suppliers cannot open them.');
  tabledFiles.forEach((file,index)=>{
-  const chip=make('span');chip.className='file-chip';
-  const name=make('span',file.name);name.className='file-name';name.title='Filename staged locally; contents not yet shared';
+  const chip=TableFiles.card(file,()=>file,status);
   const remove=make('button','×');remove.className='remove-tabled';
   remove.type='button';remove.setAttribute('aria-label','Remove '+file.name+' from table');
-  remove.onclick=()=>{tabledFiles.splice(index,1);drawTableFiles()};
-  chip.append(name,remove);tray.append(chip);
+  remove.onclick=()=>{if(busy)return;composer.editFiles(()=>tabledFiles.splice(index,1))};
+  chip.append(remove);tray.append(chip);
  });
 }
 function stageFiles(files){
- let skipped=0;
- for(const file of Array.from(files||[])){
-  if(!file?.name)continue;
-  if(tabledFiles.length>=TABLE_FILES_LIMIT){skipped++;continue}
-  if(tabledFiles.some(f=>f.name===file.name&&f.size===file.size&&f.modified===file.lastModified))continue;
-  tabledFiles.push({name:file.name,size:file.size,modified:file.lastModified});
- }
- drawTableFiles();
- if(skipped)status('The table holds up to eight document names.',true);
+ if(busy)return false;
+ const skipped=composer.editFiles(()=>TableFiles.add(tabledFiles,files));
+ if(skipped)status('Some files could not be attached. Limit of eight files and 10 MiB total. Draft unchanged.',true);
+ return !skipped;
 }
 $('add-table-file').onclick=()=>$('table-file-input').click();
 $('table-file-input').onchange=e=>{stageFiles(e.target.files);e.target.value=''};
-const meetingDrop=$('screen-meetings');
-const isFileDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
-function clearFileDrag(){meetingDrop.classList.remove('file-over');$('drop-cue').hidden=true}
-meetingDrop.ondragenter=e=>{
- if(!isFileDrag(e))return;e.preventDefault();
- meetingDrop.classList.add('file-over');$('drop-cue').hidden=false;
-};
-meetingDrop.ondragover=e=>{if(isFileDrag(e))e.preventDefault()};
-meetingDrop.ondragleave=e=>{if(!meetingDrop.contains(e.relatedTarget))clearFileDrag()};
-meetingDrop.ondrop=e=>{
- if(!isFileDrag(e))return;e.preventDefault();clearFileDrag();stageFiles(e.dataTransfer.files);
-};
-// A stray file drop must not navigate away and discard the meeting.
-document.addEventListener('dragover',e=>{if(isFileDrag(e))e.preventDefault()});
-document.addEventListener('drop',e=>{if(isFileDrag(e))e.preventDefault()});
-$('question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+TableFiles.bindDrop($('screen-meetings'),$('drop-cue'),stageFiles);
+for(const event of ['dragover','drop'])document.addEventListener(event,e=>{
+ if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();
+});
+composer=MeetingComposer.mount($('question'),{
+ files:tabledFiles,filesChanged:drawTableFiles,
+ changed:updateSend,send,stage:stageFiles,report:status,locked:()=>busy
+});
+$('formatting').addEventListener('click',e=>{
+ if(e.target.closest('button'))$('formatting').open=false;
+});
+document.addEventListener('pointerdown',e=>{
+ if(!$('formatting').contains(e.target))$('formatting').open=false;
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('formatting').open){$('formatting').open=false;composer.focus()}
+});
 // Responder selector retired.
 
 function inspectorTabs(tabs){
@@ -2229,7 +2419,7 @@ function peerMessage(name,body,voiced){
  const article=make('article');article.className='exchange '+(name===operatorName?'human':'supplier');
  const box=make('div');box.className='message'+(voiced?' weight-fixed room-voice':'');
  box.append(titled(name+(voiced?' (speaking for the room)':''),null));
- const text=make('p',body);text.className='message-body';box.append(text,copyButton(body,'Copy contribution'));article.append(box);return article;
+ box.append(markdown(body),copyButton(body,'Copy contribution'));article.append(box);return article;
 }
 async function refreshExternal({atTop=false,latest=false}={}){
  const id=activePeer;if(!id||currentScreen!=='external')return;

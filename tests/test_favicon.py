@@ -1,7 +1,7 @@
 """The console favicon must be loadable under the console's own CSP.
 
-The CSP allows img-src 'self' only, so an inline data: URI favicon is blocked
-by the browser. The icon is served as a same-origin file instead.
+The icon is a same-origin file. Local attachment previews also need blob:
+for images and PDF objects. Neither directive should admit remote URLs.
 """
 import http.client
 import importlib.util
@@ -47,7 +47,11 @@ class FaviconTests(unittest.TestCase):
                     self.assertEqual(response.getheader("Content-Type"), "image/png")
                     self.assertEqual(body, ICON.read_bytes())
                     csp = response.getheader("Content-Security-Policy")
-                    self.assertRegex(csp, r"img-src 'self';")
+                    directives = [part.split() for part in csp.split(";") if part.strip()]
+                    self.assertEqual([d[1:] for d in directives if d[0] == "img-src"],
+                                     [["'self'", "blob:"]])
+                    self.assertEqual([d[1:] for d in directives if d[0] == "object-src"],
+                                     [["blob:"]])
                     self.assertNotIn("data:", csp)
                 finally:
                     server.shutdown()
