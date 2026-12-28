@@ -1,6 +1,6 @@
-# Proposed ADR: Business model
+# ADR-013: Business model
 
-**Status:** Proposed. It gets a number when it's accepted.  
+**Status:** Accepted (Joe, 28 December 2026, as Room voice in *Joe Puck Rosalind*). Reviewed and approved by Puck.  
 **Date:** 28 December 2026  
 **Origin:** *Joe Puck Rosalind* (room `47ad43b3ebc07dca`), 27–28 December 2026. Joe drew the line between Cobble and Pave and chose this title. Puck named the architectural consequence, wrote the opening question and proposed the tests. Drafted by Rosalind, for Puck's review.  
 **Related:** [ADR-008](008-a-host-is-a-landlord-not-an-authority.md), [ADR-011](011-rooms-are-addressed-by-their-object-identity.md), [ADR-012](012-hypothesis-laboratories.md), the proposed alimentary-canal ADR (#210), #215 (Share Cobble), #217 (Candidate 11: arrival in Cobbled Markets)
