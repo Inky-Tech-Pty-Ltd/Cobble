@@ -15,6 +15,28 @@ class WorkbenchTests(unittest.TestCase):
     def setUpClass(cls):
         cls.page = HTML.read_text(encoding="utf-8")
 
+    @unittest.skipUnless(shutil.which("node"), "Node required")
+    def test_post_stamp_local_time_and_toggle(self):
+        code = self.page.split("function titled(", 1)[1].split("const HELP_DOC", 1)[0]
+        harness = """
+const assert=require("node:assert/strict");
+process.env.TZ='Australia/Sydney';
+const make=(tag,value)=>({tag,value,children:[],append(...items){this.children.push(...items)},
+ setAttribute(k,v){this[k]=v}});
+const utc='2026-12-26T23:57:10.004063+00:00';
+const [button,time]=titled('Rosalind',null,utc).children[0].children;
+assert.match(button.title,/27 Dec 2026.*10:57:10/);
+assert.equal(time.value,button.title);
+assert(time.hidden);
+button.onclick();assert.equal(button['aria-expanded'],'true');assert(!time.hidden);
+button.onkeydown({key:'Escape',stopPropagation(){}});assert(time.hidden);
+button.onclick();button.onclick();assert(time.hidden);
+assert.match(titled('GPT',null,utc,true).children[0].children[0].title,/^Turn started/);
+for(const missing of [undefined,null,'','invalid'])
+ assert.equal(titled('Chair',null,missing).children[0].tag,'span');
+"""
+        subprocess.run(["node", "-e", "function titled(" + code + harness], check=True)
+
     def test_distance_navigation_membrane_and_room_list_remain_functional(self):
         spine = self.page.split('<nav class="primary-nav"', 1)[1].split('</nav>', 1)[0]
         expected = ('data-screen="town-square"', 'id="offered-licences"', 'id="all-contacts-menu"',

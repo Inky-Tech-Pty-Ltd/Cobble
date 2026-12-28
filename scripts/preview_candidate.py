@@ -97,6 +97,7 @@ def preview(source, port):
         build(store, index)
         page = store / "preview.html"
         html = web.HTML.read_text(encoding="utf-8")
+        html = html.replace("<body>", "<body data-preview-pave>", 1)
         page.write_text(html.replace("Cobble · ", "PREVIEW · Cobble · ").replace(
             "</style>", ".header{box-shadow:inset 0 3px #d97706}</style>", 1),
             encoding="utf-8")
