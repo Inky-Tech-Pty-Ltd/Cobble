@@ -1963,7 +1963,7 @@ async function send(){
     :await api('live/post',{text:question,room_id:roomId});
    if(result.turn.status!=='posted')throw Error('No verified local post retained');
    tabledFiles.length=0;drawTableFiles();
-   $('question').value='';resizeComposer();
+   $('question').value='';composer.reset();
    const published=!publish||await setVoice(result.turn.turn_id,true);
    await reload({atTop:openingAgenda});status(published?'Posted locally · no supplier called.':'Posted locally, but room-voice selection failed. Do not resend.',!published);
    return;
@@ -1973,7 +1973,7 @@ async function send(){
   const preview=await api('live/preview',{question,provider:recipient,room_id:roomId});
   const result=await api('live/send',{approval_token:preview.approval_token,room_id:roomId});
   if(result.turn.status!=='completed')throw Error('No verified supplier reply');
-  lastProvider=recipient;$('question').value='';resizeComposer();
+  lastProvider=recipient;$('question').value='';composer.reset();
   const published=!publish||await setVoice(result.turn.turn_id,true);
   await reload();status(published?'Response recorded locally.':'Response recorded, but room-voice selection failed. Do not resend.',!published);$('question').focus();
  }catch(error){
@@ -2156,14 +2156,13 @@ function drawTableFiles(){
   const chip=TableFiles.card(file,()=>file,status);
   const remove=make('button','×');remove.className='remove-tabled';
   remove.type='button';remove.setAttribute('aria-label','Remove '+file.name+' from table');
-  remove.onclick=()=>{if(busy)return;tabledFiles.splice(index,1);drawTableFiles()};
+  remove.onclick=()=>{if(busy)return;composer.editFiles(()=>tabledFiles.splice(index,1))};
   chip.append(remove);tray.append(chip);
  });
 }
 function stageFiles(files){
  if(busy)return false;
- const skipped=TableFiles.add(tabledFiles,files);
- drawTableFiles();
+ const skipped=composer.editFiles(()=>TableFiles.add(tabledFiles,files));
  if(skipped)status('Some files could not be attached. Limit of eight files and 10 MiB total. Draft unchanged.',true);
  return !skipped;
 }
@@ -2174,6 +2173,7 @@ for(const event of ['dragover','drop'])document.addEventListener(event,e=>{
  if(Array.from(e.dataTransfer?.types||[]).includes('Files'))e.preventDefault();
 });
 composer=MeetingComposer.mount($('question'),{
+ files:tabledFiles,filesChanged:drawTableFiles,
  changed:updateSend,send,stage:stageFiles,report:status,locked:()=>busy
 });
 $('formatting').addEventListener('click',e=>{

@@ -77,11 +77,28 @@ const MeetingComposer=(()=>{
   el.replaceChildren(out);
   if(source.endsWith('\n'))el.append(doc.createElement('br'));
  }
- function mount(field,{changed,send,stage,report,locked}){
+ function mount(field,{changed,send,stage,report,locked,files=[],filesChanged=()=>{}}){
   const el=document.getElementById('rich-question'),tools=document.getElementById('format-tools');
   const remaining=document.getElementById('remaining'),mode=document.getElementById('md-mode');
   let raw=false,composing=false,source=field.value,last=[0,0],before;
   const past=[],future=[];
+  let burst=null;
+  function checkpoint(old){
+   past.push(old);
+   if(past.length>100)past.shift();
+   future.length=0;
+  }
+  // Hold File references only for file edits. Never read bytes for undo.
+  function editFiles(edit){
+   if(locked())return;
+   const old={...remember(),files:files.slice()};
+   const result=edit();
+   if(files.length!==old.files.length||files.some((f,i)=>f!==old.files[i])){
+    burst=null;checkpoint(old);filesChanged();
+    el.focus({preventScroll:true});restore(old.a,old.b);
+   }
+   return result;
+  }
   function range(){
    const selection=window.getSelection();
    if(!selection?.rangeCount||!el.contains(selection.anchorNode)||!el.contains(selection.focusNode))return last;
@@ -91,7 +108,7 @@ const MeetingComposer=(()=>{
    prefix.setEnd(r.endContainer,r.endOffset);
    return last=[a,prefix.toString().length];
   }
-  el.addEventListener('blur',range);
+  el.addEventListener('blur',()=>{burst=null;range()});
   function restore(a,b){
    const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
    const point=offset=>{
@@ -121,21 +138,31 @@ const MeetingComposer=(()=>{
    changed();
   }
   function remember(){const [a,b]=range();return {text:source,a,b}}
-  function commit(next,old=remember()){
+  function commit(next,old=remember(),typing=false){
    if(locked())return;
    if(count(next.text)>limit){
     report('2,500 characters maximum. Paste longer text to attach it as a file.',true);
     last=[old.a,old.b];draw(true);return;
    }
    if(next.text!==source){
-    past.push(old);if(past.length>100)past.shift();future.length=0;
+    const now=performance.now();
+    const adjacent=typing&&old.a===old.b&&burst?.end===old.a&&now-burst.time<900;
+    if(!adjacent)checkpoint(old);
+    burst=typing?{end:next.b,time:now}:null;
    }
    source=next.text;last=[next.a,next.b];draw(true);
   }
   function undo(back){
    const from=back?past:future,to=back?future:past;
    if(!from.length||locked())return;
-   to.push(remember());const next=from.pop();source=next.text;last=[next.a,next.b];draw(true);
+   burst=null;
+   const next=from.pop(),current=remember();
+   if(next.files){
+    current.files=files.slice();
+    files.splice(0,files.length,...next.files);
+    filesChanged();
+   }
+   to.push(current);source=next.text;last=[next.a,next.b];draw(true);
   }
   function apply(mark){
    if(locked())return;
@@ -149,7 +176,7 @@ const MeetingComposer=(()=>{
    }
    commit(format(source,a,b,mark));
   }
-  function insert(value,fromClipboard=false){
+  function insert(value,fromClipboard=false,typing=false){
    const [a,b]=range();
    const plan=pastePlan(source,a,b,value);
    if(fromClipboard&&plan.attachment!==undefined){
@@ -158,7 +185,7 @@ const MeetingComposer=(()=>{
     return;
    }
    const part=plan.insert??value;
-   commit({text:splice(source,a,b,part),a:a+part.length,b:a+part.length});
+   commit({text:splice(source,a,b,part),a:a+part.length,b:a+part.length},remember(),typing);
   }
   function transfer(data){
    if(!data||locked())return;
@@ -197,7 +224,7 @@ const MeetingComposer=(()=>{
     commit({text:splice(source,a,b,''),a,b:a},before);
    }
    else if(action==='insertParagraph'||action==='insertLineBreak'){e.preventDefault();insert('\n')}
-   else if(action==='insertText'&&e.data!=null){e.preventDefault();insert(e.data)}
+   else if(action==='insertText'&&e.data!=null){e.preventDefault();insert(e.data,false,true)}
    else if(action==='historyUndo'||action==='historyRedo'){e.preventDefault();undo(action==='historyUndo')}
    else if(action.startsWith('format')){
     e.preventDefault();
@@ -229,10 +256,11 @@ const MeetingComposer=(()=>{
   new MutationObserver(()=>{el.dataset.placeholder=field.placeholder}).observe(field,{attributes:true,attributeFilter:['placeholder']});
   draw(false);
   return {
+   editFiles,
    sync(){
-    if(source!==field.value){source=field.value;last=[source.length,source.length];past.length=future.length=0;draw(false)}
+    if(source!==field.value){source=field.value;last=[source.length,source.length];burst=null;before=null;past.length=future.length=0;draw(false)}
    },
-   reset(){past.length=future.length=0;source=field.value;last=[source.length,source.length];draw(false)},
+   reset(){burst=null;before=null;past.length=future.length=0;source=field.value;last=[source.length,source.length];draw(false)},
    focus(){el.focus({preventScroll:true})},
    busy(value){if(el.contentEditable!==String(!value))el.contentEditable=String(!value)}
   };

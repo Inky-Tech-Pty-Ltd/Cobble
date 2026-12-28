@@ -253,7 +253,7 @@ class WorkbenchTests(unittest.TestCase):
         for item in ("function resizeComposer()", "composer?.sync()",
                      "max-height:min(38dvh,360px);overflow-y:auto",
                      "MeetingComposer.mount", "composer.reset()",
-                     "$('question').value='';resizeComposer();"):
+                     "$('question').value='';composer.reset();"):
             self.assertIn(item, self.page)
 
     def test_operator_posts_without_live_supplier(self):
@@ -327,7 +327,7 @@ let field={value:'Synthetic agenda',focus(){}};
 const $=()=>field;
 const chooseRecipient=()=>recipient;
 const updateSend=()=>{};
-const resizeComposer=()=>{};
+const composer={reset(){}};
 const reload=async options=>{lastReload=options};
 const providerName=x=>x;
 const status=(message,error=false)=>messages.push({message,error});
