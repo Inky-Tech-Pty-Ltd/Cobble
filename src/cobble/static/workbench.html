@@ -765,6 +765,7 @@ button{color:inherit}
         <div class="chat-scroll" id="chat-scroll" role="log" aria-label="Meeting conversation" aria-live="polite">
           <div class="reading thread" id="thread"></div>
         </div>
+        <button type="button" id="jump-first" class="jump-latest" style="bottom:auto;top:10px" aria-label="Jump to beginning" title="Jump to beginning" hidden>↑</button>
         <button type="button" id="jump-latest" class="jump-latest" aria-label="Jump to latest contribution" title="Jump to latest contribution" hidden>↓</button>
         <div class="composer-region"><div class="reading">
           <div id="tabled-files" class="tabled-files" hidden aria-live="polite"></div>
@@ -1931,12 +1932,55 @@ function fileButton(file,room_id,turn_id,index){
  return TableFiles.card(file,async()=>TableFiles.decode(
   await api('live/attachment',{room_id,turn_id,index})),status);
 }
+let historyRoom=null,agendaId=null,hasEarlier=false,loadingEarlier=false;
+function updateFirst(){
+ const scroll=$('chat-scroll');
+ $('jump-first').hidden=!turns.length||(!hasEarlier&&scroll.scrollTop<40);
+}
+function latestPage(room,data){
+ const page=data.turns||[];
+ const overlap=page.length?turns.findIndex(t=>t.turn_id===page[0].turn_id):-1;
+ const retain=room===historyRoom&&data.has_earlier&&overlap>=0;
+ if(!retain)hasEarlier=!!data.has_earlier;
+ historyRoom=room;
+ agendaId=data.agenda_id;
+ return retain?turns.slice(0,overlap).concat(page):page;
+}
+async function earlier(all=false){
+ const room=currentRoomId,scroll=$('chat-scroll');
+ if(loadingEarlier||room!==historyRoom)return;
+ loadingEarlier=true;
+ try{
+  while(hasEarlier&&turns.length){
+   const cursor=turns[0].turn_id;
+   const response=await fetch('/api/live/session?room_id='+encodeURIComponent(room)+'&before='+encodeURIComponent(cursor),{cache:'no-store'});
+   if(!response.ok)throw Error();
+   const data=await response.json();
+   if(room!==currentRoomId||room!==historyRoom||turns[0]?.turn_id!==cursor)return;
+   if(!data.turns.length||data.turns.at(-1).turn_id>=cursor)throw Error();
+   const height=scroll.scrollHeight,top=scroll.scrollTop;
+   turns=data.turns.concat(turns);
+   hasEarlier=data.has_earlier;
+   renderTurns({preserveScroll:true});
+   scroll.scrollTop=top+scroll.scrollHeight-height;
+   if(!all)break;
+  }
+  if(all)scroll.scrollTop=0;
+ }catch(_){status('Could not load earlier contributions. Try the up arrow again.',true);}
+ finally{loadingEarlier=false;updateFirst();}
+}
+$('jump-first').onclick=()=>earlier(true);
+$('chat-scroll').addEventListener('scroll',()=>{
+ updateFirst();
+ if($('chat-scroll').scrollTop<40&&hasEarlier&&currentScreen==='meetings')earlier();
+});
 function renderTurns({preserveScroll=false,atTop=false}={}){
  const scroll=$('chat-scroll');const previousTop=scroll.scrollTop;
  const thread=$('thread');thread.replaceChildren();renderHumanSeats();
- const firstJoe=turns.find(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
+ updateFirst();
+ const firstJoe=agendaId;
  $('question').placeholder=firstJoe?'Message the meeting…':'Open the meeting with your agenda…';
- const openingTurnId=(firstJoe||turns[0])?.turn_id;
+ const openingTurnId=agendaId;
  if(!firstJoe){
   const note=make('p','Waiting for the convenor\'s opening agenda. The convenor\'s first post opens the table; an invited guest can enter but cannot speak yet.');
   note.className='pane-intro';thread.append(note);
@@ -1946,7 +1990,7 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
   human.dataset.speaker=t.speaker||'Joe';
   const hb=make('div');hb.className='message';
   const humanId=t.provider==='operator'?t.turn_id:t.turn_id+':question';
-  const isAgenda=t.turn_id===firstJoe?.turn_id;
+  const isAgenda=t.turn_id===agendaId;
   const hvoice=isAgenda?meetingInfo?.agenda_visible!==false:meetingInfo?.room_voice?.includes(humanId)&&!meetingInfo?.redacted?.includes(humanId);
   if(t.provider==='operator'||t.question?.trim()){
    hb.classList.add('weighted');
@@ -2011,7 +2055,7 @@ function updateSend(){
 }
 function chooseRecipient(question){
  // The convenor's opening agenda is a local post, never a paid AI request.
- if(!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted'))return 'post-only';
+ if(!agendaId)return 'post-only';
  if(joeFloor)return 'post-only';
  if(roomFloor&&states[roomFloor]?.active)return roomFloor;
  const named=question.match(/^(?:(?:hey|hello|hi|dear|mr\.?)\s+)?(GPT|Claude|Mistral)\b[\s,.:!?-]*/i);
@@ -2034,7 +2078,7 @@ async function reload({atTop=false,preserveScroll=false}={}){
  const response=await fetch('/api/live/session?room_id='+encodeURIComponent(roomId),{cache:'no-store'});
  if(!response.ok)throw Error('The local meeting is not available');
  const data=await response.json();if(roomId!==currentRoomId)return;
- turns=data.turns||[];
+ turns=latestPage(roomId,data);
  meetingInfo=meetings.find(x=>x.id===roomId)||null;providerOrder=[...(meetingInfo?.precedence||['openai','claude','mistral'])];$('meeting-state').value=meetingInfo?.state||'open';
  const latest=turns.filter(t=>t.status==='completed').at(-1);
  if(latest)lastProvider=latest.provider;
@@ -2050,7 +2094,7 @@ async function pollMeetingUpdates(){
   if(!response.ok||roomId!==currentRoomId)return;
   const data=await response.json();
   if(roomId!==currentRoomId)return;
-  const incoming=data.turns||[];
+  const incoming=latestPage(roomId,data);
   const signature=list=>list.map(t=>t.turn_id+':'+t.status).join('|');
   if(signature(incoming)!==signature(turns)){const scroll=$('chat-scroll');const follow=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=40;turns=incoming;renderTurns({preserveScroll:!follow});}
  }catch(_){} // A transient polling error must not interrupt the convenor.
@@ -2060,7 +2104,7 @@ async function send(){
  const question=$('question').value.trim()||(tabledFiles.length?'Local attachment':'');if(!question)return;
  if(meetingInfo?.state==='closed'){status('Reopen the meeting before contributing.',true);return}
  const roomId=currentRoomId;
- const openingAgenda=!turns.some(t=>t.provider==='operator'&&(t.speaker||'Joe')===operatorName&&t.status==='posted');
+ const openingAgenda=!agendaId;
  let recipient;
  try{recipient=chooseRecipient(question)}catch(error){status(error.message,true);return}
  // The supplier floor routes an exchange; it never silently publishes

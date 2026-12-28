@@ -278,10 +278,11 @@ def create_server(store, index, port=8766, *, live_gpt=False,
             elif urlsplit(self.path).path == "/api/live/session":
                 try:
                     query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
-                    if set(query) - {"room_id"} or len(query.get("room_id", [])) > 1:
+                    if set(query) - {"room_id", "before"} or any(len(v) != 1 for v in query.values()):
                         raise ValueError("Invalid room selector")
                     meeting_id = query.get("room_id", ["default"])[0]
-                    self.reply(200, room_session(meeting_id).session())
+                    self.reply(200, room_session(meeting_id).session(
+                        before=query.get("before", [None])[0]))
                 except (ValueError, PermissionError, OSError, TypeError) as error:
                     self.reply(400, {"error": str(error)})
             else:

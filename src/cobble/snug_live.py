@@ -250,9 +250,19 @@ class LiveChatService:
         with self._lock:
             self._pending.clear()
 
-    def session(self):
+    def session(self, *, before=None):
         with self._lock:
-            return {"turns": self._turns()[-100:],
+            history = self._turns()
+            end = len(history)
+            if before is not None:
+                end = next((i for i, t in enumerate(history) if t["turn_id"] == before), None)
+                if end is None:
+                    raise ValueError("Unknown history cursor")
+            agenda = next((t["turn_id"] for t in history
+                           if t["provider"] == "operator" and t["status"] == "posted"
+                           and t["speaker"] == self.operator_name), None)
+            return {"turns": history[max(0, end - 100):end],
+                    "agenda_id": agenda, "has_earlier": end > 100,
                     "live_provider": "openai" if "openai" in self._adapters else None,
                     "live_providers": [p for p in PROVIDERS if p in self._adapters],
                     "inflight": self._inflight}
