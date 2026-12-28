@@ -666,7 +666,9 @@ button{color:inherit}
           <summary class="nav-item" id="town-square-toggle" data-screen="town-square" aria-label="Cobbled Markets"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Cobbled Markets</span></summary>
           <div class="town-children" id="town-branches">
             <details id="market-offers" class="town-branch"><summary>Offers</summary>
-              <div class="town-children"><button type="button" class="town-leaf" id="pave-offer" data-screen="pave"><span class="nav-label">Pave</span></button></div><div class="town-children" id="market-offers-branches"></div><details class="town-branch"><summary>Cobble Prototype</summary><div class="town-children"><button type="button" id="offered-licences" class="town-leaf" data-screen="offered-licences"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Licences</span></button></div></details></details>
+              <div class="town-children"><button type="button" class="town-leaf" id="pave-offer" data-screen="pave"><span class="nav-label">Pave</span></button></div><div class="town-children" id="market-offers-branches"></div>
+              <!-- The Offers folder view still lists Licences. -->
+              <div class="town-children" hidden><button type="button" id="offered-licences" class="town-leaf" data-screen="offered-licences"><span class="folder-icon" aria-hidden="true"><svg class="folder-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/></svg><svg class="folder-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V5.8A1.8 1.8 0 0 1 4.8 4h4.7l2.2 2.4H19a2 2 0 0 1 2 2v2"/><path d="M4.2 11h16.3a1.5 1.5 0 0 1 1.4 2l-2.3 5.6a2 2 0 0 1-1.9 1.4H5.6a2 2 0 0 1-1.9-1.5l-1.2-5.7A1.5 1.5 0 0 1 4.2 11Z"/></svg></span><span class="nav-label">Licences</span></button></div></details>
             <details id="market-wishlist" class="town-branch"><summary>Wishlist</summary><div class="town-children" id="market-wishlist-branches"></div></details>
           </div>
         </details>
@@ -1189,6 +1191,7 @@ setParticipantsCollapsed(isPhone()||safeStorageGet('cobble.participants.collapse
 $('participants-toggle').onclick=()=>setParticipantsCollapsed(!participantsRail.classList.contains('collapsed'));
 function renderHumanSeats(){
  const seats=$('human-seat-list');seats.replaceChildren();
+ if(currentScreen==='pave')return;
  if(currentScreen!=='meetings'&&currentScreen!=='meeting-doors'){const note=make('span','No participant roster available for this Room');note.className='human-seat-empty';seats.append(note);return}
  const people=[...new Set(turns.filter(t=>t.provider==='operator'&&t.speaker&&t.speaker!==operatorName).map(t=>t.speaker))];
  if(!people.length){const note=make('span','No other intelligences at the table');note.className='human-seat-empty';seats.append(note);return}
@@ -1585,7 +1588,9 @@ function drawTownTree(expandBranch=null){
  }
  for(const branch of townBranchNames){
   const parent=branch==='Offering'?offers:wishlist;
-  const nodes=townNodes(townSnapshot.outlines[branch]);
+  // Omit only the original untouched seed. Keep edited outlines and the stored data.
+  const outline=townSnapshot.outlines[branch];
+  const nodes=branch==='Offering'&&outline.trim()==='Cobble prototype'?[]:townNodes(outline);
   if(branch==='Offering'){
    for(const node of nodes)append(parent,node,branch);
   }else{
