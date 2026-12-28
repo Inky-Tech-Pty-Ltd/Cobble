@@ -156,6 +156,9 @@ button{color:inherit}
 .supplier .message{background:#fff;border:1px solid #e0e5e9;box-shadow:0 2px 8px #1528350b}
 .exchange.latest .message{box-shadow:0 3px 16px #3b51661b}
 .message-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:6px;font-size:.83rem;font-weight:680}
+.message-heading .stamp-toggle{background:none;color:inherit;border:0;padding:0;text-align:left;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.stamp-toggle:hover,.stamp-toggle:focus-visible{text-decoration:underline dotted;text-underline-offset:3px}
+.message-heading time{display:block;color:#496276;font-size:.78rem;font-weight:400}
 .message-heading .mark{width:23px;height:23px;border-radius:6px;font-size:.85rem}
 .message-heading .mark.claude{font-size:1.2rem}
 .message-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1149,9 +1152,26 @@ function safeStorageGet(key){try{return localStorage.getItem(key)}catch(_){retur
 function safeStorageSet(key,value){try{localStorage.setItem(key,value)}catch(_){}}
 function status(value,error=false){$('status').textContent=value||'';$('status').classList.toggle('error',error)}
 function providerMark(p){const mark=make('span',p.mark);mark.className='mark '+p.id;mark.title=p.name+' (identity marker)';mark.setAttribute('aria-hidden','true');return mark}
-function titled(name,icon){
+function titled(name,icon,created,supplier=false){
  const line=make('div');line.className='message-heading';
- const label=make('span',name);line.append(label);
+ const instant=typeof created==='string'&&created.trim()?new Date(created):null;
+ if(instant&&Number.isFinite(instant.getTime())){
+  const stamp=new Intl.DateTimeFormat('en-AU',{
+   weekday:'short',day:'numeric',month:'short',year:'numeric',
+   hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'
+  }).format(instant);
+  // Supplier answers share the turn's creation time, not a separate completion time.
+  const text=(icon||supplier?'Turn started ':'Posted ')+stamp;
+  const group=make('div'),button=make('button',name),time=make('time',text);
+  button.type='button';button.className='stamp-toggle';button.title=text;
+  button.setAttribute('aria-label',name+', date and time');
+  time.dateTime=instant.toISOString();
+  const disclose=open=>{time.hidden=!open;button.setAttribute('aria-expanded',String(open))};
+  disclose(false);
+  button.onclick=()=>disclose(time.hidden);
+  button.onkeydown=e=>{if(e.key==='Escape'&&!time.hidden){e.stopPropagation();disclose(false)}};
+  group.append(button,time);line.append(group);
+ }else line.append(make('span',name));
  if(icon)line.append(providerMark(icon));else line.append(make('span','☺'));
  return line;
 }
@@ -1937,7 +1957,7 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
    }));
   }
   if(hvoice)hb.classList.add('room-voice');
-  hb.append(titled((t.speaker||'Joe')+(isAgenda?' (agenda)':hvoice?' (speaking for the room)':''),null));
+  hb.append(titled((t.speaker||'Joe')+(isAgenda?' (agenda)':hvoice?' (speaking for the room)':''),null,t.created_utc));
   hb.append(markdown(t.question||''));
   if(t.attachments?.length){
    const files=make('div');files.className='posted-files';
@@ -1968,7 +1988,7 @@ function renderTurns({preserveScroll=false,atTop=false}={}){
     onClick:()=>setVoice(t.turn_id,!voiced)
    }));
   }
-  if(voiced)box.classList.add('room-voice');box.append(titled(p.name+(voiced?' (speaking for the room)':''),p));
+  if(voiced)box.classList.add('room-voice');box.append(titled(p.name+(voiced?' (speaking for the room)':''),p,t.created_utc));
   const body=make('p',t.status==='completed'?(t.answer||''):t.status==='outcome_unknown'?'Outcome unknown — do not automatically retry.':'No verified response retained.');
   box.append(markdown(body.textContent));
   const meta=make('div');meta.className='turn-meta';
@@ -2511,10 +2531,10 @@ async function openExternal(entry){
  $('peer-host').textContent='Hosted by '+entry.host_name+' · Guest seat: '+operatorName;
  setScreen('external');$('peer-scroll').scrollTop=0;await refreshExternal({atTop:true});
 }
-function peerMessage(name,body,voiced){
+function peerMessage(name,body,voiced,created,supplier=false){
  const article=make('article');article.className='exchange '+(name===operatorName?'human':'supplier');
  const box=make('div');box.className='message'+(voiced?' weight-fixed room-voice':'');
- box.append(titled(name+(voiced?' (speaking for the room)':''),null));
+ box.append(titled(name+(voiced?' (speaking for the room)':''),null,created,supplier));
  box.append(markdown(body),copyButton(body,'Copy contribution'));article.append(box);return article;
 }
 async function refreshExternal({atTop=false,latest=false}={}){
@@ -2533,9 +2553,9 @@ async function refreshExternal({atTop=false,latest=false}={}){
    const opening=data.turns.find(t=>t.provider==='operator'&&t.speaker===data.meeting.convenor&&t.status==='posted');
    if(!opening)thread.append(make('p','Waiting for the convenor’s agenda.'));
    for(const t of data.turns){
-    thread.append(peerMessage(t.speaker,t.question||'',t.authorised_question));
+    thread.append(peerMessage(t.speaker,t.question||'',t.authorised_question,t.created_utc));
     if(t.turn_id===opening?.turn_id)thread.append(peerMessage('Chair',data.meeting.standing_orders,data.meeting.orders_visible===true));
-    if(t.provider!=='operator')thread.append(peerMessage(providerName(t.provider),t.answer||'No verified response retained.',t.authorised_voice));
+    if(t.provider!=='operator')thread.append(peerMessage(providerName(t.provider),t.answer||'No verified response retained.',t.authorised_voice,t.created_utc,true));
    }
    scroll.scrollTop=atTop||first?0:latest||follow?scroll.scrollHeight:previousTop;
   }
