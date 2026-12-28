@@ -5,7 +5,21 @@ set -Eeuo pipefail
 umask 077
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-log_dir="$HOME/cobble-data/logs/github-sync"
+# The lock lives under the store being synced, so run_study_senses.sh (which
+# shares it) agrees on its path even with a custom --store or COBBLE_STORE.
+store="${COBBLE_STORE:-$HOME/cobble-data}"
+args=("$@")
+store_given=false
+for ((i = 0; i < ${#args[@]}; i++)); do
+  if [ "${args[i]}" = "--store" ] && [ $((i + 1)) -lt ${#args[@]} ]; then
+    store="${args[i+1]}"
+    store_given=true
+  fi
+done
+if ! $store_given; then
+  args+=(--store "$store")
+fi
+log_dir="$store/logs/github-sync"
 mkdir -p -- "$log_dir"
 log_file="$log_dir/sync-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
 printf 'GitHub corpus sync log: %s\n' "$log_file"
@@ -26,4 +40,4 @@ on_exit() {
 }
 trap on_exit EXIT
 
-bash "$script_dir/sync_github_corpus.sh" --refresh-index "$@"
+bash "$script_dir/sync_github_corpus.sh" --refresh-index "${args[@]}"

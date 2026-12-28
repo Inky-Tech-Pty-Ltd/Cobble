@@ -20,7 +20,7 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         positions = [nav.index(x) for x in marks]
         self.assertEqual(positions, sorted(positions))
         self.assertIn('>Villages</span>', nav)
-        self.assertIn('>Cobble Markets</span>', nav)
+        self.assertIn('>Cobbled Markets</span>', nav)
         self.assertLess(nav.index('id="market-offers"'),
                         nav.index('id="market-wishlist"'))
         for name in ("Town squares", "Towns", "Cities", "Countries",
@@ -99,7 +99,7 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         import re
 
         expected = (
-            'Cobble Markets|Licences|All Contacts|Directory|Villages|Meetings|Senses|'
+            'Cobbled Markets|Licences|All Contacts|Directory|Villages|Meetings|Senses|'
             'Filesystems|Databases|Email|Socials|Web|Streams|Eyes|Cameras|Ears|'
             'Microphones|Noses|Geiger Counters|Taste Buds|Thermometers|Accelerometers|'
             'My Cobble|Default Room|Windows|Tables|Calendars|Furniture|Licences|'
@@ -191,7 +191,7 @@ class Candidate7VisualManagementTests(unittest.TestCase):
         self.assertIn("renderMeetingList();", self.html)
 
     def test_named_rooms_and_actions(self):
-        for label in ('Cobble Markets', 'My Meetings', 'My Contacts', 'My Cobble',
+        for label in ('Cobbled Markets', 'My Meetings', 'My Contacts', 'My Cobble',
                       'All Contacts', 'Default Room', 'Forget'):
             self.assertIn(f'<span class="nav-label">{label}</span>', self.html)
         self.assertIn('<span class="membrane-title">Doors</span>', self.html)
