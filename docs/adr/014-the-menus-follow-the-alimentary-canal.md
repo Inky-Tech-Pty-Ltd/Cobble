@@ -14,7 +14,7 @@
 Cobble's sidebar has two groups:
 
 - **Outside the membrane:** Cobbled Markets, All Contacts, Meetings, Senses, then Reject.
-- **Inside:** My Cobble, My Contacts, My Meetings, then Memories, then Forget.
+- **Inside:** My Cobble, My Contacts, My Meetings, then Memories, then Store, then Forget. (Store was added on 30 December 2026; see below.)
 
 People will be able to reorder these menus. But the default order wasn't arbitrary, and it's worth saying why before the reasons are forgotten.
 
@@ -38,6 +38,18 @@ Every touchpoint outside the membrane is food for digestion, not only the menu c
 ### Elimination
 
 **Reject** (outside) and **Forget** (inside) are the other end of the canal. A body that only takes in, and never lets go, gets sick. Following ADR-012, starving a hypothesis removes the association, never the underlying record. Rejections and forgettings are recorded.
+
+### Store
+
+*Amendment agreed in Joe Puck Rosalind on 30 December 2026.*
+
+**Store** sits between Memories and Forget. It's a Room where the habitat keeps things it can afford to wait for. How long we can wait says little about how much we value them: a rarely consulted birth certificate may be immensely valuable. Mulling may bring material from Store into Memories and return it to Store.
+
+Losing contact with a storeroom (a disk unplugged, a machine asleep) changes availability, never custody. It's no act of forgetting.
+
+A habitat may furnish itself with several storerooms, including ones offered through Cobbled Markets. They may compete on cost, capacity, availability, privacy and recovery. Each should say whether it can survive the loss of a disk, and whether it can recover an earlier version. These are independent promises: faithful redundancy copies a mistake perfectly, and only history undoes it. The custodian chooses what to entrust to each.
+
+The mechanics (cards, copies, verification, recovery and what Forget reaches) belong to ADR-015.
 
 ### The immune rules
 
