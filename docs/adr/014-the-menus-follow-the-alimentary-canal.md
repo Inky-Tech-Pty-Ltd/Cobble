@@ -1,7 +1,7 @@
-# Proposed ADR: The menus follow the alimentary canal
+# ADR-014: The menus follow the alimentary canal
 
-**Status:** Proposed. It gets a number when it's accepted.  
-**Date:** 28 December 2026  
+**Status:** Accepted (Joe, 30 December 2026, as Room voice in *Joe Puck Rosalind*). Reviewed by Puck.  
+**Date:** 30 December 2026  
 **Origin:** Joe's sketch of the sidebar, and his four verbs, in conversation with Rosalind on 28 December 2026. Drafted by Rosalind.  
 **Related:** [ADR-002](002-memory-native-membrane-and-social-economy.md) (the membrane), [ADR-006](006-cobble-is-a-room-furnished-with-rooms.md), [ADR-008](008-a-host-is-a-landlord-not-an-authority.md), [ADR-011](011-rooms-are-addressed-by-their-object-identity.md), [ADR-012](012-hypothesis-laboratories.md), [mail-ingestion.md](../mail-ingestion.md), [claude-export-ingestion.md](../claude-export-ingestion.md)
 
