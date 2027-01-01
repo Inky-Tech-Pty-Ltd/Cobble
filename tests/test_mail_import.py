@@ -141,6 +141,50 @@ class MailImportTests(unittest.TestCase):
         self.assertEqual((second["new"], second["stored"]), (1, 1))
         self.assertIn(("INBOX", 9), self.box.fetched)
 
+    def test_held_back_letters_stay_visible_beside_complete(self):
+        # Puck's operator note on #205: complete=true can coexist with letters
+        # left out as too large. A rerun at the same limit reports too_large=0,
+        # so held_back carries the standing count.
+        self.box.data["INBOX"][9] = letter("Big", "x" * 5000)
+        first = self.run_import(max_bytes=2000)
+        self.assertEqual((first["too_large"], first["held_back"], first["complete"]), (1, 1, True))
+        self.box.fetched.clear()
+        again = self.run_import(max_bytes=2000)
+        self.assertEqual((again["too_large"], again["held_back"], again["complete"]), (0, 1, True))
+        self.assertEqual(self.box.fetched, [])
+        self.assertEqual(again["held_back_eligible"], 0)
+        dry = self.run_import(max_bytes=2000, dry_run=True)
+        self.assertEqual((dry["held_back"], dry["complete"]), (1, None))
+        raised = self.run_import(max_bytes=10_000)
+        self.assertEqual((raised["stored"], raised["held_back"], raised["complete"]), (1, 0, True))
+        self.assertEqual(raised["held_back_eligible"], 0)
+
+    def test_raised_limit_dry_run_still_reports_held_back(self):
+        # Puck's review on #206: a raised-limit dry run fetches nothing, so the
+        # placeholder is still in the map and must still be counted.
+        self.box.data["INBOX"][9] = letter("Big", "x" * 5000)
+        self.run_import(max_bytes=2000)
+        self.box.fetched.clear()
+        dry = self.run_import(max_bytes=10_000, dry_run=True)
+        self.assertEqual((dry["held_back"], dry["held_back_eligible"], dry["complete"]),
+                         (1, 1, None))
+        self.assertEqual(self.box.fetched, [])
+        # And the dry run changed nothing: a real run at that limit archives it.
+        real = self.run_import(max_bytes=10_000)
+        self.assertEqual((real["stored"], real["held_back"], real["held_back_eligible"]), (1, 0, 0))
+
+    def test_raised_limit_fetch_that_vanishes_keeps_held_back(self):
+        self.box.data["INBOX"][9] = letter("Big", "x" * 5000)
+        self.run_import(max_bytes=2000)
+
+        class Vanishing(FakeMailbox):
+            def fetch(self, uid):
+                return None if uid == 9 else super().fetch(uid)
+        box = Vanishing(self.box.data)
+        failed = self.run_import(mailbox_factory=box, max_bytes=10_000)
+        self.assertEqual((failed["vanished"], failed["held_back"], failed["held_back_eligible"]),
+                         (1, 1, 1))
+
     def test_named_folders_only_and_unknown_folder_refused(self):
         summary = self.run_import(folders=["INBOX.Sent"])
         self.assertEqual(self.box.examined, ["INBOX.Sent"])

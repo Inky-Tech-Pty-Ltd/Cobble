@@ -50,9 +50,17 @@ it as the habitat user, and it is separate from the mail adapter's five tools
   generation's UID is never used to fetch from a new generation, so a loss
   survives a rollover unless the new generation genuinely brings the same
   message back.
-- **Read `complete` together with `too_large`** (Puck's operator note). A
-  letter deliberately left out as oversized isn't counted as missing, so
-  `complete: true` can coexist with `too_large` above zero.
+- **Read `complete` beside `held_back`** (Puck's operator note on #205). A
+  letter deliberately left out as too large isn't missing, so `complete` can
+  be true while some letters are still held back. `too_large` counts only the
+  letters first found oversized in this run, and a rerun at the same limit
+  reports 0. `held_back` counts every oversized placeholder still unarchived,
+  whichever run found it and whatever the current `--max-bytes`; it falls only
+  when a letter is actually archived. `held_back_eligible` is the part the
+  current limit would now admit but that isn't archived yet: a dry run with a
+  raised limit, or a fetch that vanished or had no size, leaves it above 0.
+  Scope: the current UIDVALIDITY generation of each folder this run read, not
+  the whole retained store (`store_missing` is the whole-store count).
 - **Quiet.** Output and run records hold counts only: no subjects, addresses
   (not even the mailbox's own), bodies or folder names.
 
@@ -108,7 +116,7 @@ To update the senses checkout later:
 
 ## Not yet
 
-- A schedule: see [study-senses-schedule.md](study-senses-schedule.md).
+- A schedule (a systemd timer, or a step in the GitHub sync's runner).
 - Attachments as separately navigable, content-addressed objects.
 - Other habitats' mailboxes. Each habitat archives only its own, with its own
   credentials, by the same rule as the adapter.
