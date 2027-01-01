@@ -1,0 +1,6 @@
+[Unit]
+Description=SpionKopje encrypted nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/spionkopje-backup-create
