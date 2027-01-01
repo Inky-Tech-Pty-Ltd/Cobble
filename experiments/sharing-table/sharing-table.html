@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Sharing Table · Cobble rehearsal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf8f3;color:#18384c;font:16px/1.5 system-ui}
+main{max-width:960px;margin:auto;padding:clamp(16px,4vw,48px)}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header b,h1,h2{font-family:Georgia,serif;font-weight:normal}
+header b{font-size:26px}
+h1{font-size:clamp(32px,6vw,52px);margin:28px 0 4px}
+h2{margin:0 0 12px}
+p{margin:6px 0 14px}
+small,footer{color:#526775;font-size:14px}
+button{font:inherit;background:white;color:inherit;border:1px solid #bacad1;border-radius:24px;padding:9px 16px;min-height:44px;cursor:pointer}
+button:hover,:focus-visible{outline:3px solid #ce974d}
+[aria-pressed=true],.primary{background:#264e66;color:white}
+nav{justify-content:start;margin:20px 0;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:1fr 1.2fr;gap:16px}
+section{border:1px solid #ccd9dd;background:#edf3f6;border-radius:20px;padding:20px;min-width:0}
+#table{background:#e7efe8;border-color:#b6cec2}
+article{background:white;border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 2px 5px #1232;overflow-wrap:anywhere}
+[draggable=true]{cursor:grab;border-left:5px solid #46748e}
+.over{outline:3px dashed #38735b}
+details{margin:10px 0}
+summary{cursor:pointer}
+#status{margin-top:20px;font-weight:600}
+footer{border-top:1px solid #ced8db;padding-top:14px;margin-top:24px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}section{padding:14px}}
+</style>
+<main>
+<header><b>Cobble</b><small>Local rehearsal</small><button id="reset">Reset</button></header>
+<h1>Sharing Table</h1>
+<p>Offer a transcript, then switch seats to take a copy. The original stays put.</p>
+<nav aria-label="Acting seat"><span>Act as</span><button id="joe">Joe</button><button id="snug">Snug</button></nav>
+<p id="hint"></p>
+<div class="grid">
+<section id="folder" aria-label="My meetings"></section>
+<section id="table" aria-label="Shared table"></section>
+</div>
+<p role="status" id="status"></p>
+<footer>Synthetic meetings · Both seats share this browser tab. Reloading clears the exercise.
+Only titles and public turns cross the table. No files, private notes, invitations or rights to convene travel with a copy.</footer>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const other = {Joe:'Snug', Snug:'Joe'};
+let seat, folders, offers, receipts, drag;
+function reset() {
+  seat = 'Joe';
+  folders = {
+    Joe: [
+      {id:'j1', title:'Harbour walk', turns:[['Joe','Where shall we meet?'],['Ros','By the ferry at dusk.']], privateNote:'Internal reminder'},
+      {id:'j2', title:'Workshop plans', turns:[['Joe','Let’s try a folding table.']]}
+    ],
+    Snug: [{id:'s1', title:'Harbour walk', turns:[['Snug','Bring a sketchbook.']]}]
+  };
+  offers = new Map();
+  receipts = new Map();
+  render('Joe has the floor.');
+}
+function act(kind, id) {
+  const offer = offers.get(id);
+  if (kind === 'offer') {
+    const room = folders[seat].find(r => r.id === id && !r.origin);
+    if (!room || offer || receipts.has(id)) return;
+    // Explicit projection. No live room reference or arbitrary metadata.
+    const turns = room.turns.map(([speaker,text]) => [speaker,text]);
+    offers.set(id, {from:seat, title:room.title, turns});
+    render(seat + ' offered “' + room.title + '”. Switch to ' + other[seat] + ' to inspect it.');
+  } else if (kind === 'withdraw' && offer?.from === seat) {
+    offers.delete(id);
+    render('Offer withdrawn.');
+  } else if (kind === 'take' && offer?.from === other[seat]) {
+    folders[seat].push({id:'copy-' + id, origin:offer.from, title:offer.title,
+      turns:structuredClone(offer.turns)});
+    offers.delete(id);
+    const receipt = seat + ' took a copy of “' + offer.title + '” from ' + offer.from + '.';
+    receipts.set(id, receipt);
+    render(receipt);
+  }
+}
+function add(parent, tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+function card(parent, room, kind, id) {
+  const item = add(parent,'article','');
+  add(item,'strong',room.title);
+  if (room.origin) add(item,'p','Transcript from ' + room.origin);
+  if (room.from) add(item,'p','Offered by ' + room.from);
+  const preview = add(item,'details','');
+  add(preview,'summary','Read transcript (' + room.turns.length + ')');
+  for (const [speaker,text] of room.turns) add(preview,'p',speaker + ' — ' + text);
+  if (!kind) return;
+  const button = add(item,'button',{offer:'Offer to '+other[seat],take:'Copy to My Meetings',withdraw:'Withdraw'}[kind]);
+  button.onclick = () => act(kind,id);
+  if (kind === 'withdraw') return;
+  button.className = 'primary';
+  item.draggable = true;
+  item.ondragstart = e => {
+    drag = {kind,id};
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('text/plain',room.title);
+  };
+  item.ondragend = clearDrag;
+}
+function clearDrag() {
+  drag = null;
+  for (const zone of document.querySelectorAll('section')) zone.classList.remove('over');
+}
+function render(message) {
+  clearDrag();
+  for (const name of Object.keys(other)) {
+    const button = byId(name.toLowerCase());
+    button.setAttribute('aria-pressed',String(name === seat));
+    button.onclick = () => { seat = name; render('Viewing as ' + seat + '.'); };
+  }
+  const folder = byId('folder'), table = byId('table');
+  folder.replaceChildren();
+  table.replaceChildren();
+  byId('hint').textContent = 'Drag an original onto the table or an incoming offer into My Meetings. You can also use the buttons.';
+  add(folder,'small',seat + ' / Private folder');
+  add(folder,'h2','My Meetings');
+  for (const r of folders[seat]) {
+    card(folder,r,r.origin || offers.has(r.id) || receipts.has(r.id) ? null : 'offer',r.id);
+  }
+  add(table,'small','Joe + Snug / Shared');
+  add(table,'h2','On the table');
+  if (!offers.size) add(table,'p','No offers waiting.');
+  for (const [id,o] of offers) card(table,o,o.from === seat ? 'withdraw' : 'take',id);
+  for (const receipt of receipts.values()) add(table,'p','✓ ' + receipt);
+  byId('status').textContent = message;
+}
+for (const [zone,kind] of [['folder','take'],['table','offer']]) {
+  const target = byId(zone);
+  target.ondragover = e => {
+    if (drag?.kind !== kind) return;
+    e.preventDefault();
+    target.classList.add('over');
+  };
+  target.ondragleave = e => {
+    if (!target.contains(e.relatedTarget)) target.classList.remove('over');
+  };
+  target.ondrop = e => {
+    e.preventDefault();
+    if (drag?.kind === kind) act(kind,drag.id);
+    clearDrag();
+  };
+}
+byId('reset').onclick = reset;
+reset();
+</script>
+</html>
